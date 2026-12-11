@@ -1,0 +1,138 @@
+"""Validated, environment-based application configuration."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+from decimal import Decimal
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Process settings; secrets are wrapped to prevent accidental repr disclosure."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "Haircare Commerce Platform"
+    app_env: Literal["development", "test", "production"] = "development"
+    app_debug: bool = False
+
+    secret_key: SecretStr
+    jwt_secret_key: SecretStr
+    credential_encryption_key: SecretStr
+    database_url: SecretStr
+    redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
+    celery_broker_url: SecretStr = SecretStr("redis://localhost:6379/1")
+    celery_result_backend: SecretStr = SecretStr("redis://localhost:6379/2")
+
+    cors_origins: str = "http://localhost:3000"
+    trusted_hosts: str = "localhost,127.0.0.1"
+    proxy_fix_enabled: bool = False
+    cookie_secure: bool = True
+    rate_limit_enabled: bool = True
+    rate_limit_defaults: str = "1200 per minute"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    log_json: bool = True
+
+    # Payment processor fees used by the pricing engine; verify against your contract.
+    payment_fee_rate: Decimal = Field(default=Decimal("0.029"), ge=0, lt=1)
+    payment_fee_fixed: Decimal = Field(default=Decimal("0.30"), ge=0)
+
+    # Stripe. Without a secret key the shop shows products but takes no order.
+    stripe_secret_key: SecretStr = SecretStr("")
+    stripe_webhook_secret: SecretStr = SecretStr("")
+    stripe_api_base: str = "https://api.stripe.com"
+    # Where Stripe sends the customer back.
+    site_url: str = "http://127.0.0.1:3000"
+    # Flat delivery charge per order. Taxes are not computed.
+    shipping_flat_cad: Decimal = Field(default=Decimal("0.00"), ge=0, decimal_places=2)
+    shipping_flat_usd: Decimal = Field(default=Decimal("0.00"), ge=0, decimal_places=2)
+
+    # Supplier access. Empty is valid: the integration then stays unconfigured.
+    mynsu_api_base_url: str = "https://api.mynsujewelry.com/trade"
+    mynsu_cid: SecretStr = SecretStr("")
+    mynsu_token: SecretStr = SecretStr("")
+
+    # Extra QualityDocumentKind values (comma separated) required for every jewelry item.
+    jewelry_required_documents: str = ""
+
+    # Uploaded product photos and videos. Must be on persistent storage.
+    media_root: str = "data/media"
+
+    database_pool_size: int = Field(default=5, ge=1, le=50)
+    database_max_overflow: int = Field(default=10, ge=0, le=100)
+    database_pool_recycle_seconds: int = Field(default=1800, ge=60)
+
+    @field_validator("secret_key", "jwt_secret_key")
+    @classmethod
+    def validate_secret_strength(cls, value: SecretStr) -> SecretStr:
+        secret = value.get_secret_value()
+        if len(secret.encode("utf-8")) < 32:
+            raise ValueError("must contain at least 32 UTF-8 bytes")
+        if secret.startswith("CHANGE_ME"):
+            raise ValueError("placeholder secrets are not accepted")
+        return value
+
+    @field_validator("credential_encryption_key")
+    @classmethod
+    def validate_credential_key(cls, value: SecretStr) -> SecretStr:
+        try:
+            decoded = base64.urlsafe_b64decode(value.get_secret_value().encode("ascii"))
+        except (UnicodeEncodeError, binascii.Error) as exc:
+            raise ValueError("must be a URL-safe base64-encoded 32-byte key") from exc
+        if len(decoded) != 32:
+            raise ValueError("must decode to exactly 32 bytes")
+        return value
+
+    @model_validator(mode="after")
+    def validate_production_controls(self) -> Settings:
+        key = self.stripe_secret_key.get_secret_value()
+        if self.app_env != "production" and key.startswith(("sk_live_", "rk_live_")):
+            raise ValueError("use a Stripe test key (sk_test_...) outside production")
+        if self.app_env == "production" and key and not self.site_url.startswith("https://"):
+            raise ValueError("SITE_URL must use HTTPS in production")
+        if self.app_env == "production" and not self.stripe_api_base.startswith("https://"):
+            raise ValueError("STRIPE_API_BASE must use HTTPS in production")
+        if self.app_env == "production":
+            if self.app_debug:
+                raise ValueError("APP_DEBUG must be false in production")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true in production")
+            origins = self.parse_csv(self.cors_origins)
+            if "*" in origins or any(not origin.startswith("https://") for origin in origins):
+                raise ValueError("production CORS origins must be explicit HTTPS origins")
+            if not self.proxy_fix_enabled:
+                raise ValueError("PROXY_FIX_ENABLED must be true behind the production proxy")
+        return self
+
+    @staticmethod
+    def parse_csv(value: str) -> tuple[str, ...]:
+        return tuple(item.strip() for item in value.split(",") if item.strip())
+
+    @property
+    def cors_origin_list(self) -> tuple[str, ...]:
+        return self.parse_csv(self.cors_origins)
+
+    @property
+    def trusted_host_list(self) -> tuple[str, ...]:
+        return self.parse_csv(self.trusted_hosts)
+
+    @property
+    def rate_limit_list(self) -> list[str]:
+        return list(self.parse_csv(self.rate_limit_defaults))
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Load settings once per process; tests bypass the cache with explicit instances."""
+
+    return Settings()

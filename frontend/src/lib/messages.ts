@@ -1,0 +1,47 @@
+// API error codes -> text shown to the visitor. Never echo raw URL parameters.
+const MESSAGES: Record<string, string> = {
+  invalid_credentials: "Courriel ou mot de passe incorrect.",
+  email_taken: "Ce courriel est déjà utilisé.",
+  validation_error: "Vérifiez les champs (mot de passe : 12 caractères minimum).",
+  wrong_password: "Le mot de passe actuel est incorrect.",
+  insufficient_stock: "La quantité demandée n'est pas disponible.",
+  resource_not_found: "Cet article n'est plus disponible.",
+  invalid_sale_price: "Le prix promo doit être inférieur au prix courant.",
+  self_lockout: "Vous ne pouvez pas retirer votre propre accès administrateur.",
+  too_many_requests: "Trop de tentatives. Réessayez dans une minute.",
+  seller_exists: "Ce compte est déjà vendeur.",
+  seller_slug_taken: "Ce nom de lien n’est pas disponible. Choisissez-en un autre.",
+  invalid_seller:
+    "Vérifiez les noms : le lien accepte 3 à 40 lettres minuscules, chiffres et tirets.",
+  invalid_commission: "Le pourcentage doit être compris entre 0 et 100.",
+  missing_credentials: "Enregistrez les identifiants avant d’activer ce fournisseur.",
+  supplier_error: "Le fournisseur n’a pas répondu correctement. Consultez le journal.",
+  supplier_disabled: "Activez d’abord le fournisseur.",
+  already_imported: "Ce modèle est déjà dans le catalogue.",
+  evidence_missing: "Il manque une preuve pour marquer cet article vérifié.",
+  payment_not_confirmed: "Aucun paiement confirmé pour cette commande.",
+  invalid_status: "Action impossible dans l’état actuel de la commande.",
+  manual_reconciliation: "Vérifiez cette commande directement auprès du fournisseur.",
+  already_requested: "Une demande existe déjà pour cet article.",
+  already_reviewed: "Cette demande a déjà été traitée.",
+  not_returnable: "Cette commande ne peut pas faire l’objet d’un retour.",
+  conflict: "Cette valeur existe déjà (adresse web ou référence en double).",
+  unsupported_media: "Format refusé. Utilisez JPEG, PNG, WebP, MP4 ou WebM.",
+  file_too_large: "Fichier trop lourd : 8 Mo par photo, 50 Mo par vidéo.",
+  too_many_media: "Un produit accepte 20 fichiers au maximum.",
+  no_file: "Choisissez au moins un fichier.",
+  publication_blocked: "Il manque des éléments avant la mise en vente.",
+  last_variant: "Un article garde au moins un modèle.",
+  synced_stock: "Ce stock vient du fournisseur et ne peut pas être modifié ici.",
+  payment_unavailable: "Le paiement n’est pas encore configuré.",
+  payment_error: "Le service de paiement ne répond pas. Aucun montant n’a été prélevé.",
+  payment_cancelled: "Paiement interrompu. Votre panier est conservé.",
+  checkout_in_progress: "Un paiement est déjà en préparation. Réessayez dans deux minutes.",
+  empty_cart: "Votre panier est vide.",
+  ok: "Enregistré.",
+};
+
+export function message(code: string | undefined): string | null {
+  if (!code) return null;
+  return MESSAGES[code] ?? "Une erreur est survenue. Réessayez.";
+}

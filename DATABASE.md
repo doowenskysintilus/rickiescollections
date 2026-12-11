@@ -1,0 +1,107 @@
+# Database
+
+MySQL 8. Schema owned by Alembic (`backend/migrations/versions/0001_initial_schema.py`).
+37 tables; every monetary column is `DECIMAL(12,2)`; timestamps are UTC.
+
+```bash
+alembic upgrade head      # apply
+alembic downgrade base    # remove everything
+alembic check             # detect model/migration drift
+```
+
+## ER diagram (main relationships)
+
+```mermaid
+erDiagram
+    users ||--o| customers : "is"
+    users }o--o{ roles : user_roles
+    roles }o--o{ permissions : role_permissions
+    users ||--o{ revoked_tokens : has
+    customers ||--o{ addresses : has
+    customers ||--o{ carts : owns
+    carts ||--o{ cart_items : contains
+    customers ||--o{ wishlist_items : saves
+    customers ||--o{ reviews : writes
+    products ||--o{ reviews : receives
+
+    brands ||--o{ products : groups
+    brands ||--o{ brand_authorizations : needs
+    suppliers ||--o{ brand_authorizations : holds
+    categories ||--o{ categories : parent
+    categories ||--o{ products : classifies
+    products ||--|{ product_variants : has
+    products ||--o{ product_images : shows
+
+    suppliers ||--o{ supplier_credentials : has
+    suppliers ||--o{ supplier_capabilities : declares
+    suppliers ||--o{ supplier_products : lists
+    supplier_products ||--o{ supplier_offers : backs
+    product_variants ||--o{ supplier_offers : "sourced by"
+    supplier_offers ||--o{ inventory_snapshots : history
+
+    customers ||--o{ orders : places
+    promotions ||--o{ orders : discounts
+    orders ||--|{ order_items : contains
+    supplier_offers ||--o{ order_items : fulfils
+    orders ||--o{ supplier_orders : "split into"
+    suppliers ||--o{ supplier_orders : receives
+    supplier_orders ||--|{ supplier_order_items : contains
+    order_items ||--o| supplier_order_items : "assigned to"
+    supplier_orders ||--o{ shipments : ships
+    shipments ||--o{ tracking_events : tracks
+    orders ||--o{ payments : "paid by"
+    payments ||--o{ refunds : reversed
+    users ||--o{ notifications : receives
+    users ||--o{ audit_logs : performs
+```
+
+`webhook_events` and `exchange_rates` stand alone.
+
+## Key relationships
+
+- **Brand and supplier are independent.** A variant has many `supplier_offers`; the brand never
+  determines the supplier. Third-party brands additionally need a verified
+  `brand_authorizations` row per supplier and country.
+- **One customer order, several supplier orders.** `(order_id, supplier_id)` is unique and an
+  order item belongs to at most one supplier order.
+- **Orders are snapshots.** Prices, cost, SKU, title and shipping address are copied so later
+  catalog changes never rewrite history.
+
+## Duplicate protection
+
+| Table | Unique key |
+| --- | --- |
+| orders | (customer_id, idempotency_key) |
+| supplier_orders | (order_id, supplier_id); idempotency_key; (supplier_id, external_order_id) |
+| payments | (provider, provider_payment_id) |
+| refunds | idempotency_key; provider_refund_id |
+| webhook_events | (provider, external_event_id) |
+
+Users, addresses, brands, products, variants and suppliers are soft-deleted (`deleted_at`).
+Order, payment and supplier records use `RESTRICT` so history cannot be deleted.
+
+Migration `0002` adds per-variant sale prices and `users.auth_version`.
+
+Tables for orders, payments, fulfillment, promo codes, reviews, wishlist and
+notifications exist but **no code writes to them yet**.
+
+## Sellers (migration 0003)
+
+- `sellers`: one per user; `slug` is the unique, permanent sub-domain.
+- `commission_rates`: append-only history of the percentage shared by all sellers; the latest
+  row applies, 10 % when empty. Orders will have to copy the seller and the rate when payment is
+  built.
+
+## Jewelry suppliers (migration 0004)
+
+`supplier_products` holds one row per supplier SKU (variants share `external_id`), with the claimed
+material, cost, availability, images and specifications. New tables: `supplier_sync_logs`,
+`jewelry_quality_documents`, `jewelry_quality_verifications`, `supplier_return_policies`,
+`return_requests`. `supplier_orders` stays unique per (order, supplier) and gains `payment_url`.
+`supplier_capabilities` is unused: capabilities are declared by the adapter code. No webhook route
+exists because no supplier documents one.
+
+## Médias (migration 0005)
+
+`product_images.kind` vaut `IMAGE` ou `VIDEO`. La base ne contient que l'adresse ; les fichiers sont dans
+`MEDIA_ROOT`.

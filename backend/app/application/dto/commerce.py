@@ -1,0 +1,95 @@
+"""Validated inputs for accounts, cart, sales and user administration."""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
+
+from app.application.dto.catalog import Country, Currency, Input
+
+MAX_LINE_QUANTITY = 20
+
+
+class ProfileUpdate(Input):
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    phone: str | None = Field(default=None, max_length=40)
+    preferred_currency: Currency = "CAD"
+
+
+class PasswordChange(Input):
+    # No whitespace stripping surprises: SecretStr values are taken as sent.
+    current_password: SecretStr = Field(max_length=128)
+    new_password: SecretStr = Field(min_length=12, max_length=128)
+
+
+class CartItemInput(Input):
+    variant_id: int = Field(ge=1)
+    quantity: int = Field(default=1, ge=1, le=MAX_LINE_QUANTITY)
+
+
+class CartQuantityInput(Input):
+    quantity: int = Field(ge=0, le=MAX_LINE_QUANTITY)
+
+
+class CheckoutInput(Input):
+    """Where to ship, in which currency, and a key that makes a double submit harmless."""
+
+    name: str = Field(min_length=2, max_length=150)
+    line1: str = Field(min_length=3, max_length=200)
+    line2: str = Field(default="", max_length=200)
+    city: str = Field(min_length=1, max_length=100)
+    region: str = Field(min_length=2, max_length=60)
+    postal_code: str = Field(min_length=3, max_length=20)
+    country: Country
+    phone: str = Field(default="", max_length=40)
+    currency: Currency
+    request_key: str = Field(min_length=8, max_length=80)
+    seller_slug: str | None = Field(default=None, max_length=40)
+
+    def address(self) -> dict[str, str]:
+        return self.model_dump(exclude={"currency", "request_key", "seller_slug"})
+
+
+class SaleInput(Input):
+    sale_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def to_naive_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None or value.tzinfo is None:
+            return value
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    @model_validator(mode="after")
+    def window_is_ordered(self) -> "SaleInput":
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("ends_at must be after starts_at")
+        return self
+
+
+class UserUpdate(Input):
+    is_active: bool | None = None
+    roles: list[str] | None = Field(default=None, max_length=10)
+
+
+class SellerRegistration(Input):
+    # A DNS label: lower-case letters, digits and inner hyphens.
+    slug: str = Field(min_length=3, max_length=40, pattern=r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])$")
+    display_name: str = Field(min_length=2, max_length=100)
+
+
+class SellerUpdate(Input):
+    is_active: bool
+
+
+class CommissionInput(Input):
+    percent: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
+
+
+class UserQuery(BaseModel):
+    q: str | None = Field(default=None, max_length=100)
+    page: int = Field(default=1, ge=1, le=10000)
+    page_size: int = Field(default=50, ge=1, le=100)

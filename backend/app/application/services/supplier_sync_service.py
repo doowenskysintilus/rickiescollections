@@ -1,0 +1,351 @@
+"""Connection tests, catalog synchronisation, imports and the supplier dashboard."""
+
+from collections import defaultdict
+from collections.abc import Sequence
+
+from app.application.dto.suppliers import CatalogImport, ManualProducts, ReturnPolicyInput
+from app.application.interfaces.supplier_adapter import CatalogItem, SupplierError
+from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from app.application.services import audit
+from app.application.services.publication_service import withdraw_non_compliant
+from app.application.services.supplier_access import SupplierAccess
+from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.value_objects.statuses import (
+    ProductStatus,
+    ProductType,
+    QualityStatus,
+    SupplierOrderStatus,
+)
+from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.models.catalog import (
+    Category,
+    Product,
+    ProductImage,
+    ProductVariant,
+)
+from app.infrastructure.persistence.models.fulfillment import SupplierOrder
+from app.infrastructure.persistence.models.suppliers import (
+    InventorySnapshot,
+    QualityVerification,
+    Supplier,
+    SupplierCredential,
+    SupplierOffer,
+    SupplierProduct,
+    SupplierReturnPolicy,
+    SupplierSyncLog,
+)
+
+ASSUMED_STOCK = "assumed_stock"
+_OPEN = (SupplierOrderStatus.PENDING, SupplierOrderStatus.SUBMITTING)
+_BROKEN = (SupplierOrderStatus.FAILED, SupplierOrderStatus.UNKNOWN)
+_TRACKED = (SupplierOrderStatus.SUBMITTED, SupplierOrderStatus.CONFIRMED)
+
+
+class SupplierSyncService:
+    def __init__(self, uow_factory: UnitOfWorkFactory, access: SupplierAccess) -> None:
+        self._uow = uow_factory
+        self._access = access
+
+    # -- connection ------------------------------------------------------------
+
+    def test_connection(self, supplier_id: int, actor_id: int) -> dict[str, object]:
+        with self._uow() as uow:
+            adapter = self._access.adapter(uow, self._access.require(uow, supplier_id))
+        error = "This supplier has no API integration."
+        if adapter is not None:
+            try:
+                adapter.authenticate()
+                error = ""
+            except SupplierError as exc:
+                error = str(exc)[:500]
+        with self._uow() as uow:
+            supplier = self._access.require(uow, supplier_id)
+            supplier.connection_ok = not error
+            supplier.connection_tested_at = utcnow()
+            self._log(uow, supplier_id, "connection_test", error, 0)
+            audit.record(uow, actor_id, "supplier.connection_tested", "supplier", supplier_id)
+        return {"connected": not error, "error": error or None}
+
+    # -- catalog ----------------------------------------------------------------
+
+    def sync_catalog(self, supplier_id: int, actor_id: int | None = None) -> dict[str, object]:
+        """One price-list read updates products, prices and availability together."""
+
+        with self._uow() as uow:
+            supplier = self._access.require(uow, supplier_id)
+            if not supplier.is_active:
+                raise ApplicationError(
+                    "supplier_disabled", "Enable the supplier first.", status_code=409
+                )
+            adapter = self._access.adapter(uow, supplier)
+        try:
+            if adapter is None:
+                raise SupplierError("This supplier has no API integration: manual mode.")
+            items = adapter.get_products()
+        except SupplierError as exc:
+            with self._uow() as uow:
+                supplier = self._access.require(uow, supplier_id)
+                supplier.last_sync_error = str(exc)[:500]
+                self._log(uow, supplier_id, "catalog_sync", str(exc), 0)
+            raise ApplicationError("supplier_error", str(exc), status_code=502) from exc
+
+        with self._uow() as uow:
+            changed, withdrawn = self._store(uow, supplier_id, items, complete=True)
+            supplier = self._access.require(uow, supplier_id)
+            supplier.last_sync_at = utcnow()
+            supplier.last_sync_error = None
+            self._log(uow, supplier_id, "catalog_sync", "", len(items))
+            audit.record(
+                uow, actor_id, "supplier.catalog_synced", "supplier", supplier_id, items=len(items)
+            )
+        return {"items": len(items), "offers_updated": changed, "withdrawn_product_ids": withdrawn}
+
+    def add_manual_products(
+        self, supplier_id: int, data: ManualProducts, actor_id: int
+    ) -> dict[str, object]:
+        items = [CatalogItem(**p.model_dump()) for p in data.items]
+        with self._uow() as uow:
+            self._access.require(uow, supplier_id)
+            changed, withdrawn = self._store(uow, supplier_id, items, complete=False)
+            self._log(uow, supplier_id, "manual_import", "", len(items))
+            audit.record(uow, actor_id, "supplier.manual_import", "supplier", supplier_id)
+        return {"items": len(items), "offers_updated": changed, "withdrawn_product_ids": withdrawn}
+
+    def _store(
+        self, uow: UnitOfWork, supplier_id: int, items: Sequence[CatalogItem], *, complete: bool
+    ) -> tuple[int, list[int]]:
+        """Upsert by (supplier, SKU); with a complete list, what vanished is out of stock."""
+
+        known = {p.supplier_sku: p for p in uow.find(SupplierProduct, supplier_id=supplier_id)}
+        offers: dict[int, list[SupplierOffer]] = defaultdict(list)
+        for offer in uow.list_all(SupplierOffer):
+            offers[offer.supplier_product_id].append(offer)
+        now = utcnow()
+        changed = 0
+        seen = set()
+        for item in items:
+            seen.add(item.sku)
+            row = known.get(item.sku)
+            if row is None:
+                row = known[item.sku] = SupplierProduct(
+                    supplier_id=supplier_id, supplier_sku=item.sku, title=item.title[:300]
+                )
+                uow.add(row)
+            elif row.verification and (row.material_claim, row.title) != (
+                item.material_claim[:100],
+                item.title[:300],
+            ):
+                # The evidence was reviewed against another claim.
+                row.verification.status = QualityStatus.PENDING_VERIFICATION
+                row.verification.notes = "The supplier changed the title or material claim."
+            assumed = (row.specifications or {}).get(ASSUMED_STOCK)
+            row.title = item.title[:300]
+            row.external_id = item.product_id[:150]
+            row.option_label = item.option_label[:100]
+            row.description = item.description or row.description
+            row.material_claim = item.material_claim[:100]
+            row.finish = item.finish[:100]
+            row.cost, row.currency, row.in_stock = item.cost, item.currency, item.in_stock
+            row.image_urls = list(item.image_urls) or row.image_urls
+            row.specifications = dict(item.specifications) | (
+                {ASSUMED_STOCK: assumed} if assumed else {}
+            )
+            row.last_synced_at = now
+            if row.id is not None:
+                changed += sum(self._refresh(uow, o, row) for o in offers[row.id])
+        if complete:
+            for sku, row in known.items():
+                if sku not in seen:
+                    row.in_stock = False
+                    changed += sum(self._refresh(uow, o, row) for o in offers[row.id])
+        return changed, withdraw_non_compliant(uow, uow.catalog.all_published(), None)
+
+    @staticmethod
+    def _refresh(uow: UnitOfWork, offer: SupplierOffer, row: SupplierProduct) -> bool:
+        quantity = 0
+        if row.in_stock:
+            assumed = int((row.specifications or {}).get(ASSUMED_STOCK, "1"))
+            quantity = offer.stock_quantity or assumed
+        cost = row.cost if row.cost is not None else offer.cost
+        if (offer.stock_quantity, offer.cost) == (quantity, cost):
+            return False
+        offer.stock_quantity, offer.cost = quantity, cost
+        uow.add(InventorySnapshot(offer_id=offer.id, stock_quantity=quantity, cost=cost))
+        return True
+
+    def import_to_catalog(self, supplier_id: int, data: CatalogImport, actor_id: int) -> int:
+        """Creates a DRAFT. Publication still requires images and verified quality."""
+
+        with self._uow() as uow:
+            supplier = self._access.require(uow, supplier_id)
+            rows = uow.find(SupplierProduct, supplier_id=supplier_id, external_id=data.external_id)
+            if not rows:
+                raise NotFoundError("Supplier product", data.external_id)
+            if any(uow.find(SupplierOffer, supplier_product_id=r.id) for r in rows):
+                raise ApplicationError(
+                    "already_imported",
+                    "This supplier product is already in the catalog.",
+                    status_code=409,
+                )
+            if not uow.brands.get(data.brand_id):
+                raise NotFoundError("Brand", str(data.brand_id))
+            if not uow.get(Category, data.category_id):
+                raise NotFoundError("Category", str(data.category_id))
+            product = Product(
+                brand_id=data.brand_id,
+                category_id=data.category_id,
+                title=data.title or rows[0].title[:200],
+                slug=data.slug,
+                description=data.description,
+                product_type=ProductType.JEWELRY,
+            )
+            images = data.image_urls or list(rows[0].image_urls or [])
+            product.images = [
+                ProductImage(url=url, alt_text=product.title, position=i)
+                for i, url in enumerate(images)
+            ]
+            product.variants = [
+                ProductVariant(
+                    sku=f"{supplier.code}-{row.supplier_sku}".upper()[:80],
+                    name=(row.option_label or "Taille unique")[:150],
+                    attributes={"finish": row.finish} if row.finish else {},
+                    price=data.price,
+                    currency=data.price_currency,
+                )
+                for row in rows
+            ]
+            uow.add(product)
+            uow.flush()
+            for row, variant in zip(rows, product.variants, strict=True):
+                stock = data.stock_when_available if row.in_stock else 0
+                row.specifications = dict(row.specifications or {}) | {
+                    ASSUMED_STOCK: str(data.stock_when_available)
+                }
+                uow.add(
+                    SupplierOffer(
+                        variant_id=variant.id,
+                        supplier_product_id=row.id,
+                        cost=row.cost,
+                        currency=row.currency,
+                        shipping_cost=data.shipping_cost,
+                        stock_quantity=stock,
+                        destination_countries=list(data.destination_countries),
+                    )
+                )
+                if row.verification is None:
+                    row.verification = QualityVerification()
+            audit.record(uow, actor_id, "product.imported", "product", product.id)
+            return product.id
+
+    # -- credentials and policy ---------------------------------------------------
+
+    def revoke_credentials(self, supplier_id: int, actor_id: int) -> None:
+        """Delete our copies. The key must also be rotated at the supplier."""
+
+        with self._uow() as uow:
+            supplier = self._access.require(uow, supplier_id)
+            for credential in uow.find(SupplierCredential, supplier_id=supplier_id):
+                uow.delete(credential)
+            supplier.connection_ok = None
+            audit.record(uow, actor_id, "supplier.credentials_revoked", "supplier", supplier_id)
+
+    def set_return_policy(self, supplier_id: int, data: ReturnPolicyInput, actor_id: int) -> None:
+        with self._uow() as uow:
+            self._access.require(uow, supplier_id)
+            rows = uow.find(SupplierReturnPolicy, supplier_id=supplier_id)
+            policy = rows[0] if rows else SupplierReturnPolicy(supplier_id=supplier_id)
+            for field, value in data.model_dump().items():
+                setattr(policy, field, value)
+            uow.add(policy)
+            audit.record(uow, actor_id, "supplier.return_policy_set", "supplier", supplier_id)
+
+    # -- dashboard ------------------------------------------------------------------
+
+    def overview(self) -> list[dict[str, object]]:
+        with self._uow() as uow:
+            return [self._card(uow, s) for s in uow.list_all(Supplier) if s.deleted_at is None]
+
+    def detail(self, supplier_id: int) -> dict[str, object]:
+        with self._uow() as uow:
+            supplier = self._access.require(uow, supplier_id)
+            logs = uow.find(SupplierSyncLog, supplier_id=supplier_id)[-30:]
+            policy = uow.find(SupplierReturnPolicy, supplier_id=supplier_id)
+            return {
+                **self._card(uow, supplier),
+                "logs": [
+                    {
+                        "operation": log.operation,
+                        "succeeded": log.succeeded,
+                        "message": log.message,
+                        "items": log.item_count,
+                        "at": log.created_at.isoformat() + "Z",
+                    }
+                    for log in reversed(logs)
+                ],
+                "return_policy": None
+                if not policy
+                else {name: getattr(policy[0], name) for name in ReturnPolicyInput.model_fields},
+            }
+
+    def _card(self, uow: UnitOfWork, supplier: Supplier) -> dict[str, object]:
+        adapter = self._access.registry.build(supplier.adapter_key, {})
+        capabilities = sorted(adapter.capabilities) if adapter else []
+        missing = self._access.missing_credentials(uow, supplier)
+        if adapter is None:
+            integration = "MANUAL_ONLY"
+        else:
+            integration = "IMPLEMENTED" if capabilities else "WAITING_FOR_SUPPLIER_ACCESS"
+        if not (adapter and adapter.credential_names):
+            credentials = "NOT_APPLICABLE"
+        else:
+            credentials = "MISSING" if missing else "CONFIGURED"
+        connection = {None: "NEVER_TESTED", True: "CONNECTED", False: "FAILED"}
+        products = uow.find(SupplierProduct, supplier_id=supplier.id)
+        ids = {p.id for p in products}
+        live = {
+            o.supplier_product_id
+            for o in uow.list_all(SupplierOffer)
+            if o.supplier_product_id in ids
+            and o.is_active
+            and (variant := uow.get(ProductVariant, o.variant_id)) is not None
+            and variant.product.status is ProductStatus.PUBLISHED
+        }
+        orders = uow.find(SupplierOrder, supplier_id=supplier.id)
+        return {
+            "id": supplier.id,
+            "name": supplier.name,
+            "code": supplier.code,
+            "adapter_key": supplier.adapter_key,
+            "is_active": supplier.is_active,
+            "integration": integration,
+            "mode": "AUTOMATIC" if "create_order" in capabilities else "MANUAL_MODE",
+            "capabilities": capabilities,
+            "credentials": credentials,
+            "credential_names": list(adapter.credential_names) if adapter else [],
+            "missing_credentials": missing,
+            "connection": connection[supplier.connection_ok],
+            "connection_tested_at": _iso(supplier.connection_tested_at),
+            "last_sync_at": _iso(supplier.last_sync_at),
+            "last_sync_error": supplier.last_sync_error,
+            "products_imported": len(products),
+            "products_active": len(live),
+            "pending_orders": sum(o.status in _OPEN for o in orders),
+            "failed_orders": sum(o.status in _BROKEN for o in orders),
+            "tracked_orders": sum(o.status in _TRACKED for o in orders),
+        }
+
+    @staticmethod
+    def _log(uow: UnitOfWork, supplier_id: int, operation: str, error: str, count: int) -> None:
+        uow.add(
+            SupplierSyncLog(
+                supplier_id=supplier_id,
+                operation=operation,
+                succeeded=not error,
+                message=error[:500],
+                item_count=count,
+            )
+        )
+
+
+def _iso(value: object) -> str | None:
+    return None if value is None else f"{value.isoformat()}Z"  # type: ignore[attr-defined]

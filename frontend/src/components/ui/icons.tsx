@@ -1,0 +1,83 @@
+// A few stroke icons, inline to avoid an icon dependency. Always decorative:
+// the control that holds one carries the accessible name.
+type Props = { className?: string };
+
+function Icon({ className = "size-5", children }: Props & { children: React.ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={`shrink-0 ${className}`}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const BagIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 8h14l-1 12H6L5 8Z" />
+    <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+  </Icon>
+);
+export const UserIcon = (p: Props) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
+  </Icon>
+);
+export const MenuIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icon>
+);
+export const CloseIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </Icon>
+);
+export const SearchIcon = (p: Props) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4 4" />
+  </Icon>
+);
+export const SlidersIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 8h10M18 8h2M4 16h2M10 16h10" />
+    <circle cx="16" cy="8" r="2" />
+    <circle cx="8" cy="16" r="2" />
+  </Icon>
+);
+export const CheckIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icon>
+);
+export const AlertIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M12 4 3 19.5h18L12 4Z" />
+    <path d="M12 10v4M12 17h.01" />
+  </Icon>
+);
+export const ChevronIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="m9 6 6 6-6 6" />
+  </Icon>
+);
+export const MinusIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M6 12h12" />
+  </Icon>
+);
+export const PlusIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M12 6v12M6 12h12" />
+  </Icon>
+);

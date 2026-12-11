@@ -1,0 +1,589 @@
+@import "tailwindcss";
+
+/* Design system. Tokens first, then the few component classes shared by every screen. */
+@theme {
+  --color-ebene: #24101c;
+  --color-prune: #7a1f4b;
+  --color-prune-fonce: #5e1739;
+  --color-prune-pale: #f6e9f0;
+  --color-or: #c39a55;
+  --color-or-fonce: #7d5a1e;
+  --color-ink: #22141c;
+  --color-muted: #6b5c65;
+  --color-canvas: #f8f6f7;
+  --color-surface: #ffffff;
+  --color-line: #e7e0e4;
+  --color-line-fort: #bfb2b9;
+  --color-succes: #17663f;
+  --color-succes-pale: #e7f4ed;
+  --color-danger: #a81f16;
+  --color-danger-pale: #fdeceb;
+  --color-alerte: #7c4a00;
+  --color-alerte-pale: #fdf1dc;
+
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", system-ui, sans-serif;
+
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+
+  --shadow-card: 0 1px 2px rgb(36 16 28 / 0.05), 0 0 0 1px rgb(36 16 28 / 0.06);
+  --shadow-raised: 0 12px 32px -12px rgb(36 16 28 / 0.22), 0 0 0 1px rgb(36 16 28 / 0.06);
+  --shadow-overlay: 0 24px 64px -16px rgb(36 16 28 / 0.4);
+
+  --ease-sortie: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-tiroir: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-padding-top: 5.5rem; /* the sticky header never covers a focused target */
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    overflow-x: clip; /* 100vw headers include the scrollbar width */
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-prune);
+    outline-offset: 2px;
+  }
+  a,
+  button,
+  input,
+  select,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  summary,
+  select,
+  input[type="checkbox"] {
+    cursor: pointer;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--color-prune);
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 78rem;
+    margin-inline: auto;
+    padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
+  }
+  .titre-page {
+    font-size: clamp(1.875rem, 1.4rem + 1.8vw, 2.5rem);
+    font-weight: 650;
+    line-height: 1.1;
+  }
+  /* Under each page title, a gold wave (a strand of hair) draws itself once. */
+  h1.titre-page::after {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 0.625rem;
+    margin-top: 0.5rem;
+    background: var(--color-or);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 10'%3E%3Cpath d='M1 5q6-8 12 0t12 0t12 0t12 0t12 0t11 0' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+    animation: trait 900ms var(--ease-sortie) 350ms backwards;
+  }
+  .text-center > h1.titre-page::after {
+    margin-inline: auto;
+  }
+  /* Page header: full width, from the very top, behind the menu. */
+  .bandeau {
+    --entete: calc(4rem + 1px);
+    --marge: 2rem;
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+    margin-top: calc(-1 * (var(--entete) + var(--marge)));
+    margin-bottom: var(--marge);
+    padding-block: calc(var(--entete) + 2.5rem) 2.5rem;
+    background:
+      radial-gradient(60% 120% at 85% 0%, rgb(122 31 75 / 0.55), transparent 70%),
+      var(--color-ebene);
+    color: white;
+  }
+  .bandeau {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .fond {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .fond > :is(img, video) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* The veil keeps white text readable whatever the picture. */
+  .fond::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgb(20 17 15 / 0.86), rgb(20 17 15 / 0.62)),
+      linear-gradient(0deg, transparent 55%, rgb(20 17 15 / 0.5));
+  }
+  .fond-pause {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border-radius: 9999px;
+    border: 1px solid rgb(255 255 255 / 0.45);
+    background: rgb(20 17 15 / 0.6);
+    color: white;
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .fond > img {
+      animation: fond-pose 4.5s cubic-bezier(0.23, 1, 0.32, 1) both;
+    }
+  }
+  .bandeau .titre-page {
+    font-size: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+  }
+  .bandeau .text-muted {
+    color: rgb(255 255 255 / 0.8) !important; /* the text-muted utility would win otherwise */
+  }
+  .bandeau .lien {
+    color: var(--color-or);
+  }
+  @media (min-width: 768px) {
+    .bandeau {
+      --entete: calc(4.5rem + 1px);
+      --marge: 2.5rem;
+    }
+  }
+  .admin {
+    display: flex;
+    flex-direction: column;
+  }
+  .admin > .bandeau {
+    order: -1;
+  }
+  .titre-section {
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    padding: 0.625rem 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    transition:
+      transform 140ms var(--ease-sortie),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .btn-primary {
+    background: var(--color-prune);
+    color: white;
+  }
+  .btn-secondary {
+    background: var(--color-surface);
+    border-color: var(--color-line-fort);
+    color: var(--color-ink);
+  }
+  .btn-ghost {
+    color: var(--color-prune);
+  }
+  .btn-danger {
+    background: var(--color-surface);
+    border-color: var(--color-line-fort);
+    color: var(--color-danger);
+  }
+  .btn-or {
+    background: var(--color-or);
+    color: var(--color-ebene);
+  }
+  .btn-sm {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  .input {
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--color-line-fort);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    padding: 0.5rem 0.75rem;
+    font-size: 1rem; /* 16px keeps iOS from zooming on focus */
+    transition: border-color 140ms ease;
+  }
+  .input:focus-visible {
+    border-color: var(--color-prune);
+    outline-offset: 0;
+  }
+  .label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .card {
+    background: var(--color-surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 999px;
+    padding: 0.2rem 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .badge-neutre {
+    background: var(--color-canvas);
+    color: var(--color-muted);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .badge-succes {
+    background: var(--color-succes-pale);
+    color: var(--color-succes);
+  }
+  .badge-danger {
+    background: var(--color-danger-pale);
+    color: var(--color-danger);
+  }
+  .badge-alerte {
+    background: var(--color-alerte-pale);
+    color: var(--color-alerte);
+  }
+  .badge-promo {
+    background: var(--color-prune);
+    color: white;
+  }
+  .lien {
+    color: var(--color-prune);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.25em;
+    transition: text-decoration-color 140ms ease;
+  }
+  .skeleton {
+    border-radius: var(--radius-control);
+    background: var(--color-line);
+    animation: pulsation 1.4s ease-in-out infinite;
+  }
+
+  .entree {
+    animation: entree 240ms var(--ease-sortie) both;
+  }
+
+  /* Native <dialog>: drawer and confirmation. */
+  .tiroir,
+  .modale {
+    border: 0;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    overscroll-behavior: contain;
+    box-shadow: var(--shadow-overlay);
+    transition:
+      transform 280ms var(--ease-tiroir),
+      opacity 200ms ease,
+      overlay 280ms allow-discrete,
+      display 280ms allow-discrete;
+  }
+  .tiroir::backdrop,
+  .modale::backdrop {
+    background: rgb(36 16 28 / 0.5);
+  }
+  .tiroir {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(20rem, 88vw);
+    transform: translateX(100%);
+  }
+  .tiroir[open] {
+    transform: translateX(0);
+    @starting-style {
+      transform: translateX(100%);
+    }
+  }
+  .modale {
+    margin: auto;
+    width: min(26rem, calc(100vw - 2rem));
+    border-radius: var(--radius-card);
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  .modale[open] {
+    opacity: 1;
+    transform: scale(1);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
+  /* Page entrance, replayed on each navigation. */
+  .page {
+    animation: page 420ms var(--ease-sortie) backwards;
+  }
+  /* Children arrive one after another. */
+  .cascade > * {
+    animation: monte 520ms var(--ease-sortie) backwards;
+  }
+  .cascade > :nth-child(2) {
+    animation-delay: 70ms;
+  }
+  .cascade > :nth-child(3) {
+    animation-delay: 140ms;
+  }
+  .cascade > :nth-child(4) {
+    animation-delay: 200ms;
+  }
+  .cascade > :nth-child(5) {
+    animation-delay: 250ms;
+  }
+  .cascade > :nth-child(n + 6) {
+    animation-delay: 290ms;
+  }
+  .mot {
+    display: inline-block;
+    overflow: hidden;
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+    vertical-align: bottom;
+  }
+  .mot > span {
+    display: inline-block;
+    animation: mot 800ms var(--ease-sortie) backwards;
+  }
+  .devoile {
+    animation: devoile 800ms var(--ease-sortie) backwards;
+  }
+
+  /* Hero: each strand draws itself once. */
+  .meche-dessin {
+    stroke-dasharray: 1;
+    animation: dessin 1100ms var(--ease-sortie) both;
+  }
+}
+
+/* Over a page header, the menu is transparent until the page scrolls. */
+.entete {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+@keyframes fond-pose {
+  from {
+    transform: scale(1.08);
+  }
+}
+html:not([data-defile]) body:has(.bandeau) .entete {
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  :is(a, button):not(dialog *),
+  a span:not(.badge),
+  a svg:not(dialog *) {
+    color: white !important; /* the icons would inherit the !text-ink utility */
+  }
+  /* The pill that slides under the current page. */
+  nav li[aria-hidden] {
+    background: rgb(255 255 255 / 0.18);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .badge-neutre {
+    background: rgb(255 255 255 / 0.16);
+    color: white;
+    box-shadow: none;
+  }
+}
+
+/* The header gains depth once the page has moved. */
+@supports (animation-timeline: scroll()) {
+  .entete {
+    animation: entete linear both;
+    animation-timeline: scroll();
+    animation-range: 0 80px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* A strand redraws itself when its row or card is pointed at. */
+  .group:hover .meche-survol path {
+    stroke-dasharray: 1;
+    animation: dessin 700ms var(--ease-sortie);
+  }
+  @layer components {
+  .btn-primary,
+  .btn-or {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  /* A glint crosses the main buttons. */
+  .btn-primary::after,
+  .btn-or::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.3) 50%, transparent 65%);
+    transform: translateX(-110%);
+  }
+  .btn-primary:hover:not(:disabled)::after,
+  .btn-or:hover:not(:disabled)::after {
+    transform: translateX(110%);
+    transition: transform 600ms var(--ease-sortie);
+  }
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-prune-fonce);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-ink);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--color-prune-pale);
+  }
+  .btn-danger:hover:not(:disabled) {
+    border-color: var(--color-danger);
+    background: var(--color-danger-pale);
+  }
+  .btn-or:hover:not(:disabled) {
+    background: #d3ac69;
+  }
+  .input:hover {
+    border-color: var(--color-muted);
+  }
+  .lien:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@keyframes page {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes monte {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+@keyframes mot {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes trait {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes devoile {
+  from {
+    clip-path: inset(0 0 100% 0 round 1rem);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 1rem);
+  }
+}
+@keyframes entete {
+  to {
+    box-shadow: 0 8px 24px -16px rgb(36 16 28 / 0.35);
+  }
+}
+@keyframes entree {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes dessin {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes pulsation {
+  50% {
+    opacity: 0.5;
+  }
+}
+@keyframes fondu {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: keep gentle fades, remove movement and drawing. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, opacity !important;
+  }
+  .entree,
+  .page,
+  .cascade > * {
+    animation-name: fondu;
+  }
+  .mot > span,
+  h1.titre-page::after,
+  .devoile,
+  .group:hover .meche-survol path,
+  .meche-dessin,
+  .skeleton {
+    animation: none;
+  }
+}

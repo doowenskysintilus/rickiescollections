@@ -1,0 +1,92 @@
+"""Serving and managing product media."""
+
+from flask import Blueprint, request, send_from_directory
+from flask.typing import ResponseReturnValue
+from werkzeug.exceptions import BadRequest
+
+from app.api.v1.support import body, container, current_user_id, require_permission
+from app.application.dto.catalog import ProductEdit, StockEdit, VariantEdit, VariantInput
+from app.application.services.media_service import VIDEO_LIMIT
+from app.core.security.extensions import limiter
+
+media_blueprint = Blueprint("media", __name__)
+
+_PRODUCT = "/admin/products/<int:product_id>"
+
+
+@media_blueprint.get("/media/<string:name>")
+@limiter.exempt  # every shopper's picture arrives through the single storefront server
+def serve(name: str) -> ResponseReturnValue:
+    # send_from_directory refuses paths outside the folder and answers Range requests.
+    root = container().media_service.root.resolve()
+    response = send_from_directory(root, name, max_age=31536000)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@media_blueprint.get("/admin/products")
+@require_permission("catalog.write")
+def list_products() -> ResponseReturnValue:
+    return {"items": container().catalog_service.admin_list()}
+
+
+@media_blueprint.patch(_PRODUCT)
+@require_permission("catalog.write")
+def edit_product(product_id: int) -> ResponseReturnValue:
+    container().media_service.edit_product(product_id, body(ProductEdit), current_user_id())
+    return "", 204
+
+
+@media_blueprint.patch("/admin/variants/<int:variant_id>")
+@require_permission("catalog.write")
+def edit_variant(variant_id: int) -> ResponseReturnValue:
+    container().media_service.edit_variant(variant_id, body(VariantEdit), current_user_id())
+    return "", 204
+
+
+@media_blueprint.post(f"{_PRODUCT}/variants")
+@require_permission("catalog.write")
+def add_variant(product_id: int) -> ResponseReturnValue:
+    service = container().media_service
+    return {"id": service.add_variant(product_id, body(VariantInput), current_user_id())}, 201
+
+
+@media_blueprint.delete("/admin/variants/<int:variant_id>")
+@require_permission("catalog.write")
+def remove_variant(variant_id: int) -> ResponseReturnValue:
+    container().media_service.remove_variant(variant_id, current_user_id())
+    return "", 204
+
+
+@media_blueprint.patch("/admin/offers/<int:offer_id>")
+@require_permission("suppliers.manage")
+def edit_stock(offer_id: int) -> ResponseReturnValue:
+    container().media_service.edit_stock(offer_id, body(StockEdit), current_user_id())
+    return "", 204
+
+
+@media_blueprint.post(f"{_PRODUCT}/media")
+@require_permission("catalog.write")
+def add_media(product_id: int) -> ResponseReturnValue:
+    request.max_content_length = VIDEO_LIMIT + 64 * 1024
+    upload = request.files.get("file")
+    if upload is None:
+        raise BadRequest("A file is required.")
+    new_id = container().media_service.add(
+        product_id, upload.read(), request.form.get("alt_text", ""), current_user_id()
+    )
+    return {"id": new_id}, 201
+
+
+@media_blueprint.delete(f"{_PRODUCT}/media/<int:media_id>")
+@require_permission("catalog.write")
+def remove_media(product_id: int, media_id: int) -> ResponseReturnValue:
+    withdrawn = container().media_service.remove(product_id, media_id, current_user_id())
+    return {"withdrawn_product_ids": withdrawn}
+
+
+@media_blueprint.put(f"{_PRODUCT}/media/<int:media_id>/first")
+@require_permission("catalog.write")
+def first_media(product_id: int, media_id: int) -> ResponseReturnValue:
+    container().media_service.make_first(product_id, media_id, current_user_id())
+    return "", 204

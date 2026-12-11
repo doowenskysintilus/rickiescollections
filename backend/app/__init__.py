@@ -1,0 +1,1 @@
+"""Haircare commerce backend package."""

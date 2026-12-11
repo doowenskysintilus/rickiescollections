@@ -1,0 +1,70 @@
+"""Customer account and cart endpoints."""
+
+from flask import Blueprint, request
+from flask.typing import ResponseReturnValue
+from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_request
+
+from app.api.v1.support import body, container, current_user_id
+from app.application.dto.catalog import ProductQuery
+from app.application.dto.commerce import (
+    CartItemInput,
+    CartQuantityInput,
+    PasswordChange,
+    ProfileUpdate,
+)
+from app.core.security.extensions import limiter
+
+shop_blueprint = Blueprint("shop", __name__)
+
+
+def _cart_context() -> tuple[str | None, int | None, str]:
+    """Cart token, optional signed-in user and display currency."""
+
+    verify_jwt_in_request(optional=True)
+    identity = get_jwt_identity()
+    currency = ProductQuery.model_validate(request.args.to_dict()).currency
+    return (
+        request.headers.get("X-Cart-Token") or None,
+        int(identity) if identity is not None else None,
+        currency,
+    )
+
+
+@shop_blueprint.get("/account/profile")
+@jwt_required()
+def get_profile() -> ResponseReturnValue:
+    return container().account_service.profile(current_user_id())
+
+
+@shop_blueprint.put("/account/profile")
+@jwt_required()
+def update_profile() -> ResponseReturnValue:
+    return container().account_service.update_profile(current_user_id(), body(ProfileUpdate))
+
+
+@shop_blueprint.post("/account/password")
+@jwt_required()
+@limiter.limit("5 per minute", key_func=lambda: str(get_jwt_identity()))
+def change_password() -> ResponseReturnValue:
+    container().account_service.change_password(current_user_id(), body(PasswordChange))
+    return "", 204
+
+
+@shop_blueprint.get("/cart")
+def get_cart() -> ResponseReturnValue:
+    token, user_id, currency = _cart_context()
+    return container().cart_service.view(token, user_id, currency)
+
+
+@shop_blueprint.post("/cart/items")
+def add_item() -> ResponseReturnValue:
+    token, user_id, currency = _cart_context()
+    item = body(CartItemInput)
+    return container().cart_service.add(token, user_id, item.variant_id, item.quantity, currency)
+
+
+@shop_blueprint.put("/cart/items/<int:variant_id>")
+def set_item(variant_id: int) -> ResponseReturnValue:
+    token, user_id, currency = _cart_context()
+    quantity = body(CartQuantityInput).quantity
+    return container().cart_service.set_quantity(token, user_id, variant_id, quantity, currency)

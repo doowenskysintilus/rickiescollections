@@ -1,0 +1,10 @@
+tresses.webm : Akum20, CC0
+  https://commons.wikimedia.org/wiki/File:Video_of_a_woman_making_hair.webm
+extensions.jpg : U.S. Department of Agriculture, cc0
+  https://www.rawpixel.com/image/3259596/free-photo-image-hair-braid-brown
+soie.jpg : auteur inconnu, cc0
+  https://www.rawpixel.com/image/5962545/free-public-domain-cc0-photo
+argan.jpg : auteur inconnu, cc0
+  https://www.rawpixel.com/image/5946742/free-public-domain-cc0-photo
+bijoux.jpg : The Swedish History Museum, Stockholm, by
+  https://www.flickr.com/photos/36390568@N07/13619054283

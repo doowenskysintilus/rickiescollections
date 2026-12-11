@@ -1,0 +1,14 @@
+"""Scheduled catalog maintenance."""
+
+from app.core.config.settings import get_settings
+from app.core.container import build_container
+from app.workers.celery_app import celery_app
+
+
+@celery_app.task(name="app.workers.tasks.catalog.revalidate_publications")
+def revalidate_publications() -> list[int]:
+    container = build_container(get_settings())
+    try:
+        return container.catalog_service.revalidate_published()
+    finally:
+        container.database.dispose()

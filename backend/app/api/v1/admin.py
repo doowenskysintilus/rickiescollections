@@ -1,0 +1,136 @@
+"""Back-office endpoints; every route declares the permission it requires."""
+
+from flask import Blueprint
+from flask.typing import ResponseReturnValue
+
+from app.api.v1.support import body, container, current_user_id, require_permission
+from app.application.dto.catalog import (
+    AuthorizationInput,
+    AuthorizationReview,
+    BrandInput,
+    CategoryInput,
+    CredentialsInput,
+    ExchangeRateInput,
+    OfferInput,
+    PriceQuoteInput,
+    ProductInput,
+    SupplierInput,
+    SupplierUpdate,
+)
+
+admin_blueprint = Blueprint("admin", __name__, url_prefix="/admin")
+
+
+@admin_blueprint.post("/brands")
+@require_permission("catalog.write")
+def create_brand() -> ResponseReturnValue:
+    return {"id": container().brand_service.create(body(BrandInput), current_user_id())}, 201
+
+
+@admin_blueprint.post("/brands/<int:brand_id>/authorizations")
+@require_permission("brands.authorize")
+def request_authorization(brand_id: int) -> ResponseReturnValue:
+    new_id = container().brand_service.request_authorization(
+        brand_id, body(AuthorizationInput), current_user_id()
+    )
+    return {"id": new_id}, 201
+
+
+@admin_blueprint.patch("/authorizations/<int:authorization_id>")
+@require_permission("brands.authorize")
+def review_authorization(authorization_id: int) -> ResponseReturnValue:
+    withdrawn = container().brand_service.review_authorization(
+        authorization_id, body(AuthorizationReview), current_user_id()
+    )
+    return {"withdrawn_product_ids": withdrawn}
+
+
+@admin_blueprint.post("/categories")
+@require_permission("catalog.write")
+def create_category() -> ResponseReturnValue:
+    new_id = container().catalog_service.create_category(body(CategoryInput), current_user_id())
+    return {"id": new_id}, 201
+
+
+@admin_blueprint.post("/products")
+@require_permission("catalog.write")
+def create_product() -> ResponseReturnValue:
+    new_id = container().catalog_service.create_product(body(ProductInput), current_user_id())
+    return {"id": new_id}, 201
+
+
+@admin_blueprint.get("/products/<int:product_id>")
+@require_permission("catalog.write")
+def get_product(product_id: int) -> ResponseReturnValue:
+    return container().catalog_service.admin_view(product_id)
+
+
+@admin_blueprint.post("/products/<int:product_id>/publish")
+@require_permission("catalog.publish")
+def publish_product(product_id: int) -> ResponseReturnValue:
+    container().catalog_service.publish(product_id, current_user_id())
+    return "", 204
+
+
+@admin_blueprint.post("/products/<int:product_id>/archive")
+@require_permission("catalog.publish")
+def archive_product(product_id: int) -> ResponseReturnValue:
+    container().catalog_service.archive(product_id, current_user_id())
+    return "", 204
+
+
+@admin_blueprint.get("/suppliers")
+@require_permission("suppliers.manage")
+def list_suppliers() -> ResponseReturnValue:
+    return {"items": container().supplier_service.list_suppliers()}
+
+
+@admin_blueprint.post("/suppliers")
+@require_permission("suppliers.manage")
+def create_supplier() -> ResponseReturnValue:
+    new_id = container().supplier_service.create(body(SupplierInput), current_user_id())
+    return {"id": new_id}, 201
+
+
+@admin_blueprint.patch("/suppliers/<int:supplier_id>")
+@require_permission("suppliers.manage")
+def update_supplier(supplier_id: int) -> ResponseReturnValue:
+    withdrawn = container().supplier_service.update(
+        supplier_id, body(SupplierUpdate), current_user_id()
+    )
+    return {"withdrawn_product_ids": withdrawn}
+
+
+@admin_blueprint.put("/suppliers/<int:supplier_id>/credentials")
+@require_permission("suppliers.credentials")
+def set_credentials(supplier_id: int) -> ResponseReturnValue:
+    container().supplier_service.set_credentials(
+        supplier_id, body(CredentialsInput).values, current_user_id()
+    )
+    return "", 204
+
+
+@admin_blueprint.post("/variants/<int:variant_id>/offers")
+@require_permission("suppliers.manage")
+def add_offer(variant_id: int) -> ResponseReturnValue:
+    new_id = container().supplier_service.add_offer(variant_id, body(OfferInput), current_user_id())
+    return {"id": new_id}, 201
+
+
+@admin_blueprint.post("/exchange-rates")
+@require_permission("pricing.manage")
+def record_rate() -> ResponseReturnValue:
+    new_id = container().pricing_service.record_rate(body(ExchangeRateInput), current_user_id())
+    return {"id": new_id}, 201
+
+
+@admin_blueprint.post("/pricing/quote")
+@require_permission("pricing.manage")
+def quote() -> ResponseReturnValue:
+    return container().pricing_service.quote(body(PriceQuoteInput))
+
+
+@admin_blueprint.get("/pricing/alerts")
+@require_permission("pricing.manage")
+def alerts() -> ResponseReturnValue:
+    return {"items": container().pricing_service.unprofitable_offers()}

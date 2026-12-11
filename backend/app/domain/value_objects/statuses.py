@@ -1,0 +1,121 @@
+"""Closed sets of business states, independent of persistence and transport."""
+
+from enum import StrEnum
+
+
+class BrandType(StrEnum):
+    OWN_BRAND = "OWN_BRAND"
+    THIRD_PARTY_BRAND = "THIRD_PARTY_BRAND"
+
+
+class AuthorizationStatus(StrEnum):
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"
+    VERIFIED = "VERIFIED"
+    REJECTED = "REJECTED"
+    SUSPENDED = "SUSPENDED"
+
+
+class ProductType(StrEnum):
+    HUMAN_HAIR = "HUMAN_HAIR"
+    SYNTHETIC_HAIR = "SYNTHETIC_HAIR"
+    HAIRCARE = "HAIRCARE"
+    ACCESSORY = "ACCESSORY"
+    STYLING_TOOL = "STYLING_TOOL"
+    JEWELRY = "JEWELRY"
+
+
+class ProductStatus(StrEnum):
+    DRAFT = "DRAFT"
+    PENDING_REVIEW = "PENDING_REVIEW"
+    PUBLISHED = "PUBLISHED"
+    ARCHIVED = "ARCHIVED"
+
+
+class OrderStatus(StrEnum):
+    PENDING_PAYMENT = "PENDING_PAYMENT"
+    PAID = "PAID"
+    PROCESSING = "PROCESSING"
+    PARTIALLY_SHIPPED = "PARTIALLY_SHIPPED"
+    SHIPPED = "SHIPPED"
+    DELIVERED = "DELIVERED"
+    CANCELLED = "CANCELLED"
+    REFUNDED = "REFUNDED"
+    REQUIRES_ATTENTION = "REQUIRES_ATTENTION"
+
+
+class SupplierOrderStatus(StrEnum):
+    PENDING = "PENDING"
+    SUBMITTING = "SUBMITTING"
+    SUBMITTED = "SUBMITTED"
+    CONFIRMED = "CONFIRMED"
+    SHIPPED = "SHIPPED"
+    DELIVERED = "DELIVERED"
+    FAILED = "FAILED"
+    UNKNOWN = "UNKNOWN"  # outcome ambiguous (timeout): reconcile, never resubmit blindly
+    CANCELLED = "CANCELLED"
+
+
+class PaymentStatus(StrEnum):
+    PENDING = "PENDING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED"
+    REFUNDED = "REFUNDED"
+
+
+class RefundStatus(StrEnum):
+    PENDING = "PENDING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+
+
+class ShipmentStatus(StrEnum):
+    LABEL_CREATED = "LABEL_CREATED"
+    IN_TRANSIT = "IN_TRANSIT"
+    OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY"
+    DELIVERED = "DELIVERED"
+    EXCEPTION = "EXCEPTION"
+
+
+class WebhookStatus(StrEnum):
+    RECEIVED = "RECEIVED"
+    PROCESSED = "PROCESSED"
+    FAILED = "FAILED"
+    IGNORED = "IGNORED"
+
+
+class QualityStatus(StrEnum):
+    """Evidence review of a jewelry item. Only a person may move it to VERIFIED."""
+
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"
+    DOCUMENTATION_RECEIVED = "DOCUMENTATION_RECEIVED"
+    VERIFIED = "VERIFIED"
+    REJECTED = "REJECTED"
+
+
+class QualityDocumentKind(StrEnum):
+    MATERIAL_DECLARATION = "MATERIAL_DECLARATION"
+    SILVER_925_CERTIFICATE = "SILVER_925_CERTIFICATE"
+    LAB_REPORT = "LAB_REPORT"
+    NICKEL_RELEASE = "NICKEL_RELEASE"
+    LEAD_CADMIUM = "LEAD_CADMIUM"
+    SUPPLIER_DOCUMENT = "SUPPLIER_DOCUMENT"
+
+
+class ReturnReason(StrEnum):
+    DEFECT = "DEFECT"
+    WRONG_ITEM = "WRONG_ITEM"
+    DAMAGED = "DAMAGED"
+    LOST = "LOST"
+    CHANGE_OF_MIND = "CHANGE_OF_MIND"
+
+
+class ReturnStatus(StrEnum):
+    REQUESTED = "REQUESTED"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
+class ReturnResolution(StrEnum):
+    REFUND = "REFUND"
+    REPLACEMENT = "REPLACEMENT"

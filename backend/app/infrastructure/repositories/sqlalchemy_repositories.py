@@ -1,0 +1,291 @@
+"""SQLAlchemy implementations of the persistence contracts."""
+
+from collections.abc import Callable, Generator
+from contextlib import AbstractContextManager, contextmanager
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
+from sqlalchemy.orm import Session
+
+from app.application.dto.catalog import ProductFilters
+from app.application.interfaces.unit_of_work import (
+    BrandRepository,
+    CartRepository,
+    CatalogRepository,
+    RateRepository,
+    SellerRepository,
+    UnitOfWork,
+    UserRepository,
+)
+from app.core.database.database import Database
+from app.domain.value_objects.statuses import ProductStatus
+from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.models.catalog import (
+    Brand,
+    BrandAuthorization,
+    Category,
+    Product,
+    ProductVariant,
+)
+from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate
+from app.infrastructure.persistence.models.identity import RevokedToken, Role, User
+from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
+from app.infrastructure.persistence.models.suppliers import (
+    Supplier,
+    SupplierOffer,
+    SupplierProduct,
+)
+
+
+def _sale_active() -> ColumnElement[bool]:
+    """SQL counterpart of domain.services.sale.is_on_sale."""
+
+    now = utcnow()
+    return and_(
+        ProductVariant.sale_price.is_not(None),
+        ProductVariant.sale_price < ProductVariant.price,
+        or_(ProductVariant.sale_starts_at.is_(None), ProductVariant.sale_starts_at <= now),
+        or_(ProductVariant.sale_ends_at.is_(None), ProductVariant.sale_ends_at > now),
+    )
+
+
+def _category_tree(slug: str) -> Select[tuple[int]]:
+    """A category and its descendants, down to the two levels the catalog uses."""
+
+    root = select(Category.id).where(Category.slug == slug)
+    children = select(Category.id).where(Category.parent_id.in_(root))
+    grandchildren = select(Category.id).where(Category.parent_id.in_(children))
+    return select(Category.id).where(
+        or_(Category.id.in_(root), Category.id.in_(children), Category.id.in_(grandchildren))
+    )
+
+
+class SqlUserRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, user_id: int) -> User | None:
+        return self._session.scalar(
+            select(User).where(User.id == user_id, User.deleted_at.is_(None))
+        )
+
+    def by_email(self, email: str) -> User | None:
+        return self._session.scalar(
+            select(User).where(User.email == email, User.deleted_at.is_(None))
+        )
+
+    def role(self, name: str) -> Role | None:
+        return self._session.scalar(select(Role).where(Role.name == name))
+
+    def roles(self) -> list[Role]:
+        return list(self._session.scalars(select(Role).order_by(Role.name)))
+
+    def search(self, term: str | None, page: int, size: int) -> tuple[list[User], int]:
+        query = select(User).where(User.deleted_at.is_(None))
+        if term:
+            query = query.where(User.email.contains(term.lower(), autoescape=True))
+        total = self._session.scalar(select(func.count()).select_from(query.subquery()))
+        rows = query.order_by(User.email).offset((page - 1) * size).limit(size)
+        return list(self._session.scalars(rows)), total or 0
+
+    def is_token_revoked(self, jti: str) -> bool:
+        return (
+            self._session.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti)) is not None
+        )
+
+    def revoke_token(self, jti: str, user_id: int, expires_at: datetime) -> None:
+        self._session.add(RevokedToken(jti=jti, user_id=user_id, expires_at=expires_at))
+
+
+class SqlCatalogRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def product(self, product_id: int) -> Product | None:
+        return self._session.scalar(
+            select(Product).where(Product.id == product_id, Product.deleted_at.is_(None))
+        )
+
+    def published_by_slug(self, slug: str) -> Product | None:
+        return self._session.scalar(self._published().where(Product.slug == slug))
+
+    def published_by_brand(self, brand_id: int) -> list[Product]:
+        return list(self._session.scalars(self._published().where(Product.brand_id == brand_id)))
+
+    def all_published(self) -> list[Product]:
+        return list(self._session.scalars(self._published()))
+
+    def search_published(self, filters: ProductFilters) -> tuple[list[Product], int]:
+        query = self._published()
+        if filters.query:
+            term = filters.query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            query = query.where(Product.title.ilike(f"%{term}%", escape="\\"))
+        if filters.brand:
+            query = query.where(Product.brand.has(Brand.slug == filters.brand))
+        if filters.category:
+            query = query.where(Product.category_id.in_(_category_tree(filters.category)))
+        if filters.product_type:
+            query = query.where(Product.product_type == filters.product_type)
+
+        sale_active = _sale_active()
+        effective = case((sale_active, ProductVariant.sale_price), else_=ProductVariant.price)
+        variant_conditions: list[ColumnElement[bool]] = []
+        if filters.on_sale:
+            variant_conditions.append(sale_active)
+        if filters.texture:
+            variant_conditions.append(ProductVariant.texture == filters.texture)
+        if filters.length_inches is not None:
+            variant_conditions.append(ProductVariant.length_inches == filters.length_inches)
+        if filters.price_bounds:
+            variant_conditions.append(
+                or_(
+                    *(
+                        and_(
+                            ProductVariant.currency == bound.currency,
+                            *([effective >= bound.minimum] if bound.minimum is not None else []),
+                            *([effective <= bound.maximum] if bound.maximum is not None else []),
+                        )
+                        for bound in filters.price_bounds
+                    )
+                )
+            )
+        if variant_conditions:
+            query = query.where(
+                Product.variants.any(and_(ProductVariant.is_active, *variant_conditions))
+            )
+
+        total = self._session.scalar(select(func.count()).select_from(query.subquery())) or 0
+        page = query.order_by(Product.published_at.desc(), Product.id.desc())
+        page = page.offset((filters.page - 1) * filters.page_size).limit(filters.page_size)
+        return list(self._session.scalars(page)), total
+
+    def active_offers(self, variant_id: int) -> list[SupplierOffer]:
+        query = (
+            select(SupplierOffer)
+            .join(SupplierProduct, SupplierOffer.supplier_product_id == SupplierProduct.id)
+            .join(Supplier, SupplierProduct.supplier_id == Supplier.id)
+            .where(
+                SupplierOffer.variant_id == variant_id,
+                SupplierOffer.is_active,
+                Supplier.is_active,
+                Supplier.deleted_at.is_(None),
+            )
+        )
+        return list(self._session.scalars(query))
+
+    @staticmethod
+    def _published() -> Select[tuple[Product]]:
+        return select(Product).where(
+            Product.status == ProductStatus.PUBLISHED, Product.deleted_at.is_(None)
+        )
+
+
+class SqlBrandRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, brand_id: int) -> Brand | None:
+        return self._session.scalar(
+            select(Brand).where(Brand.id == brand_id, Brand.deleted_at.is_(None))
+        )
+
+    def authorization(self, authorization_id: int) -> BrandAuthorization | None:
+        return self._session.get(BrandAuthorization, authorization_id)
+
+    def all_active(self) -> list[Brand]:
+        return list(
+            self._session.scalars(
+                select(Brand).where(Brand.deleted_at.is_(None)).order_by(Brand.name)
+            )
+        )
+
+
+class SqlRateRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def latest(self, base: str, quote: str) -> Decimal | None:
+        return self._session.scalar(
+            select(ExchangeRate.rate)
+            .where(ExchangeRate.base_currency == base, ExchangeRate.quote_currency == quote)
+            .order_by(ExchangeRate.effective_at.desc(), ExchangeRate.id.desc())
+            .limit(1)
+        )
+
+
+class SqlCartRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def by_token(self, token: str) -> Cart | None:
+        return self._session.scalar(select(Cart).where(Cart.session_token == token))
+
+    def by_customer(self, customer_id: int) -> Cart | None:
+        query = select(Cart).where(Cart.customer_id == customer_id).order_by(Cart.id.desc())
+        return self._session.scalar(query.limit(1))
+
+
+class SqlSellerRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def by_user(self, user_id: int) -> Seller | None:
+        return self._session.scalar(select(Seller).where(Seller.user_id == user_id))
+
+    def by_slug(self, slug: str) -> Seller | None:
+        return self._session.scalar(select(Seller).where(Seller.slug == slug))
+
+    def all(self) -> list[Seller]:
+        return list(self._session.scalars(select(Seller).order_by(Seller.slug)))
+
+    def commission_percent(self) -> Decimal | None:
+        return self._session.scalar(
+            select(CommissionRate.percent).order_by(CommissionRate.id.desc()).limit(1)
+        )
+
+
+class SqlUnitOfWork:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self.users: UserRepository = SqlUserRepository(session)
+        self.catalog: CatalogRepository = SqlCatalogRepository(session)
+        self.brands: BrandRepository = SqlBrandRepository(session)
+        self.rates: RateRepository = SqlRateRepository(session)
+        self.carts: CartRepository = SqlCartRepository(session)
+        self.sellers: SellerRepository = SqlSellerRepository(session)
+
+    def add(self, entity: object) -> None:
+        self._session.add(entity)
+
+    def delete(self, entity: object) -> None:
+        self._session.delete(entity)
+
+    def flush(self) -> None:
+        self._session.flush()
+
+    def get[EntityT](self, entity_type: type[EntityT], identifier: int) -> EntityT | None:
+        return self._session.get(entity_type, identifier)
+
+    def list_all[EntityT](self, entity_type: type[EntityT]) -> list[EntityT]:
+        return list(self._session.scalars(select(entity_type)))
+
+    def find[EntityT](self, entity_type: type[EntityT], **equals: object) -> list[EntityT]:
+        order = entity_type.id  # type: ignore[attr-defined]
+        return list(self._session.scalars(select(entity_type).filter_by(**equals).order_by(order)))
+
+    def lock[EntityT](self, entity_type: type[EntityT], identifier: int) -> EntityT | None:
+        """SELECT ... FOR UPDATE, so two workers cannot claim the same row."""
+
+        return self._session.get(entity_type, identifier, with_for_update=True)
+
+
+def unit_of_work_factory(
+    database: Database,
+) -> Callable[[], AbstractContextManager[UnitOfWork]]:
+    @contextmanager
+    def factory() -> Generator[UnitOfWork, None, None]:
+        with database.session() as session:
+            yield SqlUnitOfWork(session)
+
+    return factory

@@ -1,0 +1,189 @@
+"use server";
+
+import { redirect } from "next/navigation";
+
+import { api, type ApiResult } from "@/services/api";
+
+// Authorization is enforced by the API on every call; these actions only forward the form.
+const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+const id = (form: FormData, name: string) => Number(form.get(name));
+const decimal = (form: FormData, name: string) => text(form, name).replace(",", ".");
+const slugify = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
+
+const productPage = (form: FormData) => `/admin/produits/${id(form, "product_id")}`;
+
+function back(path: string, result: ApiResult<unknown>): never {
+  redirect(`${path}?m=${result.ok ? "ok" : result.code}`);
+}
+
+export async function createProduct(form: FormData) {
+  const here = "/admin/produits/nouveau";
+
+  let brandId = id(form, "brand_id");
+  const brandName = text(form, "new_brand");
+  if (brandName) {
+    const brand = await api<{ id: number }>("/admin/brands", {
+      method: "POST",
+      body: { name: brandName, slug: slugify(brandName), brand_type: "OWN_BRAND" },
+    });
+    if (!brand.ok) back(here, brand);
+    brandId = brand.data.id;
+  }
+
+  let categoryId = id(form, "category_id");
+  const categoryName = text(form, "new_category");
+  if (categoryName) {
+    const category = await api<{ id: number }>("/admin/categories", {
+      method: "POST",
+      body: { name: categoryName, slug: slugify(categoryName) },
+    });
+    if (!category.ok) back(here, category);
+    categoryId = category.data.id;
+  }
+
+  const title = text(form, "title");
+  const slug = slugify(title);
+  const result = await api<{ id: number }>("/admin/products", {
+    method: "POST",
+    body: {
+      brand_id: brandId,
+      category_id: categoryId,
+      title,
+      slug,
+      description: text(form, "description"),
+      product_type: text(form, "product_type"),
+      variants: [
+        {
+          sku: text(form, "sku") || `${slug.slice(0, 60)}-${Date.now().toString(36)}`,
+          name: text(form, "variant_name") || "Modèle unique",
+          price: decimal(form, "price"),
+          currency: text(form, "currency"),
+        },
+      ],
+    },
+  });
+  if (!result.ok) back(here, result);
+  redirect(`/admin/produits/${result.data.id}?m=ok`);
+}
+
+export async function editProduct(form: FormData) {
+  const result = await api(`/admin/products/${id(form, "product_id")}`, {
+    method: "PATCH",
+    body: { title: text(form, "title"), description: text(form, "description") },
+  });
+  back(productPage(form), result);
+}
+
+export async function editVariant(form: FormData) {
+  const result = await api(`/admin/variants/${id(form, "variant_id")}`, {
+    method: "PATCH",
+    body: { name: text(form, "name"), price: decimal(form, "price") },
+  });
+  back(productPage(form), result);
+}
+
+export async function addVariant(form: FormData) {
+  const result = await api(`/admin/products/${id(form, "product_id")}/variants`, {
+    method: "POST",
+    body: {
+      sku: text(form, "sku") || `p${id(form, "product_id")}-${Date.now().toString(36)}`,
+      name: text(form, "name"),
+      price: decimal(form, "price"),
+      currency: text(form, "currency"),
+    },
+  });
+  back(productPage(form), result);
+}
+
+export async function removeVariant(form: FormData) {
+  const result = await api(`/admin/variants/${id(form, "variant_id")}`, { method: "DELETE" });
+  back(productPage(form), result);
+}
+
+export async function editStock(form: FormData) {
+  const result = await api(`/admin/offers/${id(form, "offer_id")}`, {
+    method: "PATCH",
+    body: { stock_quantity: id(form, "stock") },
+  });
+  back(productPage(form), result);
+}
+
+export async function uploadMedia(form: FormData) {
+  const files = form
+    .getAll("files")
+    .filter((file): file is File => file instanceof File && file.size > 0);
+  let result: ApiResult<unknown> = { ok: false, status: 422, code: "no_file", data: null };
+  for (const file of files) {
+    const body = new FormData();
+    body.set("file", file);
+    body.set("alt_text", text(form, "alt_text"));
+    result = await api(`/admin/products/${id(form, "product_id")}/media`, {
+      method: "POST",
+      body,
+    });
+    if (!result.ok) break;
+  }
+  back(productPage(form), result);
+}
+
+export async function removeMedia(form: FormData) {
+  const result = await api(
+    `/admin/products/${id(form, "product_id")}/media/${id(form, "media_id")}`,
+    { method: "DELETE" },
+  );
+  back(productPage(form), result);
+}
+
+export async function makeFirstMedia(form: FormData) {
+  const result = await api(
+    `/admin/products/${id(form, "product_id")}/media/${id(form, "media_id")}/first`,
+    { method: "PUT" },
+  );
+  back(productPage(form), result);
+}
+
+export async function addStock(form: FormData) {
+  let supplierId = id(form, "supplier_id");
+  if (!supplierId) {
+    // "My own stock" is a supplier without integration: orders are handled by hand.
+    const list = await api<{ items: { id: number; code: string }[] }>("/admin/suppliers");
+    if (!list.ok) back(productPage(form), list);
+    supplierId = list.data.items.find((s) => s.code === "mon-stock")?.id ?? 0;
+    if (!supplierId) {
+      const created = await api<{ id: number }>("/admin/suppliers", {
+        method: "POST",
+        body: { name: "Mon stock", code: "mon-stock", adapter_key: "manuel" },
+      });
+      if (!created.ok) back(productPage(form), created);
+      supplierId = created.data.id;
+    }
+  }
+  const result = await api(`/admin/variants/${id(form, "variant_id")}/offers`, {
+    method: "POST",
+    body: {
+      supplier_id: supplierId,
+      supplier_sku: text(form, "sku"),
+      cost: decimal(form, "cost"),
+      shipping_cost: decimal(form, "shipping_cost") || "0",
+      currency: text(form, "currency"),
+      stock_quantity: id(form, "stock"),
+      destination_countries: form.getAll("countries").map(String),
+    },
+  });
+  back(productPage(form), result);
+}
+
+export async function setPublication(form: FormData) {
+  const action = text(form, "action") === "publish" ? "publish" : "archive";
+  const result = await api(`/admin/products/${id(form, "product_id")}/${action}`, {
+    method: "POST",
+  });
+  back(productPage(form), result);
+}

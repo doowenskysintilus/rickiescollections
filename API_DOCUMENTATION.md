@@ -1,0 +1,107 @@
+# API
+
+Base path `/api/v1`. JSON. Machine-readable description: `GET /openapi.json`.
+
+Errors use `application/problem+json` with `code`, `detail`, `request_id`
+(401, 403, 404, 409 conflict or blocked publication, 422 invalid input).
+
+Authentication: `Authorization: Bearer <access_token>`. Access tokens last 15 minutes, refresh
+tokens 30 days and work once.
+
+## Public
+
+| Method and path | Purpose |
+| --- | --- |
+| GET `/health/live`, `/health/ready` | Health |
+| POST `/auth/register` | `email, password (12+), first_name, last_name` |
+| POST `/auth/login` | `email, password` |
+| POST `/auth/refresh` | Send the refresh token; returns a new pair |
+| POST `/auth/logout` | Revokes the token sent; call for access and refresh |
+| GET `/auth/me` | Current user, roles, permissions |
+| GET `/products` | `q, brand, category, type, texture, length, currency, min_price, max_price, page, page_size` |
+| GET `/products/{slug}` | `currency` |
+| GET `/brands`, `/categories` | Lists |
+
+## Admin (`/admin`, permission required)
+
+| Method and path | Permission |
+| --- | --- |
+| POST `/brands`, `/categories`, `/products`; GET `/products/{id}` | catalog.write |
+| POST `/products/{id}/publish`, `/archive` | catalog.publish |
+| POST `/brands/{id}/authorizations`; PATCH `/authorizations/{id}` | brands.authorize |
+| GET, POST `/suppliers`; PATCH `/suppliers/{id}`; POST `/variants/{id}/offers` | suppliers.manage |
+| PUT `/suppliers/{id}/credentials` | suppliers.credentials |
+| POST `/exchange-rates`, `/pricing/quote`; GET `/pricing/alerts` | pricing.manage |
+
+Roles: `admin` (all), `catalog_manager` (catalog.write, catalog.publish, pricing.manage).
+
+## Account and cart
+
+| Method and path | Purpose |
+| --- | --- |
+| GET, PUT `/account/profile` | Own profile (signed in) |
+| POST `/account/password` | `current_password, new_password`; signs out all sessions |
+| GET `/cart?currency=` | Cart for the `X-Cart-Token` header or the signed-in customer |
+| POST `/cart/items` | `variant_id, quantity`; creates the cart and returns its `token` |
+| PUT `/cart/items/{variant_id}` | `quantity` (0 removes), 20 per line at most |
+
+## Admin: users and sales
+
+| Method and path | Permission |
+| --- | --- |
+| GET `/admin/users?q=`; PATCH `/admin/users/{id}` (`is_active, roles`) | users.manage |
+| GET `/admin/articles`; PUT, DELETE `/admin/variants/{id}/sale` | pricing.manage |
+
+Catalog variants carry `price` (what is paid now) and `compare_at_price` (set during a sale).
+`GET /products?on_sale=true` lists sale items.
+
+## Not implemented
+
+Checkout, orders, payments, refunds, tracking, reviews, wishlist, promo codes, customer
+addresses, password reset, analytics, audit-log reading, supplier connectivity tests, product
+import, and editing existing products, brands and categories.
+
+## Sellers
+
+| Method and path | Access |
+|---|---|
+| `GET`, `POST /api/v1/account/seller` | signed-in user |
+| `GET /api/v1/sellers/{slug}` | public (name only, active sellers) |
+| `GET /api/v1/admin/sellers` | `sellers.manage` |
+| `PATCH /api/v1/admin/sellers/{id}` | `sellers.manage` |
+| `PUT /api/v1/admin/commission` | `sellers.manage` |
+
+## Jewelry suppliers and fulfillment
+
+| Method and path (under `/api/v1`) | Permission |
+| --- | --- |
+| `GET /admin/supplier-dashboard`, `GET /admin/suppliers/{id}/status` | suppliers.manage |
+| `POST /admin/suppliers/{id}/test-connection`, `/sync` | suppliers.manage |
+| `GET, POST /admin/suppliers/{id}/products` (POST: manual items) | suppliers.manage |
+| `PUT /admin/suppliers/{id}/return-policy` | suppliers.manage |
+| `POST /admin/suppliers/{id}/imports` (draft product) | catalog.write |
+| `DELETE /admin/suppliers/{id}/credentials` | suppliers.credentials |
+| `POST /admin/supplier-products/{id}/documents`, `PUT .../verification` | quality.verify |
+| `GET /admin/supplier-orders`; `POST /admin/orders/{id}/dispatch` | orders.manage |
+| `POST /admin/supplier-orders/{id}/retry, reconcile, submission, tracking, cancel` | orders.manage |
+| `GET /admin/returns`; `PATCH /admin/returns/{id}` | orders.manage |
+| `GET /account/orders/{number}`; `POST /account/orders/{number}/returns` | signed-in owner |
+
+## Produits et médias
+
+Permission `catalog.write`.
+
+- `GET /api/v1/admin/products` : liste.
+- `PATCH /api/v1/admin/products/{id}` : `title`, `description`.
+- `PATCH /api/v1/admin/variants/{id}` : `name`, `price`.
+- `POST /api/v1/admin/products/{id}/media` : multipart, champs `file` et `alt_text`. Le type est lu dans le
+  contenu : JPEG, PNG, WebP (8 Mo), MP4, WebM (50 Mo), 20 fichiers par produit.
+- `DELETE /api/v1/admin/products/{id}/media/{media_id}`
+- `PUT /api/v1/admin/products/{id}/media/{media_id}/first`
+- `GET /api/v1/media/{nom}` : public, accepte `Range`.
+- `POST /api/v1/admin/products/{id}/variants` : `sku`, `name`, `price`, `currency`.
+- `DELETE /api/v1/admin/variants/{id}` : le dernier modèle ne peut pas être retiré.
+- `PATCH /api/v1/admin/offers/{id}` (`suppliers.manage`) : `stock_quantity` ; refusé pour un stock
+  synchronisé (MYNSU).
+
+Les réponses publiques d'un produit séparent `images` et `videos`.

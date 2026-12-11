@@ -1,0 +1,138 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { PageHeader } from "@/components/layout/page-header";
+import { Notice } from "@/components/ui/form";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { requestReturn } from "@/features/admin/supplier-actions";
+import { formatMoney } from "@/lib/format";
+import { ORDER_STATUS } from "@/lib/order-status";
+import { readParams, toCurrency, type SearchParams } from "@/lib/params";
+import { api } from "@/services/api";
+import { requireUser } from "@/services/session";
+
+export const metadata: Metadata = { title: "Ma commande" };
+
+interface CustomerOrder {
+  number: string;
+  status: string;
+  currency: string;
+  total: string;
+  items: {
+    id: number;
+    title: string;
+    quantity: number;
+    unit_price: string;
+    return_status: string | null;
+  }[];
+  shipments: {
+    carrier: string;
+    tracking_number: string;
+    tracking_url: string | null;
+    status: string;
+    item_ids: number[];
+  }[];
+}
+
+const PARCEL: Record<string, string> = {
+  LABEL_CREATED: "Étiquette créée",
+  IN_TRANSIT: "En route",
+  OUT_FOR_DELIVERY: "En livraison",
+  DELIVERED: "Livré",
+  EXCEPTION: "Incident de transport",
+};
+const RETURN: Record<string, string> = {
+  REQUESTED: "Retour demandé",
+  APPROVED: "Retour accepté",
+  REJECTED: "Retour refusé",
+};
+
+export default async function OrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ number: string }>;
+  searchParams: SearchParams;
+}) {
+  await requireUser();
+  const number = decodeURIComponent((await params).number);
+  const { m } = await readParams(searchParams);
+  const result = await api<CustomerOrder>(`/account/orders/${encodeURIComponent(number)}`);
+  if (result.status === 404) notFound();
+  if (!result.ok) return <Notice code={result.code} />;
+  const order = result.data;
+  const title = (id: number) => order.items.find((item) => item.id === id)?.title;
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader title={`Commande ${order.number}`}>
+        <p className="text-muted">
+          {ORDER_STATUS[order.status] ?? order.status} ·{" "}
+          {formatMoney(order.total, toCurrency(order.currency))}
+        </p>
+      </PageHeader>
+      <Notice code={m} />
+
+      <h2 className="titre-section mb-3">Colis</h2>
+      {order.shipments.length === 0 && (
+        <p className="card p-5 text-sm text-muted">Aucun colis expédié pour le moment.</p>
+      )}
+      <ul className="space-y-3">
+        {order.shipments.map((s) => (
+          <li key={s.tracking_number} className="card p-5 text-sm">
+            <p className="font-semibold">
+              {PARCEL[s.status] ?? s.status} · {s.carrier}
+            </p>
+            <p className="mt-1 break-all">
+              {s.tracking_url ? (
+                <a href={s.tracking_url} className="lien" target="_blank" rel="noreferrer">
+                  Suivre le colis {s.tracking_number}
+                </a>
+              ) : (
+                s.tracking_number
+              )}
+            </p>
+            <p className="mt-1 text-muted">{s.item_ids.map(title).join(", ")}</p>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="titre-section mb-3 mt-8">Articles</h2>
+      <ul className="space-y-3">
+        {order.items.map((item) => (
+          <li key={item.id} className="card p-5 text-sm">
+            <p className="font-semibold">
+              {item.quantity} × {item.title}
+            </p>
+            {item.return_status ? (
+              <p className="badge mt-2">{RETURN[item.return_status]}</p>
+            ) : (
+              <details className="mt-2">
+                <summary className="lien cursor-pointer">Signaler un problème</summary>
+                <form action={requestReturn} className="mt-3 space-y-3">
+                  <input type="hidden" name="number" value={order.number} />
+                  <input type="hidden" name="order_item_id" value={item.id} />
+                  <label className="block font-semibold">
+                    Motif
+                    <select name="reason" className="input mt-1">
+                      <option value="DEFECT">Article défectueux</option>
+                      <option value="DAMAGED">Abîmé au transport</option>
+                      <option value="WRONG_ITEM">Mauvais article</option>
+                      <option value="LOST">Colis jamais reçu</option>
+                      <option value="CHANGE_OF_MIND">J’ai changé d’avis</option>
+                    </select>
+                  </label>
+                  <label className="block font-semibold">
+                    Précisions
+                    <textarea name="description" maxLength={1000} rows={3} className="input mt-1" />
+                  </label>
+                  <SubmitButton className="btn btn-secondary btn-sm">Envoyer</SubmitButton>
+                </form>
+              </details>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

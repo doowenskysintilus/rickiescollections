@@ -1,0 +1,27 @@
+import { AdminTabs } from "@/components/admin/admin-tabs";
+import { requireUser } from "@/services/session";
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const me = await requireUser();
+  const links = [
+    me.permissions.includes("catalog.write") && { href: "/admin/produits", label: "Produits" },
+    me.permissions.includes("users.manage") && {
+      href: "/admin/utilisateurs",
+      label: "Utilisateurs",
+    },
+    me.permissions.includes("pricing.manage") && { href: "/admin/promos", label: "Promos" },
+    me.permissions.includes("suppliers.manage") && {
+      href: "/admin/fournisseurs",
+      label: "Fournisseurs",
+    },
+    me.permissions.includes("orders.manage") && { href: "/admin/commandes", label: "Commandes" },
+    me.permissions.includes("sellers.manage") && { href: "/admin/vendeurs", label: "Vendeurs" },
+  ].filter((link) => link !== false);
+
+  return (
+    <div className="admin">
+      <AdminTabs links={links} />
+      {children}
+    </div>
+  );
+}

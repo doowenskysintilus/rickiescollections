@@ -1,0 +1,34 @@
+# Deployment
+
+**Not ready for production.** Nginx, HTTPS, backups, monitoring and CI/CD belong to Phase 8.
+
+Available now: `backend/Dockerfile` has a `production` target (Gunicorn, non-root), and
+`docker-compose.yml` is for local development only.
+
+Production settings enforced at startup: `APP_DEBUG=false`, `COOKIE_SECURE=true`, HTTPS-only
+`CORS_ORIGINS`, `PROXY_FIX_ENABLED=true`.
+
+Release order: back up the database, run `alembic upgrade head`, run `flask seed-rbac`, start
+API, worker and a **single** Celery beat instance.
+
+## Seller links
+
+Each seller is reached at `<slug>.<STORE_DOMAIN>`. Set `STORE_DOMAIN` for the Next.js server
+(for example `example.com`), add a wildcard DNS record `*.example.com` and a wildcard TLS
+certificate, and keep the original `Host` header through the reverse proxy.
+
+On an existing installation run `alembic upgrade head`, then `flask seed-rbac` so that
+administrators get the `sellers.manage` permission.
+
+## Jewelry suppliers
+
+After upgrading: `alembic upgrade head`, `flask seed-rbac`, `flask seed-jewelry`. The Celery worker
+and beat must run: they send paid orders (every 5 minutes), read tracking (30 minutes) and
+synchronise catalogs (daily). Supplier keys go in `.env` or the dashboard, never in Git. Keep
+`CREDENTIAL_ENCRYPTION_KEY` stable and backed up, or stored keys become unreadable.
+
+## Photos et vidéos
+
+- `MEDIA_ROOT` (défaut `data/media`) doit être un volume persistant, sauvegardé avec la base de données.
+- Un proxy placé devant le site doit accepter des requêtes de 55 Mo (`client_max_body_size 55m` avec Nginx).
+- Avec plusieurs serveurs API, ce dossier doit être partagé.

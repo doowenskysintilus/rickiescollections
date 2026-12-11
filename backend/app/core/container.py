@@ -1,0 +1,113 @@
+"""Composition root for dependency injection."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from redis import Redis
+
+from app.application.services.account_service import AccountService
+from app.application.services.auth_service import AuthService
+from app.application.services.brand_service import BrandService
+from app.application.services.cart_service import CartService
+from app.application.services.catalog_service import CatalogService
+from app.application.services.checkout_service import CheckoutService
+from app.application.services.fulfillment_service import FulfillmentService
+from app.application.services.health_service import HealthService
+from app.application.services.media_service import MediaService
+from app.application.services.order_service import OrderService
+from app.application.services.pricing_service import FeeSchedule, PricingService
+from app.application.services.quality_service import QualityService
+from app.application.services.sale_service import SaleService
+from app.application.services.seller_service import SellerService
+from app.application.services.supplier_access import SupplierAccess
+from app.application.services.supplier_service import SupplierService
+from app.application.services.supplier_sync_service import SupplierSyncService
+from app.application.services.user_admin_service import UserAdminService
+from app.core.config.settings import Settings
+from app.core.database.database import Database
+from app.domain.value_objects.statuses import QualityDocumentKind
+from app.infrastructure.health.probes import DatabaseReadinessProbe, RedisReadinessProbe
+from app.infrastructure.payments.stripe_gateway import StripeGateway
+from app.infrastructure.repositories.sqlalchemy_repositories import unit_of_work_factory
+from app.infrastructure.security.credential_cipher import CredentialCipher
+from app.infrastructure.suppliers.registry import AdapterRegistry
+
+
+@dataclass(slots=True)
+class Container:
+    database: Database
+    health_service: HealthService
+    auth_service: AuthService
+    catalog_service: CatalogService
+    brand_service: BrandService
+    supplier_service: SupplierService
+    pricing_service: PricingService
+    user_admin_service: UserAdminService
+    sale_service: SaleService
+    cart_service: CartService
+    account_service: AccountService
+    seller_service: SellerService
+    supplier_sync_service: SupplierSyncService
+    quality_service: QualityService
+    fulfillment_service: FulfillmentService
+    order_service: OrderService
+    adapters: AdapterRegistry
+    media_service: MediaService
+    checkout_service: CheckoutService
+
+
+def build_container(settings: Settings, database: Database | None = None) -> Container:
+    database = database or Database(settings)
+    redis_client = Redis.from_url(
+        settings.redis_url.get_secret_value(),
+        decode_responses=True,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        health_check_interval=30,
+    )
+    uow = unit_of_work_factory(database)
+    adapters = AdapterRegistry(settings)
+    access = SupplierAccess(CredentialCipher(settings), adapters)
+    cart_service = CartService(uow)
+    checkout_service = CheckoutService(
+        uow,
+        cart_service,
+        StripeGateway(
+            settings.stripe_secret_key.get_secret_value(),
+            settings.stripe_webhook_secret.get_secret_value(),
+            settings.stripe_api_base,
+        ),
+        settings.site_url,
+        {"CAD": settings.shipping_flat_cad, "USD": settings.shipping_flat_usd},
+    )
+    return Container(
+        database=database,
+        health_service=HealthService(
+            probes=(DatabaseReadinessProbe(database), RedisReadinessProbe(redis_client))
+        ),
+        auth_service=AuthService(uow),
+        user_admin_service=UserAdminService(uow),
+        sale_service=SaleService(uow),
+        cart_service=cart_service,
+        checkout_service=checkout_service,
+        account_service=AccountService(uow),
+        seller_service=SellerService(uow),
+        catalog_service=CatalogService(uow),
+        brand_service=BrandService(uow),
+        supplier_service=SupplierService(uow, access),
+        supplier_sync_service=SupplierSyncService(uow, access),
+        quality_service=QualityService(
+            uow,
+            [
+                QualityDocumentKind(kind)
+                for kind in settings.parse_csv(settings.jewelry_required_documents)
+            ],
+        ),
+        fulfillment_service=FulfillmentService(uow, access),
+        order_service=OrderService(uow),
+        adapters=adapters,
+        media_service=MediaService(uow, Path(settings.media_root)),
+        pricing_service=PricingService(
+            uow, FeeSchedule(settings.payment_fee_rate, settings.payment_fee_fixed)
+        ),
+    )
