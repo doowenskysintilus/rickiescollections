@@ -1,13 +1,14 @@
 """Serving and managing product media."""
 
-from flask import Blueprint, request, send_from_directory
+from flask import Blueprint, redirect, request, send_from_directory
 from flask.typing import ResponseReturnValue
-from werkzeug.exceptions import BadRequest
+from werkzeug.exceptions import BadRequest, NotFound
 
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.catalog import ProductEdit, StockEdit, VariantEdit, VariantInput
 from app.application.services.media_service import VIDEO_LIMIT
 from app.core.security.extensions import limiter
+from app.infrastructure.storage.media_store import LocalMediaStore
 
 media_blueprint = Blueprint("media", __name__)
 
@@ -17,9 +18,14 @@ _PRODUCT = "/admin/products/<int:product_id>"
 @media_blueprint.get("/media/<string:name>")
 @limiter.exempt  # every shopper's picture arrives through the single storefront server
 def serve(name: str) -> ResponseReturnValue:
+    store = container().media_service.store
+    remote = store.public_url(name)
+    if remote is not None:
+        return redirect(remote, code=302)
+    if not isinstance(store, LocalMediaStore):
+        raise NotFound
     # send_from_directory refuses paths outside the folder and answers Range requests.
-    root = container().media_service.root.resolve()
-    response = send_from_directory(root, name, max_age=31536000)
+    response = send_from_directory(store.root.resolve(), name, max_age=31536000)
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 

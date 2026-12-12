@@ -8,6 +8,7 @@ from app.api.v1.auth import auth_blueprint
 from app.api.v1.catalog import catalog_blueprint
 from app.api.v1.checkout import checkout_blueprint
 from app.api.v1.health import health_blueprint
+from app.api.v1.internal import internal_blueprint
 from app.api.v1.media import media_blueprint
 from app.api.v1.openapi import openapi_blueprint
 from app.api.v1.sellers import sellers_blueprint
@@ -29,6 +30,7 @@ def create_api_blueprint() -> Blueprint:
         supplier_ops_blueprint,
         media_blueprint,
         checkout_blueprint,
+        internal_blueprint,
     ):
         blueprint.register_blueprint(child)
     return blueprint

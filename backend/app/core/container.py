@@ -5,6 +5,7 @@ from pathlib import Path
 
 from redis import Redis
 
+from app.application.interfaces.health import ReadinessProbe
 from app.application.services.account_service import AccountService
 from app.application.services.auth_service import AuthService
 from app.application.services.brand_service import BrandService
@@ -30,6 +31,7 @@ from app.infrastructure.health.probes import DatabaseReadinessProbe, RedisReadin
 from app.infrastructure.payments.stripe_gateway import StripeGateway
 from app.infrastructure.repositories.sqlalchemy_repositories import unit_of_work_factory
 from app.infrastructure.security.credential_cipher import CredentialCipher
+from app.infrastructure.storage.media_store import LocalMediaStore, MediaStore, R2MediaStore
 from app.infrastructure.suppliers.registry import AdapterRegistry
 
 
@@ -56,15 +58,32 @@ class Container:
     checkout_service: CheckoutService
 
 
+def build_media_store(settings: Settings) -> MediaStore:
+    if settings.media_storage == "r2":
+        return R2MediaStore.connect(
+            settings.r2_account_id,
+            settings.r2_bucket,
+            settings.r2_access_key_id,
+            settings.r2_secret_access_key.get_secret_value(),
+            settings.r2_public_url,
+        )
+    return LocalMediaStore(Path(settings.media_root))
+
+
 def build_container(settings: Settings, database: Database | None = None) -> Container:
     database = database or Database(settings)
-    redis_client = Redis.from_url(
-        settings.redis_url.get_secret_value(),
-        decode_responses=True,
-        socket_connect_timeout=2,
-        socket_timeout=2,
-        health_check_interval=30,
-    )
+    # "memory://" means no Redis (free hosting): limits are counted in the process.
+    redis_url = settings.redis_url.get_secret_value()
+    probes: tuple[ReadinessProbe, ...] = (DatabaseReadinessProbe(database),)
+    if not redis_url.startswith("memory://"):
+        redis_client = Redis.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_connect_timeout=2,
+            socket_timeout=2,
+            health_check_interval=30,
+        )
+        probes += (RedisReadinessProbe(redis_client),)
     uow = unit_of_work_factory(database)
     adapters = AdapterRegistry(settings)
     access = SupplierAccess(CredentialCipher(settings), adapters)
@@ -82,9 +101,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
     )
     return Container(
         database=database,
-        health_service=HealthService(
-            probes=(DatabaseReadinessProbe(database), RedisReadinessProbe(redis_client))
-        ),
+        health_service=HealthService(probes=probes),
         auth_service=AuthService(uow),
         user_admin_service=UserAdminService(uow),
         sale_service=SaleService(uow),
@@ -106,7 +123,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         fulfillment_service=FulfillmentService(uow, access),
         order_service=OrderService(uow),
         adapters=adapters,
-        media_service=MediaService(uow, Path(settings.media_root)),
+        media_service=MediaService(uow, build_media_store(settings)),
         pricing_service=PricingService(
             uow, FeeSchedule(settings.payment_fee_rate, settings.payment_fee_fixed)
         ),

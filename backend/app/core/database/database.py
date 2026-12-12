@@ -11,6 +11,17 @@ from sqlalchemy.pool import StaticPool
 from app.core.config.settings import Settings
 
 
+def mysql_connect_args(ssl_ca: str = "") -> dict[str, object]:
+    """Session time zone, and a verified TLS connection when a CA bundle is given."""
+
+    args: dict[str, object] = {"init_command": "SET time_zone = '+00:00'"}
+    if ssl_ca:
+        args["ssl"] = {"ca": ssl_ca}
+        args["ssl_verify_cert"] = True
+        args["ssl_verify_identity"] = True
+    return args
+
+
 class Database:
     """Owns SQLAlchemy resources without coupling business services to Flask."""
 
@@ -22,7 +33,7 @@ class Database:
                 pool_size=settings.database_pool_size,
                 max_overflow=settings.database_max_overflow,
                 pool_recycle=settings.database_pool_recycle_seconds,
-                connect_args={"init_command": "SET time_zone = '+00:00'"},
+                connect_args=mysql_connect_args(settings.database_ssl_ca),
             )
         elif url.endswith(":memory:") or url == "sqlite://":
             # One shared connection, so tests see a single in-memory database.

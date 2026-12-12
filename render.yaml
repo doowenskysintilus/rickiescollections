@@ -1,0 +1,73 @@
+# Render Blueprint: the API only. The storefront runs on Vercel (see docs/DEPLOIEMENT-RENDER.md).
+# Values marked sync: false are asked for in the Render dashboard and never stored here.
+services:
+  - type: web
+    name: rickie-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Applies the migrations, then starts the server. Render's free plan has no pre-deploy step.
+    dockerCommand: >-
+      sh -c "python -m alembic upgrade head &&
+      exec gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 2 --timeout 90
+      --access-logfile - --error-logfile - 'app.main:create_app()'"
+    healthCheckPath: /api/v1/health/live
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: PROXY_FIX_ENABLED
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      - key: CREDENTIAL_ENCRYPTION_KEY
+        sync: false
+      # TiDB Cloud: mysql+pymysql://USER:PASSWORD@HOST:4000/DATABASE
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: DATABASE_POOL_SIZE
+        value: "3"
+      - key: DATABASE_MAX_OVERFLOW
+        value: "2"
+      # No Redis on the free plan: limits are counted in memory, per process.
+      - key: REDIS_URL
+        value: memory://
+      # Public https address of the storefront (and of the API host, for the health check).
+      - key: SITE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUSTED_HOSTS
+        sync: false
+      - key: MEDIA_STORAGE
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_PUBLIC_URL
+        sync: false
+      - key: CRON_TOKEN
+        generateValue: true
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: SHIPPING_FLAT_CAD
+        value: "0.00"
+      - key: SHIPPING_FLAT_USD
+        value: "0.00"

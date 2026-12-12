@@ -6,6 +6,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from app.core.database.database import mysql_connect_args
 from app.infrastructure.persistence import models  # noqa: F401  (registers tables)
 from app.infrastructure.persistence.base import Base
 
@@ -40,7 +41,9 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
         connect_args=(
-            {"init_command": "SET time_zone = '+00:00'"} if database_url.startswith("mysql") else {}
+            mysql_connect_args(os.environ.get("DATABASE_SSL_CA", ""))
+            if database_url.startswith("mysql")
+            else {}
         ),
     )
     with connectable.connect() as connection:

@@ -15,6 +15,7 @@ from app.infrastructure.persistence.models.suppliers import (
     Supplier,
     SupplierOffer,
 )
+from app.infrastructure.storage.media_store import MediaStore
 
 IMAGE_LIMIT = 8 * 1024 * 1024
 VIDEO_LIMIT = 50 * 1024 * 1024
@@ -55,9 +56,9 @@ def supplier_of(uow: UnitOfWork, offer: SupplierOffer) -> Supplier:
 
 
 class MediaService:
-    def __init__(self, uow_factory: UnitOfWorkFactory, root: Path) -> None:
+    def __init__(self, uow_factory: UnitOfWorkFactory, store: MediaStore) -> None:
         self._uow = uow_factory
-        self.root = root
+        self.store = store
 
     def add(self, product_id: int, content: bytes, alt_text: str, actor_id: int) -> int:
         found = sniff(content[:16])
@@ -84,8 +85,7 @@ class MediaService:
             product.images.append(media)
             uow.flush()
             # Written before the commit: a failed write rolls the row back.
-            self.root.mkdir(parents=True, exist_ok=True)
-            (self.root / name).write_bytes(content)
+            self.store.save(name, content)
             audit.record(uow, actor_id, "product.media_added", "product", product_id, kind=kind)
             return media.id
 
@@ -98,7 +98,7 @@ class MediaService:
             audit.record(uow, actor_id, "product.media_removed", "product", product_id)
             withdrawn = withdraw_non_compliant(uow, uow.catalog.all_published(), actor_id)
         if url.startswith(_URL_PREFIX):
-            (self.root / Path(url).name).unlink(missing_ok=True)
+            self.store.delete(Path(url).name)
         return withdrawn
 
     def make_first(self, product_id: int, media_id: int, actor_id: int) -> None:

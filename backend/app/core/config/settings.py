@@ -65,9 +65,22 @@ class Settings(BaseSettings):
     # Extra QualityDocumentKind values (comma separated) required for every jewelry item.
     jewelry_required_documents: str = ""
 
-    # Uploaded product photos and videos. Must be on persistent storage.
+    # Uploaded product photos and videos. "local" keeps them in media_root, which must be
+    # persistent storage; "r2" keeps them in a Cloudflare R2 bucket read through r2_public_url.
+    media_storage: Literal["local", "r2"] = "local"
     media_root: str = "data/media"
+    r2_account_id: str = ""
+    r2_bucket: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: SecretStr = SecretStr("")
+    r2_public_url: str = ""
 
+    # Scheduled jobs called over HTTPS by an outside timer (see docs/DEPLOIEMENT-RENDER.md).
+    # Empty disables the endpoint.
+    cron_token: SecretStr = SecretStr("")
+
+    # CA bundle that verifies the database server. Set it when the database requires TLS (TiDB).
+    database_ssl_ca: str = ""
     database_pool_size: int = Field(default=5, ge=1, le=50)
     database_max_overflow: int = Field(default=10, ge=0, le=100)
     database_pool_recycle_seconds: int = Field(default=1800, ge=60)
@@ -95,6 +108,20 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_controls(self) -> Settings:
+        if self.media_storage == "r2":
+            missing = [
+                name.upper()
+                for name in ("r2_account_id", "r2_bucket", "r2_access_key_id", "r2_public_url")
+                if not getattr(self, name)
+            ]
+            if not self.r2_secret_access_key.get_secret_value():
+                missing.append("R2_SECRET_ACCESS_KEY")
+            if missing:
+                raise ValueError(f"MEDIA_STORAGE=r2 needs {', '.join(missing)}")
+            if not self.r2_public_url.startswith("https://"):
+                raise ValueError("R2_PUBLIC_URL must start with https://")
+        if self.cron_token.get_secret_value() and len(self.cron_token.get_secret_value()) < 32:
+            raise ValueError("CRON_TOKEN must contain at least 32 characters")
         key = self.stripe_secret_key.get_secret_value()
         if self.app_env != "production" and key.startswith(("sk_live_", "rk_live_")):
             raise ValueError("use a Stripe test key (sk_test_...) outside production")

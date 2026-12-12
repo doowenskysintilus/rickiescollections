@@ -1,0 +1,13 @@
+name = "rickie-cron"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Cloudflare cron triggers use UTC. Each expression is handled in worker.js.
+[triggers]
+crons = ["*/5 * * * *", "*/30 * * * *", "0 * * * *", "0 6 * * *"]
+
+# API_URL (plain variable) and CRON_TOKEN (secret) are set with:
+#   npx wrangler deploy
+#   npx wrangler secret put CRON_TOKEN
+[vars]
+API_URL = "https://VOTRE-API.onrender.com/api/v1"

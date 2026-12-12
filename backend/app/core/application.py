@@ -19,7 +19,10 @@ def create_app(settings: Settings | None = None, container: Container | None = N
 
     app = Flask(__name__)
     app.config.update(
-        APP_ENV=settings.app_env, DEBUG=settings.app_debug, TESTING=settings.app_env == "test"
+        APP_ENV=settings.app_env,
+        DEBUG=settings.app_debug,
+        TESTING=settings.app_env == "test",
+        CRON_TOKEN=settings.cron_token.get_secret_value(),
     )
     if settings.proxy_fix_enabled:
         # Exactly one trusted reverse proxy is expected in front of the app.
