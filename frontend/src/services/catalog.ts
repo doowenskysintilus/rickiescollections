@@ -1,7 +1,7 @@
 import type { Brand, Category, Product, ProductPage } from "@/types/catalog";
 
+import { API_URL } from "@/lib/env";
 // Server-side only: the browser never calls the API directly from these pages.
-const API_URL = process.env.API_URL ?? "http://127.0.0.1:5000/api/v1";
 
 async function get<T>(path: string): Promise<T | null> {
   const response = await fetch(`${API_URL}${path}`, { cache: "no-store" });

@@ -2,7 +2,8 @@
 export const REFERRAL = "hc_ref";
 export const REFERRAL_MAX_AGE = 30 * 24 * 60 * 60;
 
-export const STORE_DOMAIN = process.env.STORE_DOMAIN ?? "localhost:3000";
+export { STORE_DOMAIN } from "@/lib/env";
+import { STORE_DOMAIN } from "@/lib/env";
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/;
 

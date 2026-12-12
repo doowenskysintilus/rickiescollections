@@ -3,7 +3,7 @@ export const ACCESS = "hc_access";
 export const REFRESH = "hc_refresh";
 export const CART = "hc_cart";
 
-export const API_URL = process.env.API_URL ?? "http://127.0.0.1:5000/api/v1";
+export { API_URL } from "@/lib/env";
 
 const BASE = {
   httpOnly: true,

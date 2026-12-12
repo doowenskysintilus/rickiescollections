@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { Strand, TEXTURES } from "@/components/catalog/strand";
 import { Reveal } from "@/components/motion/reveal";
+import { SlideBackdrop } from "@/components/motion/slide-backdrop";
 import { ScrollStrands } from "@/components/motion/scroll-strands";
 import { HeaderBackdrop } from "@/components/layout/header-backdrop";
 import { Words } from "@/components/motion/words";
@@ -118,7 +119,10 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section className="mt-20 overflow-hidden rounded-card bg-ebene py-10 text-white">
+      <section className="relative isolate mt-20 overflow-hidden rounded-card bg-ebene py-10 text-white">
+        <SlideBackdrop
+          images={["/fonds/extensions.jpg", "/fonds/bijoux.jpg", "/fonds/soie.jpg", "/fonds/argan.jpg"]}
+        />
         <ScrollStrands />
         <Reveal className="mx-auto max-w-xl px-6 py-8 text-center">
           <h2 className="titre-page">Devenez vendeur</h2>
