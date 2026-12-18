@@ -23,6 +23,7 @@ interface Part {
   external_order_id: string | null;
   payment_url: string | null;
   last_error: string | null;
+  compliance: string[];
   lines: { sku: string; quantity: number }[];
   ship_to: Record<string, string>;
   tracking: string[];
@@ -137,6 +138,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                 {part.tracking.length > 0 && (
                   <p className="break-all text-sm">Suivi : {part.tracking.join(", ")}</p>
                 )}
+                {part.compliance.map((note) => (
+                  <p key={note} className="mt-1 break-words text-sm text-danger">
+                    {note}
+                  </p>
+                ))}
                 {part.last_error && (
                   <p className="mt-1 break-words text-sm text-danger">{part.last_error}</p>
                 )}

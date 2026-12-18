@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    ForeignKey,
     Index,
     Integer,
     LargeBinary,
@@ -24,11 +25,13 @@ from app.domain.value_objects.statuses import (
     MarketReviewStatus,
     QualityDocumentKind,
     QualityStatus,
+    ShippingStatus,
     SupplierStatus,
 )
 from app.infrastructure.persistence.base import Base
 from app.infrastructure.persistence.columns import (
     SUPPLIER_CURRENCIES,
+    BigIntId,
     IdMixin,
     SoftDeleteMixin,
     TimestampMixin,
@@ -157,6 +160,34 @@ class SupplierOffer(IdMixin, TimestampMixin, Base):
     is_preferred: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     supplier_product: Mapped[SupplierProduct] = relationship()
+
+
+class ShippingReview(IdMixin, TimestampMixin, Base):
+    """How a supplier item may travel, as its supplier stated it in writing. One per item."""
+
+    __tablename__ = "shipping_reviews"
+
+    supplier_product_id: Mapped[int] = mapped_column(
+        BigIntId, ForeignKey("supplier_products.id", ondelete="CASCADE"), unique=True
+    )
+    status: Mapped[ShippingStatus] = mapped_column(
+        enum_type(ShippingStatus, "shipping_status"), default=ShippingStatus.REVIEW_REQUIRED
+    )
+    transport_class: Mapped[str] = mapped_column(String(120), default="")  # e.g. UN1266, class 3
+    contains_alcohol: Mapped[bool | None] = mapped_column(Boolean)
+    safety_sheet: Mapped[str] = mapped_column(String(500), default="")  # link or reference
+    # None: not stated, which never means yes.
+    air_allowed: Mapped[bool | None] = mapped_column(Boolean)
+    carriers: Mapped[list[str]] = mapped_column(JSON, default=list)
+    carrier_restrictions: Mapped[str] = mapped_column(Text, default="")
+    countries: Mapped[list[str]] = mapped_column(JSON, default=list)
+    excluded_regions: Mapped[list[str]] = mapped_column(JSON, default=list)  # QC, NU, HI...
+    packaging: Mapped[str] = mapped_column(Text, default="")
+    documents: Mapped[str] = mapped_column(Text, default="")
+    customs_restrictions: Mapped[str] = mapped_column(Text, default="")
+    evidence: Mapped[str] = mapped_column(String(500), default="")
+    reviewed_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
+    reviewed_on: Mapped[date | None] = mapped_column(Date)
 
 
 class InventorySnapshot(IdMixin, Base):

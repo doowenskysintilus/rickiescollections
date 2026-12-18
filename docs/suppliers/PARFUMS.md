@@ -27,7 +27,8 @@ Dans *Admin > Fournisseurs*, ouvrez la fiche, complétez ce qu'il confirme, puis
 | Inactif, refusé | Fournisseur désactivé ; les produits qui ne dépendent que de lui quittent la vente |
 
 Un fournisseur vérifié ne suffit pas : il faut aussi l'autorisation de la marque (ci-dessous), la fiche
-de conformité cosmétique et l'approbation du transport, qui n'existe pas encore.
+de conformité cosmétique et l'approbation du transport, saisie dans la section *Transport* de la fiche du parfum à partir de la
+réponse écrite du fournisseur.
 
 ## Marques
 

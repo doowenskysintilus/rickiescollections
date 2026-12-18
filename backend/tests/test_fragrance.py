@@ -116,7 +116,7 @@ def test_every_barcode_length_is_accepted(shop, perfume, code):
 def test_no_perfume_is_sold_before_its_transport_is_approved(shop, perfume):
     blocked = shop.publish(perfume)
     assert blocked.status_code == 409
-    assert "transport of this perfume is not approved" in blocked.json["detail"]
+    assert "is not approved (SHIPPING_REVIEW_REQUIRED)" in blocked.json["detail"]
     assert "No cosmetic compliance record" in blocked.json["detail"]
     assert shop.client.get("/api/v1/products/parfum-de-test").status_code == 404
 

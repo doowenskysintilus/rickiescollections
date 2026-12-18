@@ -4,6 +4,7 @@ from datetime import date
 
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.services import audit
+from app.application.services.shipping_compliance import transport_gaps
 from app.application.services.supplier_access import status_of
 from app.domain.services.cosmetics import CosmeticFacts, medical_claims, publication_gaps
 from app.domain.services.publication import (
@@ -53,7 +54,7 @@ def violations_for(uow: UnitOfWork, product: Product) -> list[str]:
         *publication_violations(candidate, date.today()),
         *_cosmetic_gaps(uow, product),
         *_supplier_gaps(uow, product),
-        *_transport_gaps(product),
+        *transport_gaps(uow, product),
     ]
 
 
@@ -74,15 +75,6 @@ def _supplier_gaps(uow: UnitOfWork, product: Product) -> list[str]:
         if status_of(uow, supplier_id) not in APPROVED_SUPPLIERS
         and (supplier := uow.get(Supplier, supplier_id))
     ]
-
-
-def _transport_gaps(product: Product) -> list[str]:
-    """Perfume is flammable: none is sold until its transport can be reviewed."""
-
-    # shortcut: blocks every perfume, read the transport review once its table exists (phase 5)
-    if product.product_type is not ProductType.FRAGRANCE:
-        return []
-    return ["The transport of this perfume is not approved."]
 
 
 def facts_for(uow: UnitOfWork, supplier_product_id: int) -> CosmeticFacts | None:

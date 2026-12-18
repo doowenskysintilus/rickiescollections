@@ -33,6 +33,7 @@ tokens 30 days and work once.
 | PUT `/suppliers/{id}/credentials` | suppliers.credentials |
 | POST `/exchange-rates`, `/pricing/quote`; GET `/pricing/alerts` | pricing.manage |
 | GET `/exchange-rates`; PUT `/exchange-rates/cad` `{usd, eur?, confirmed?}`; POST `/exchange-rates/refresh` | pricing.manage |
+| GET `/products/<id>/shipping`; PUT `/supplier-products/<id>/shipping` `{status, transport_class, contains_alcohol, safety_sheet, air_allowed, carriers, carrier_restrictions, countries, excluded_regions, packaging, documents, customs_restrictions, evidence}` (422 `shipping_review_incomplete`) | suppliers.manage |
 | GET `/pricing/categories`; PUT `/categories/{id}/margin` `{percent \| null}` | pricing.manage |
 | GET `/pricing/suggestions`; POST `/pricing/apply` `{prices: [{variant_id, price}]}` | pricing.manage |
 

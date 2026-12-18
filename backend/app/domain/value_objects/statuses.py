@@ -15,6 +15,15 @@ class AuthorizationStatus(StrEnum):
     SUSPENDED = "SUSPENDED"
 
 
+class ShippingStatus(StrEnum):
+    """The team's transport decision for one supplier item, from what the supplier wrote."""
+
+    REVIEW_REQUIRED = "SHIPPING_REVIEW_REQUIRED"
+    APPROVED = "SHIPPING_APPROVED"
+    RESTRICTED = "SHIPPING_RESTRICTED"  # sold, with the restrictions recorded
+    DESTINATION_NOT_SUPPORTED = "DESTINATION_NOT_SUPPORTED"
+
+
 class SupplierStatus(StrEnum):
     """The team's decision about a supplier; separate from what its API has proven."""
 

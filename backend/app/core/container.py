@@ -25,6 +25,7 @@ from app.application.services.quality_service import QualityService
 from app.application.services.rate_service import RateService
 from app.application.services.sale_service import SaleService
 from app.application.services.seller_service import SellerService
+from app.application.services.shipping_review_service import ShippingReviewService
 from app.application.services.stats_service import StatsService
 from app.application.services.supplier_access import SupplierAccess
 from app.application.services.supplier_profile_service import SupplierProfileService
@@ -72,6 +73,7 @@ class Container:
     link_import_service: LinkImportService
     checkout_service: CheckoutService
     stats_service: StatsService
+    shipping_review_service: ShippingReviewService
     rate_service: RateService
 
 
@@ -152,6 +154,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         pricing_service=PricingService(uow, fees),
         bundle_service=BundleService(uow, fees),
         stats_service=StatsService(uow, fees),
+        shipping_review_service=ShippingReviewService(uow),
         rate_service=RateService(
             uow, read_rates if settings.exchange_rate_source == "bank_of_canada" else None
         ),

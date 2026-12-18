@@ -18,6 +18,7 @@ from app.application.services.publication_service import (
     violations_for,
     withdraw_non_compliant,
 )
+from app.application.services.shipping_compliance import destinations
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.value_objects.statuses import COSMETIC_TYPES, ProductStatus, ProductType
 from app.infrastructure.persistence.columns import utcnow
@@ -225,7 +226,7 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
                 "compare_at_price": str(price.regular) if on_sale(variant) else None,
                 "currency": code,
                 "in_stock": any(o.stock_quantity > 0 for o in offers),
-                "destinations": sorted({c for o in offers for c in o.destination_countries}),
+                "destinations": sorted({c for o in offers for c in destinations(uow, o)}),
             }
         )
     return {

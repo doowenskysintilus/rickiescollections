@@ -70,6 +70,8 @@ class Shipment(IdMixin, TimestampMixin, Base):
     )
     shipped_at: Mapped[datetime | None] = mapped_column(DateTime)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Set when a perfume travels with a carrier its transport review does not list.
+    compliance_note: Mapped[str | None] = mapped_column(String(300))
     events: Mapped[list["TrackingEvent"]] = relationship(
         cascade="all, delete-orphan", order_by="TrackingEvent.occurred_at"
     )

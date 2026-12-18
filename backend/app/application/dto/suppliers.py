@@ -26,11 +26,47 @@ from app.domain.value_objects.statuses import (
     ReturnReason,
     ReturnResolution,
     ReturnStatus,
+    ShippingStatus,
     SupplierStatus,
 )
 
 CountryCode = Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
 OptionalUrl = Annotated[str, Field(pattern=r"^(https?://\S+)?$", max_length=500)]
+
+
+class ShippingReviewInput(Input):
+    """Copied from the supplier's written answer; an approval needs the main facts and the proof."""
+
+    status: ShippingStatus
+    transport_class: str = Field(default="", max_length=120)
+    contains_alcohol: bool | None = None
+    safety_sheet: str = Field(default="", max_length=500)
+    air_allowed: bool | None = None
+    carriers: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(
+        default_factory=list, max_length=10
+    )
+    carrier_restrictions: str = Field(default="", max_length=1000)
+    countries: list[Country] = Field(default_factory=list, max_length=2)
+    # Province or state codes the supplier does not ship this item to.
+    excluded_regions: list[Annotated[str, Field(pattern=r"^[A-Z]{2}$")]] = Field(
+        default_factory=list, max_length=70
+    )
+    packaging: str = Field(default="", max_length=1000)
+    documents: str = Field(default="", max_length=1000)
+    customs_restrictions: str = Field(default="", max_length=1000)
+    evidence: str = Field(default="", max_length=500)
+
+    @field_validator("excluded_regions", mode="before")
+    @classmethod
+    def upper(cls, value: object) -> object:
+        if isinstance(value, list):
+            return sorted({str(v).strip().upper() for v in value if str(v).strip()})
+        return value
+
+    @field_validator("countries", "carriers")
+    @classmethod
+    def unique(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(value))
 
 
 class SupplierProfileInput(Input):

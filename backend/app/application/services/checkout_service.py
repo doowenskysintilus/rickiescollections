@@ -231,10 +231,20 @@ class CheckoutService:
                 )
                 for position, part in enumerate(entry.lines)
             ]
+        # Before any stock is set aside: the customer is told why, and pays nothing.
+        for need in needs:
+            if not ranked_offers(
+                uow, need.variant.id, data.country, need.supplier_id, region=data.region
+            ):
+                raise ApplicationError(
+                    "destination_not_supported",
+                    f"{need.variant.product.title} cannot be shipped to this address.",
+                    status_code=409,
+                )
         items: list[OrderItem] = []
         # Same locking order for every customer, so two checkouts cannot block each other.
         for need in sorted(needs, key=lambda n: n.variant.id):
-            offer = self._reserve(uow, need, data.country)
+            offer = self._reserve(uow, need, data.country, data.region)
             if offer is None:
                 raise unavailable
             if need.entry:
@@ -372,9 +382,9 @@ class CheckoutService:
         ]
 
     @staticmethod
-    def _reserve(uow: UnitOfWork, need: _Need, country: str) -> SupplierOffer | None:
+    def _reserve(uow: UnitOfWork, need: _Need, country: str, region: str) -> SupplierOffer | None:
         for candidate in ranked_offers(
-            uow, need.variant.id, country, need.supplier_id, need.prefer
+            uow, need.variant.id, country, need.supplier_id, need.prefer, region
         ):
             offer = uow.lock(SupplierOffer, candidate.id)
             if offer and offer.stock_quantity >= need.units:

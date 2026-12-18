@@ -4,6 +4,7 @@ from collections.abc import Collection
 from decimal import Decimal
 
 from app.application.interfaces.unit_of_work import UnitOfWork
+from app.application.services.shipping_compliance import ships_to
 from app.domain.value_objects.statuses import ProductStatus
 from app.infrastructure.persistence.models.catalog import ProductVariant
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierOffer
@@ -28,6 +29,7 @@ def ranked_offers(
     country: str | None = None,
     supplier_id: int | None = None,
     prefer: Collection[int] = (),
+    region: str | None = None,
 ) -> list[SupplierOffer]:
     """Best first. `supplier_id` is a hard limit, `prefer` only a preference."""
 
@@ -41,7 +43,7 @@ def ranked_offers(
         (
             offer
             for offer in uow.catalog.active_offers(variant_id)
-            if (country is None or country in offer.destination_countries)
+            if (country is None or ships_to(uow, offer, country, region))
             and (supplier_id is None or offer.supplier_product.supplier_id == supplier_id)
         ),
         key=rank,

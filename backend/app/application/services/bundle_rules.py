@@ -10,6 +10,7 @@ from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.services.availability import ranked_offers, sellable_variant
 from app.application.services.currency_service import convert, require_rate
 from app.application.services.price_view import price_in
+from app.application.services.shipping_compliance import destinations
 from app.domain.services.bundles import KITTING, structure_gaps
 from app.domain.value_objects.statuses import BundlePricing, PackagingStatus
 from app.infrastructure.persistence.models.bundles import (
@@ -55,7 +56,7 @@ def gaps(uow: UnitOfWork, bundle: Bundle) -> list[str]:
         types.add(variant.product.product_type.value)
         offers = ranked_offers(uow, variant_id, supplier_id=bundle.assembly_supplier_id)
         suppliers |= {o.supplier_product.supplier_id for o in offers}
-        missing = countries - {c for o in offers for c in o.destination_countries}
+        missing = countries - {c for o in offers for c in destinations(uow, o)}
         if missing:
             who = "par le fournisseur assembleur " if physical else ""
             found.append(

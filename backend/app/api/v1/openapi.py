@@ -39,6 +39,7 @@ REQUEST_BODIES: dict[str, type[BaseModel]] = {
     "admin.apply_prices": dto.PricesInput,
     "supplier_ops.save_supplier_profile": suppliers.SupplierProfileInput,
     "supplier_ops.review_supplier": suppliers.SupplierReviewInput,
+    "supplier_ops.save_shipping_review": suppliers.ShippingReviewInput,
     "media.edit_variant": dto.VariantEdit,
     "media.save_fragrance": dto.FragranceInput,
 }

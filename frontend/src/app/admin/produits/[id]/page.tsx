@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { FragranceForm } from "@/components/admin/fragrance-form";
 import { MediaInput } from "@/components/admin/media-input";
+import { ShippingReviews, type ShippingReview } from "@/components/admin/shipping-reviews";
 import { ProductStatus, reasons } from "@/components/admin/product-status";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Notice } from "@/components/ui/form";
@@ -46,13 +47,14 @@ export default async function EditProductPage({ params, searchParams }: Props) {
   const { m } = await readParams(searchParams);
   const canStock = me.permissions.includes("suppliers.manage");
 
-  const [result, suppliers] = await Promise.all([
+  const [result, suppliers, shipping] = await Promise.all([
     api<AdminProduct>(`/admin/products/${productId}`),
     canStock
       ? api<{ items: { id: number; name: string; code: string; is_active: boolean }[] }>(
           "/admin/suppliers",
         )
       : null,
+    canStock ? api<{ items: ShippingReview[] }>(`/admin/products/${productId}/shipping`) : null,
   ]);
   if (result.status === 404) notFound();
   if (!result.ok) return <Notice code={result.code} />;
@@ -134,7 +136,8 @@ export default async function EditProductPage({ params, searchParams }: Props) {
             </label>
             <MediaInput />
             <p id="champ-files-aide" className="mt-1.5 text-sm text-muted">
-              Les photos sont réduites automatiquement. Vidéos MP4 ou WebM, 50 Mo au total par envoi.
+              Les photos sont réduites automatiquement. Vidéos MP4 ou WebM, 50 Mo au total par
+              envoi.
             </p>
           </div>
           <Field
@@ -419,6 +422,9 @@ export default async function EditProductPage({ params, searchParams }: Props) {
 
       {product.product_type === "FRAGRANCE" && (
         <FragranceForm productId={product.id} fragrance={product.fragrance} />
+      )}
+      {product.product_type === "FRAGRANCE" && shipping?.ok && (
+        <ShippingReviews productId={product.id} items={shipping.data.items} />
       )}
 
       {me.permissions.includes("catalog.publish") && (

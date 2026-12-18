@@ -129,6 +129,35 @@ export async function saveFragrance(form: FormData) {
   back(productPage(form), result);
 }
 
+export async function saveShippingReview(form: FormData) {
+  // "Non communiqué" stays null: never read as a yes or a no.
+  const answer = (name: string) => (text(form, name) === "" ? null : text(form, name) === "true");
+  const list = (name: string) =>
+    text(form, name)
+      .split(/[,\n]/)
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  const result = await api(`/admin/supplier-products/${id(form, "supplier_product_id")}/shipping`, {
+    method: "PUT",
+    body: {
+      status: text(form, "status"),
+      transport_class: text(form, "transport_class"),
+      contains_alcohol: answer("contains_alcohol"),
+      safety_sheet: text(form, "safety_sheet"),
+      air_allowed: answer("air_allowed"),
+      carriers: list("carriers"),
+      carrier_restrictions: text(form, "carrier_restrictions"),
+      countries: form.getAll("countries").map(String),
+      excluded_regions: list("excluded_regions"),
+      packaging: text(form, "packaging"),
+      documents: text(form, "documents"),
+      customs_restrictions: text(form, "customs_restrictions"),
+      evidence: text(form, "evidence"),
+    },
+  });
+  back(productPage(form), result);
+}
+
 export async function addVariant(form: FormData) {
   const result = await api(`/admin/products/${id(form, "product_id")}/variants`, {
     method: "POST",

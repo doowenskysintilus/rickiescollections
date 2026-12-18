@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.18.0
+
+- Parfums, cinquième étape (transport). Sur la fiche d'un parfum, section *Transport* : une décision par
+  article fournisseur (à vérifier, approuvé, approuvé avec restrictions, destination non desservie), avec
+  la classe de transport, l'alcool, la fiche de sécurité, l'avion, les transporteurs, les pays (Canada,
+  États-Unis), les provinces ou États exclus, l'emballage, les documents, la douane et la preuve écrite.
+  Une approbation sans ces informations est refusée.
+- Un parfum ne se publie qu'avec au moins un article approuvé pour un pays où le fournisseur livre.
+  Retirer l'approbation retire le parfum de la vente.
+- Le paiement est refusé avant toute réservation quand un article ne peut pas être livré au pays ou à la
+  province de l'adresse. Les autres produits ne changent pas.
+- Un colis confié à un transporteur absent de la liste approuvée met la commande « à traiter » et
+  affiche un avertissement dans *Admin > Commandes* (jamais au client).
+- API : `GET /admin/products/<id>/shipping`, `PUT /admin/supplier-products/<id>/shipping`. Migration 0013.
+
 ## 0.17.0
 
 - Parfums, quatrième étape (prix et marges), valable pour tous les produits. Nouvelle page *Admin > Prix*.

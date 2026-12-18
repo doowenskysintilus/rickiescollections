@@ -116,6 +116,14 @@ la preuve et la date de la décision. Sans ligne, un fournisseur est `NOT_VERIFI
 `supplier_packaging_options.capability` accepte aussi `CUSTOM_BOTTLE`, `CUSTOM_CAP`, `CUSTOM_LABEL` et
 `PACKAGING_STORAGE`.
 
+## Transport des parfums (migration 0013)
+
+`shipping_reviews` : une ligne par article fournisseur (`supplier_product_id` unique), `status`
+(`SHIPPING_REVIEW_REQUIRED`, `SHIPPING_APPROVED`, `SHIPPING_RESTRICTED`, `DESTINATION_NOT_SUPPORTED`),
+les faits recopiés du fournisseur (`carriers`, `countries`, `excluded_regions` en JSON), la preuve, qui
+a décidé et quand. Sans ligne, l'article est « à vérifier ». `shipments.compliance_note` : avertissement
+interne quand le transporteur du colis n'est pas approuvé.
+
 ## Prix et marges (migration 0012)
 
 `categories.target_margin_percent` : marge visée, NULL = celle de la catégorie parente.

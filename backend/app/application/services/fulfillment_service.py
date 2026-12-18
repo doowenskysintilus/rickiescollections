@@ -23,6 +23,7 @@ from app.application.interfaces.supplier_adapter import (
 )
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.shipping_compliance import carrier_problem
 from app.application.services.supplier_access import SupplierAccess
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS
@@ -342,6 +343,18 @@ class FulfillmentService:
                     tracking_number=parcel.tracking_number, carrier=parcel.carrier
                 )
                 supplier_order.shipments.append(shipment)
+                shipment.compliance_note = carrier_problem(
+                    uow, self._offers(uow, supplier_order), parcel.carrier
+                )
+                if shipment.compliance_note:
+                    audit.record(
+                        uow,
+                        None,
+                        "shipment.carrier_refused",
+                        "supplier_order",
+                        supplier_order.id,
+                        carrier=parcel.carrier,
+                    )
             shipment.carrier = parcel.carrier
             shipment.tracking_url = parcel.tracking_url
             shipment.status = parcel.status
@@ -372,7 +385,13 @@ class FulfillmentService:
         parts = uow.find(SupplierOrder, order_id=order_id)
         live = [p for p in parts if p.status is not Status.CANCELLED]
         states = {p.status for p in live}
-        if not live or states & {Status.FAILED, Status.UNKNOWN}:
+        # A perfume on the road with a carrier nobody approved needs the team until delivered.
+        flagged = any(
+            s.compliance_note and s.status is not ShipmentStatus.DELIVERED
+            for p in live
+            for s in p.shipments
+        )
+        if not live or flagged or states & {Status.FAILED, Status.UNKNOWN}:
             order.status = OrderStatus.REQUIRES_ATTENTION
         elif states == {Status.DELIVERED}:
             order.status = OrderStatus.DELIVERED
@@ -412,11 +431,21 @@ class FulfillmentService:
                     "lines": [{"sku": x.sku, "quantity": x.quantity} for x in self._lines(uow, s)],
                     "ship_to": self._order(uow, s.order_id).shipping_address,
                     "tracking": [t.tracking_number for t in s.shipments],
+                    "compliance": [t.compliance_note for t in s.shipments if t.compliance_note],
                 }
                 for s in rows
             ]
 
     # -- helpers --------------------------------------------------------------------
+
+    @staticmethod
+    def _offers(uow: UnitOfWork, supplier_order: SupplierOrder) -> list[SupplierOffer]:
+        order = uow.get(Order, supplier_order.order_id)
+        offers = {i.id: i.offer_id for i in order.items} if order else {}
+        found = (
+            uow.get(SupplierOffer, offers[line.order_item_id]) for line in supplier_order.items
+        )
+        return [offer for offer in found if offer is not None]
 
     @staticmethod
     def _lines(uow: UnitOfWork, supplier_order: SupplierOrder) -> list[OrderLine]:
