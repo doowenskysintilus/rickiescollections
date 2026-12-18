@@ -1,4 +1,4 @@
-import type { SupplierCard } from "@/types/suppliers";
+import { VERIFICATION, type SupplierCard } from "@/types/suppliers";
 
 const STATES = {
   // Integration state: never further than what a real call has proven.
@@ -23,6 +23,9 @@ export function SupplierBadges({ supplier }: { supplier: SupplierCard }) {
     <ul className="flex flex-wrap gap-2">
       <li className={`badge ${supplier.is_active ? "badge-succes" : "badge-danger"}`}>
         {supplier.is_active ? "Activé" : "Désactivé"}
+      </li>
+      <li className={`badge ${VERIFICATION[supplier.verification][1]}`}>
+        {VERIFICATION[supplier.verification][0]}
       </li>
       {supplier.mode === "MANUAL_MODE" && <li className="badge">Mode manuel</li>}
       {supplier.cosmetics && <li className="badge">Cosmétiques</li>}

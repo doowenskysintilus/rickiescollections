@@ -4,8 +4,9 @@ from app.application.dto.catalog import OfferInput, SupplierInput, SupplierUpdat
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.publication_service import withdraw_non_compliant
-from app.application.services.supplier_access import SupplierAccess
+from app.application.services.supplier_access import SupplierAccess, status_of
 from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.value_objects.statuses import BLOCKED_SUPPLIERS
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import ProductVariant
 from app.infrastructure.persistence.models.suppliers import (
@@ -58,6 +59,12 @@ class SupplierService:
                 raise ApplicationError(
                     "missing_credentials",
                     f"Set these credentials before enabling: {', '.join(missing)}.",
+                    status_code=409,
+                )
+            if data.is_active and status_of(uow, supplier_id) in BLOCKED_SUPPLIERS:
+                raise ApplicationError(
+                    "supplier_blocked",
+                    "This supplier was set aside: change its verification first.",
                     status_code=409,
                 )
             for field, value in changes.items():

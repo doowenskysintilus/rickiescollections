@@ -1,6 +1,11 @@
 """Brands and third-party resale authorizations."""
 
-from app.application.dto.catalog import AuthorizationInput, AuthorizationReview, BrandInput
+from app.application.dto.catalog import (
+    AuthorizationInput,
+    AuthorizationReview,
+    BrandEdit,
+    BrandInput,
+)
 from app.application.interfaces.unit_of_work import UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.publication_service import withdraw_non_compliant
@@ -16,7 +21,14 @@ class BrandService:
 
     def create(self, data: BrandInput, actor_id: int) -> int:
         with self._uow() as uow:
-            brand = Brand(**data.model_dump())
+            if data.supplier_id and not uow.get(Supplier, data.supplier_id):
+                raise NotFoundError("Supplier", str(data.supplier_id))
+            brand = Brand(**data.model_dump(exclude={"supplier_id", "countries"}))
+            if data.supplier_id:
+                brand.authorizations = [
+                    BrandAuthorization(supplier_id=data.supplier_id, country_code=country)
+                    for country in sorted(set(data.countries))
+                ]
             uow.add(brand)
             uow.flush()
             audit.record(uow, actor_id, "brand.created", "brand", brand.id)
@@ -25,6 +37,49 @@ class BrandService:
     def list_brands(self) -> list[dict[str, object]]:
         with self._uow() as uow:
             return [self._view(brand) for brand in uow.brands.all_active()]
+
+    def edit(self, brand_id: int, data: BrandEdit, actor_id: int) -> list[int]:
+        """Returns ids of products withdrawn: an existing brand needs its authorizations."""
+
+        with self._uow() as uow:
+            brand = uow.brands.get(brand_id)
+            if not brand:
+                raise NotFoundError("Brand", str(brand_id))
+            brand.brand_type = data.brand_type
+            audit.record(
+                uow, actor_id, "brand.edited", "brand", brand_id, brand_type=data.brand_type.value
+            )
+            return withdraw_non_compliant(uow, uow.catalog.published_by_brand(brand_id), actor_id)
+
+    def admin_list(self) -> dict[str, object]:
+        with self._uow() as uow:
+            names = {s.id: s.name for s in uow.list_all(Supplier)}
+            today = utcnow().date()
+            return {
+                "suppliers": [
+                    {"id": s.id, "name": s.name}
+                    for s in uow.list_all(Supplier)
+                    if s.deleted_at is None
+                ],
+                "items": [
+                    self._view(brand)
+                    | {
+                        "authorizations": [
+                            {
+                                "id": a.id,
+                                "supplier": names[a.supplier_id],
+                                "country": a.country_code,
+                                "status": a.status.value,
+                                "evidence_reference": a.evidence_reference,
+                                "expires_on": a.expires_on.isoformat() if a.expires_on else None,
+                                "expired": a.expires_on is not None and a.expires_on < today,
+                            }
+                            for a in sorted(brand.authorizations, key=lambda a: a.id)
+                        ]
+                    }
+                    for brand in uow.brands.all_active()
+                ],
+            }
 
     def request_authorization(self, brand_id: int, data: AuthorizationInput, actor_id: int) -> int:
         with self._uow() as uow:

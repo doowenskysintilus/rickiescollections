@@ -7,6 +7,7 @@ from app.api.v1.support import body, container, current_user_id, require_permiss
 from app.application.dto.catalog import (
     AuthorizationInput,
     AuthorizationReview,
+    BrandEdit,
     BrandInput,
     CategoryInput,
     CredentialsInput,
@@ -27,6 +28,19 @@ admin_blueprint = Blueprint("admin", __name__, url_prefix="/admin")
 @require_permission("catalog.write")
 def create_brand() -> ResponseReturnValue:
     return {"id": container().brand_service.create(body(BrandInput), current_user_id())}, 201
+
+
+@admin_blueprint.get("/brands")
+@require_permission("brands.authorize")
+def list_brands() -> ResponseReturnValue:
+    return container().brand_service.admin_list()
+
+
+@admin_blueprint.patch("/brands/<int:brand_id>")
+@require_permission("brands.authorize")
+def edit_brand(brand_id: int) -> ResponseReturnValue:
+    withdrawn = container().brand_service.edit(brand_id, body(BrandEdit), current_user_id())
+    return {"withdrawn_product_ids": withdrawn}
 
 
 @admin_blueprint.post("/brands/<int:brand_id>/authorizations")

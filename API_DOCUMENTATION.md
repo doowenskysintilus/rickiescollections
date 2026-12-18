@@ -79,6 +79,9 @@ import, and editing existing products, brands and categories.
 | `POST /admin/suppliers/{id}/test-connection`, `/sync` | suppliers.manage |
 | `GET, POST /admin/suppliers/{id}/products` (POST: manual items) | suppliers.manage |
 | `PUT /admin/suppliers/{id}/return-policy` | suppliers.manage |
+| `PUT /admin/suppliers/{id}/profile` (replaces what the supplier states) | suppliers.manage |
+| `PUT /admin/suppliers/{id}/review` (`status, evidence`; an approval needs evidence) | suppliers.manage |
+| `GET /admin/brands`; `PATCH /admin/brands/{id}` (`brand_type`) | brands.authorize |
 | `POST /admin/suppliers/{id}/imports` (draft product) | catalog.write |
 | `DELETE /admin/suppliers/{id}/credentials` | suppliers.credentials |
 | `POST /admin/supplier-products/{id}/documents`, `PUT .../verification` | quality.verify |

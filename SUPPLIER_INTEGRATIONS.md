@@ -13,6 +13,10 @@
 Common interface: `backend/app/application/interfaces/supplier_adapter.py`. An operation an adapter
 does not declare raises `UnsupportedOperation`.
 
+## Perfume suppliers
+
+None is verified or connected. Published facts and questions: [Parfums](docs/suppliers/PARFUMS.md).
+
 ## Haircare suppliers
 
 None is integrated; offers are entered by hand and their orders are handled in manual mode.

@@ -47,6 +47,14 @@ const MESSAGES: Record<string, string> = {
   invalid_variant:
     "Modèle non enregistré. Le code-barres compte 8, 12, 13 ou 14 chiffres et le dernier doit être exact ; le volume est en ml, le poids en grammes, les dimensions en millimètres entiers.",
   not_a_fragrance: "Cet article n’est pas un parfum.",
+  invalid_supplier:
+    "Fiche non enregistrée. Vérifiez les adresses web (https://…), les codes de pays à deux lettres et la date ; un statut « Vérifié » exige une preuve.",
+  api_docs_required:
+    "Une API n’est disponible qu’avec l’adresse de sa documentation officielle : ajoutez-la à la fiche.",
+  supplier_blocked: "Ce fournisseur est inactif ou refusé : changez d’abord son statut.",
+  invalid_brand: "Vérifiez la marque : une autorisation vérifiée exige un justificatif.",
+  brand_supplier_required: "Choisissez le fournisseur qui distribue cette marque.",
+  authorization_expired: "Cette date est déjà passée.",
   last_variant: "Un article garde au moins un modèle.",
   synced_stock: "Ce stock vient du fournisseur et ne peut pas être modifié ici.",
   payment_unavailable: "Le paiement n’est pas encore configuré.",

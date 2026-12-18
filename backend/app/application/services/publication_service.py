@@ -4,6 +4,7 @@ from datetime import date
 
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.services import audit
+from app.application.services.supplier_access import status_of
 from app.domain.services.cosmetics import CosmeticFacts, medical_claims, publication_gaps
 from app.domain.services.publication import (
     Authorization,
@@ -12,6 +13,7 @@ from app.domain.services.publication import (
     publication_violations,
 )
 from app.domain.value_objects.statuses import (
+    APPROVED_SUPPLIERS,
     COSMETIC_TYPES,
     Market,
     MarketReviewStatus,
@@ -23,6 +25,7 @@ from app.infrastructure.persistence.models.catalog import Product
 from app.infrastructure.persistence.models.suppliers import (
     CosmeticMarketReview,
     CosmeticProfile,
+    Supplier,
 )
 
 
@@ -49,7 +52,27 @@ def violations_for(uow: UnitOfWork, product: Product) -> list[str]:
     return [
         *publication_violations(candidate, date.today()),
         *_cosmetic_gaps(uow, product),
+        *_supplier_gaps(uow, product),
         *_transport_gaps(product),
+    ]
+
+
+def _supplier_gaps(uow: UnitOfWork, product: Product) -> list[str]:
+    """Counterfeits are common in perfume: every supplier that could ship one is checked first."""
+
+    if product.product_type is not ProductType.FRAGRANCE:
+        return []
+    suppliers = {
+        offer.supplier_product.supplier_id
+        for variant in product.variants
+        if variant.is_active and variant.deleted_at is None
+        for offer in uow.catalog.active_offers(variant.id)
+    }
+    return [
+        f"The perfume supplier {supplier.name} is not verified."
+        for supplier_id in sorted(suppliers)
+        if status_of(uow, supplier_id) not in APPROVED_SUPPLIERS
+        and (supplier := uow.get(Supplier, supplier_id))
     ]
 
 

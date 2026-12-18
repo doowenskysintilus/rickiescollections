@@ -103,6 +103,10 @@ export const CAPABILITIES = {
   CUSTOM_POUCHES: "Pochettes personnalisées",
   PRODUCT_ENGRAVING: "Gravure",
   BLIND_DROPSHIPPING: "Expédition sans nom du fournisseur",
+  CUSTOM_BOTTLE: "Flacon à notre marque",
+  CUSTOM_CAP: "Bouchon personnalisé",
+  CUSTOM_LABEL: "Étiquettes à notre marque",
+  PACKAGING_STORAGE: "Stockage de nos emballages",
 } as const;
 export type Capability = keyof typeof CAPABILITIES;
 

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { slugify } from "@/lib/slug";
 import { api, type ApiResult } from "@/services/api";
 
 // Authorization is enforced by the API on every call; these actions only forward the form.
@@ -14,6 +15,87 @@ function back(path: string, result: ApiResult<unknown>): never {
 }
 
 const supplierPage = (form: FormData) => `/admin/fournisseurs/${id(form, "supplier_id")}`;
+
+/** Same, with a message about the supplier rather than the generic one. */
+function backToSupplier(form: FormData, result: ApiResult<unknown>): never {
+  const invalid = !result.ok && result.code === "validation_error";
+  back(supplierPage(form), invalid ? { ...result, code: "invalid_supplier" } : result);
+}
+
+export async function createSupplier(form: FormData) {
+  const name = text(form, "name");
+  const code = slugify(name).slice(0, 50).replace(/-+$/, "");
+  const result = await api<{ id: number }>("/admin/suppliers", {
+    method: "POST",
+    // Off until someone has checked it. "manuel": no integration, everything is done by hand.
+    body: { name, code, adapter_key: "manuel", is_active: false },
+  });
+  if (!result.ok) back("/admin/fournisseurs", result);
+  redirect(`/admin/fournisseurs/${result.data.id}?m=ok`);
+}
+
+export async function saveSupplierProfile(form: FormData) {
+  const fields = [
+    "website",
+    "warehouses",
+    "brands",
+    "handling_time",
+    "shipping_time",
+    "shipping_fees",
+    "dropshipping_policy",
+    "access_fees",
+    "api_docs_url",
+    "api_authentication",
+    "api_limits",
+    "notes",
+  ];
+  const result = await api(`/admin/suppliers/${id(form, "supplier_id")}/profile`, {
+    method: "PUT",
+    body: {
+      ...Object.fromEntries(fields.map((name) => [name, text(form, name)])),
+      country: text(form, "country").toUpperCase(),
+      delivery_countries: text(form, "delivery_countries")
+        .toUpperCase()
+        .split(/[\s,;]+/)
+        .filter(Boolean),
+      product_types: form.getAll("product_types").map(String),
+      read_on: text(form, "read_on") || null,
+    },
+  });
+  backToSupplier(form, result);
+}
+
+export async function reviewSupplier(form: FormData) {
+  const result = await api(`/admin/suppliers/${id(form, "supplier_id")}/review`, {
+    method: "PUT",
+    body: { status: text(form, "status"), evidence: text(form, "evidence") },
+  });
+  backToSupplier(form, result);
+}
+
+export async function saveReturnPolicy(form: FormData) {
+  const days = [
+    "defect_claim_days",
+    "wrong_item_claim_days",
+    "lost_parcel_claim_days",
+    "change_of_mind_days",
+  ];
+  const texts = [
+    "refund_conditions",
+    "replacement_conditions",
+    "return_shipping",
+    "required_evidence",
+    "source_url",
+  ];
+  const result = await api(`/admin/suppliers/${id(form, "supplier_id")}/return-policy`, {
+    method: "PUT",
+    body: {
+      ...Object.fromEntries(days.map((name) => [name, text(form, name) || null])),
+      ...Object.fromEntries(texts.map((name) => [name, text(form, name)])),
+    },
+  });
+  backToSupplier(form, result);
+}
 
 export async function testConnection(form: FormData) {
   const result = await api<{ connected: boolean }>(

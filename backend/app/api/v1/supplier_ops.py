@@ -18,6 +18,8 @@ from app.application.dto.suppliers import (
     ReturnPolicyInput,
     ReturnReview,
     ShippingQuoteQuery,
+    SupplierProfileInput,
+    SupplierReviewInput,
     TrackingInput,
 )
 
@@ -38,6 +40,24 @@ def overview() -> ResponseReturnValue:
 @require_permission("suppliers.manage")
 def detail(supplier_id: int) -> ResponseReturnValue:
     return container().supplier_sync_service.detail(supplier_id)
+
+
+@supplier_ops_blueprint.put(f"{_SUPPLIER}/profile")
+@require_permission("suppliers.manage")
+def save_supplier_profile(supplier_id: int) -> ResponseReturnValue:
+    container().supplier_profile_service.save(
+        supplier_id, body(SupplierProfileInput), current_user_id()
+    )
+    return "", 204
+
+
+@supplier_ops_blueprint.put(f"{_SUPPLIER}/review")
+@require_permission("suppliers.manage")
+def review_supplier(supplier_id: int) -> ResponseReturnValue:
+    withdrawn = container().supplier_profile_service.review(
+        supplier_id, body(SupplierReviewInput), current_user_id()
+    )
+    return {"withdrawn_product_ids": withdrawn}
 
 
 @supplier_ops_blueprint.post(f"{_SUPPLIER}/test-connection")

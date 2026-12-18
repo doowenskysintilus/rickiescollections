@@ -17,16 +17,19 @@ from app.application.services.cosmetic_service import apply_supplier_ingredients
 from app.application.services.currency_service import require_rate
 from app.application.services.pricing_service import FeeSchedule
 from app.application.services.publication_service import withdraw_non_compliant
-from app.application.services.supplier_access import SupplierAccess
+from app.application.services.supplier_access import SupplierAccess, profile_of
+from app.application.services.supplier_profile_service import profile_view
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.pricing import CostInputs, minimum_selling_price
 from app.domain.services.text_search import fold
 from app.domain.value_objects.statuses import (
+    COSMETIC_TYPES,
     IntegrationState,
     ProductStatus,
     ProductType,
     QualityStatus,
     SupplierOrderStatus,
+    SupplierStatus,
 )
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
@@ -404,6 +407,7 @@ class SupplierSyncService:
                     }
                     for log in reversed(logs)
                 ],
+                "profile": profile_view(uow, supplier_id),
                 "return_policy": None
                 if not policy
                 else {name: getattr(policy[0], name) for name in ReturnPolicyInput.model_fields},
@@ -429,14 +433,21 @@ class SupplierSyncService:
             state = IntegrationState.ACTIVE if supplier.is_active else IntegrationState.DISABLED
         products = uow.find(SupplierProduct, supplier_id=supplier.id)
         ids = {p.id for p in products}
-        live = {
-            o.supplier_product_id
+        sold = [
+            (o, variant.product)
             for o in uow.list_all(SupplierOffer)
             if o.supplier_product_id in ids
-            and o.is_active
             and (variant := uow.get(ProductVariant, o.variant_id)) is not None
-            and variant.product.status is ProductStatus.PUBLISHED
+        ]
+        live = {
+            o.supplier_product_id
+            for o, product in sold
+            if o.is_active and product.status is ProductStatus.PUBLISHED
         }
+        profile = profile_of(uow, supplier.id)
+        kinds = {product.product_type for _, product in sold}
+        kinds |= {ProductType(kind) for kind in (profile.product_types if profile else [])}
+        cosmetics = supplier.adapter_key in COSMETIC_ADAPTERS or bool(kinds & COSMETIC_TYPES)
         orders = uow.find(SupplierOrder, supplier_id=supplier.id)
         return {
             "id": supplier.id,
@@ -446,7 +457,11 @@ class SupplierSyncService:
             "is_active": supplier.is_active,
             "integration": integration,
             "state": state.value,
-            "cosmetics": supplier.adapter_key in COSMETIC_ADAPTERS,
+            "cosmetics": cosmetics,
+            # Items reviewed as jewelry: the default, unless it only sells cosmetics.
+            "jewelry": not cosmetics or ProductType.JEWELRY in kinds,
+            "verification": (profile.status if profile else SupplierStatus.NOT_VERIFIED).value,
+            "product_types": sorted(kinds),
             "mode": "AUTOMATIC" if "create_order" in capabilities else "MANUAL_MODE",
             "capabilities": capabilities,
             "credentials": credentials,

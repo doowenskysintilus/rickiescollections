@@ -17,7 +17,8 @@ const REASONS: [string, string][] = [
   ["needs an offer", "Indiquez le stock et la livraison de chaque modèle."],
   ["destination countries", "Indiquez les pays de livraison."],
   ["Jewelry quality", "La qualité du bijou doit être vérifiée sur la page du fournisseur."],
-  ["brand authorization", "La marque exige une autorisation vérifiée pour ce fournisseur."],
+  ["perfume supplier", "Le fournisseur du parfum doit être vérifié (page Fournisseurs)."],
+  ["brand authorization", "La marque exige une autorisation vérifiée pour ce fournisseur et chaque pays livré (page Marques)."],
   ["transport of this perfume", "Le transport de ce parfum n’est pas encore approuvé."],
   [
     "osmetic",

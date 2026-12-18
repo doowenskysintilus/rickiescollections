@@ -52,6 +52,13 @@ class BrandInput(Input):
     slug: Slug
     brand_type: BrandType
     description: str = Field(default="", max_length=5000)
+    # The supplier that distributes it: one authorization to verify per country.
+    supplier_id: int | None = None
+    countries: list[Country] = Field(default_factory=list, max_length=2)
+
+
+class BrandEdit(Input):
+    brand_type: BrandType
 
 
 class AuthorizationInput(Input):
@@ -167,6 +174,7 @@ class SupplierInput(Input):
     code: Slug = Field(max_length=50)
     adapter_key: Slug = Field(max_length=50)
     routing_priority: int = Field(default=100, ge=0, le=10000)
+    is_active: bool = True
 
 
 class SupplierUpdate(Input):

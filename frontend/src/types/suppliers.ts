@@ -1,3 +1,38 @@
+import type { PRODUCT_TYPES } from "@/types/catalog";
+
+// The team's decision. Label, then badge tone.
+export const VERIFICATION = {
+  NOT_VERIFIED: ["Non vérifié", "badge-neutre"],
+  UNDER_REVIEW: ["Vérification en cours", "badge-alerte"],
+  VERIFIED: ["Vérifié", "badge-succes"],
+  API_AVAILABLE: ["Vérifié, API documentée", "badge-succes"],
+  MANUAL_INTEGRATION: ["Vérifié, gestion à la main", "badge-succes"],
+  INACTIVE: ["Inactif", "badge-neutre"],
+  REJECTED: ["Refusé", "badge-danger"],
+} as const;
+
+// Empty: not known.
+export interface SupplierProfile {
+  website: string;
+  country: string;
+  warehouses: string;
+  delivery_countries: string[];
+  brands: string;
+  product_types: (keyof typeof PRODUCT_TYPES)[];
+  handling_time: string;
+  shipping_time: string;
+  shipping_fees: string;
+  dropshipping_policy: string;
+  access_fees: string;
+  api_docs_url: string;
+  api_authentication: string;
+  api_limits: string;
+  notes: string;
+  read_on: string | null;
+  evidence: string;
+  reviewed_on: string | null;
+}
+
 export interface SupplierCard {
   id: number;
   name: string;
@@ -14,6 +49,9 @@ export interface SupplierCard {
     | "MANUAL_MODE"
     | "DISABLED";
   cosmetics: boolean;
+  jewelry: boolean;
+  verification: keyof typeof VERIFICATION;
+  product_types: string[];
   mode: "AUTOMATIC" | "MANUAL_MODE";
   capabilities: string[];
   credentials: "CONFIGURED" | "MISSING" | "NOT_APPLICABLE";
@@ -30,10 +68,16 @@ export interface SupplierCard {
 
 export interface SupplierDetail extends SupplierCard {
   logs: { operation: string; succeeded: boolean; message: string; items: number; at: string }[];
+  profile: SupplierProfile | null;
   return_policy: {
     refund_conditions: string;
     replacement_conditions: string;
+    return_shipping: string;
+    required_evidence: string;
     defect_claim_days: number | null;
+    wrong_item_claim_days: number | null;
+    lost_parcel_claim_days: number | null;
+    change_of_mind_days: number | null;
     source_url: string;
   } | null;
 }
@@ -77,7 +121,10 @@ export interface CosmeticItem {
   profile: CosmeticProfile | null;
   gaps: string[];
   documents: { kind: string; reference: string; issued_on: string | null }[];
-  markets: Record<MarketCode, { status: "PENDING_REVIEW" | "APPROVED" | "REJECTED"; notes: string; missing: string[] }>;
+  markets: Record<
+    MarketCode,
+    { status: "PENDING_REVIEW" | "APPROVED" | "REJECTED"; notes: string; missing: string[] }
+  >;
   eligibility: string[];
 }
 

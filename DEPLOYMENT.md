@@ -37,9 +37,14 @@ rate first. See `docs/suppliers/COSMETIC_WHOLESALE.md`.
 
 ## Parfums
 
-Après la mise à jour : `alembic upgrade head` (0010). `flask seed-fragrance` ajoute les catégories ;
+Après la mise à jour : `alembic upgrade head` (0011). `flask seed-fragrance` ajoute les catégories et six
+fournisseurs désactivés et non vérifiés (`docs/suppliers/PARFUMS.md`) ;
 « Parfums » apparaît alors sur l'accueil : attendez d'avoir des parfums à vendre. Aucun parfum ne peut
 être publié tant que l'approbation du transport n'est pas disponible.
+
+Sur une installation existante, ouvrez ensuite *Admin > Marques* : avant la version 0.15.0, une marque
+créée depuis « Nouveau produit » était enregistrée comme la nôtre. Corrigez le type de celles qui
+appartiennent à un tiers.
 
 ## Photos et vidéos
 

@@ -184,7 +184,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: S
               </select>
             </div>
             <Field
-              label="Ou créer ma marque"
+              label="Ou créer une marque"
               name="new_brand"
               maxLength={150}
               defaultValue={found && !found.brand_id ? found.brand : undefined}
@@ -194,6 +194,19 @@ export default async function NewProductPage({ searchParams }: { searchParams: S
                   : undefined
               }
             />
+            <div className="sm:col-span-2">
+              <label htmlFor="champ-brand-type" className="label">
+                La marque créée est
+              </label>
+              <select id="champ-brand-type" name="brand_type" className="input">
+                <option value="THIRD_PARTY_BRAND">une marque existante</option>
+                <option value="OWN_BRAND">notre marque</option>
+              </select>
+              <p className="mt-1.5 text-sm text-muted">
+                Une marque existante ne se vend qu’avec une autorisation vérifiée, à ajouter dans
+                Marques.
+              </p>
+            </div>
             <div>
               <label htmlFor="champ-category" className="label">
                 Catégorie

@@ -4,15 +4,19 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { SupplierBadges } from "@/components/admin/supplier-badges";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Notice } from "@/components/ui/form";
+import { Field, Notice } from "@/components/ui/form";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { createSupplier } from "@/features/admin/supplier-actions";
+import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requirePermission } from "@/services/session";
 import type { SupplierCard } from "@/types/suppliers";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
-export default async function SuppliersPage() {
+export default async function SuppliersPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("suppliers.manage");
+  const { m } = await readParams(searchParams);
   const result = await api<{ items: SupplierCard[] }>("/admin/supplier-dashboard");
   if (!result.ok) return <Notice code={result.code} />;
   const { items } = result.data;
@@ -20,11 +24,21 @@ export default async function SuppliersPage() {
   return (
     <>
       <PageHeader title="Fournisseurs" />
+      <Notice code={m} />
+      <details className="card mb-6 p-5 sm:p-6">
+        <summary className="titre-section cursor-pointer">Ajouter un fournisseur</summary>
+        <form action={createSupplier} className="mt-4 flex flex-wrap items-end gap-4">
+          <div className="min-w-0 flex-1 basis-64">
+            <Field label="Nom commercial" name="name" required maxLength={150} />
+          </div>
+          <SubmitButton>Ajouter</SubmitButton>
+          <p className="w-full text-sm text-muted">
+            Il reste désactivé et « non vérifié » : complétez ensuite sa fiche.
+          </p>
+        </form>
+      </details>
       {items.length === 0 ? (
-        <EmptyState
-          title="Aucun fournisseur"
-          detail="Lancez la commande « flask seed-jewelry » (bijoux) ou « flask seed-makeup » (maquillage) pour ajouter les fournisseurs."
-        />
+        <EmptyState title="Aucun fournisseur" detail="Ajoutez le premier ci-dessus." />
       ) : (
         <ul className="cascade space-y-4">
           {items.map((s) => (

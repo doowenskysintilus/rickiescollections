@@ -14,7 +14,11 @@ from app.domain.value_objects.statuses import PackagingCapability, PackagingStat
 from app.infrastructure.persistence.models.bundles import SupplierPackagingOption
 from app.infrastructure.persistence.models.catalog import Category
 from app.infrastructure.persistence.models.identity import Permission, Role, User
-from app.infrastructure.persistence.models.suppliers import Supplier, SupplierReturnPolicy
+from app.infrastructure.persistence.models.suppliers import (
+    Supplier,
+    SupplierProfile,
+    SupplierReturnPolicy,
+)
 
 PERMISSIONS = {
     "catalog.write": "Create and edit brands, categories and products",
@@ -242,8 +246,72 @@ def seed_makeup(session: Session) -> None:
     _suppliers(session, MAKEUP_SUPPLIERS)
 
 
+# What each supplier's own site says, unless noted: see docs/suppliers/PARFUMS.md.
+FRAGRANCE_READ_ON = date(2026, 12, 18)
+FRAGRANCE_SUPPLIERS: dict[str, tuple[str, dict[str, object]]] = {
+    "dropfragrance": (
+        "DropFragrance",
+        {
+            "website": "https://www.dropfragrance.com/",
+            "product_types": ["FRAGRANCE"],
+            "dropshipping_policy": "Dropshipping annoncé, livraison directe chez le client.",
+            "access_fees": "Deux formules affichées : 49 € et 499 € + 19 €.",
+            "api_docs_url": "https://www.dropfragrance.com/fr/docs",
+            "notes": "Annonce une API REST, des webhooks et un export CSV ou Excel quotidien. "
+            "Livraison au Canada, retours et autorisation de revente des marques : non précisés.",
+        },
+    ),
+    "fragrancex": (
+        "FragranceX",
+        {
+            "website": "https://www.fragrancex.com/",
+            "product_types": ["FRAGRANCE"],
+            "api_authentication": "API Access ID et clé remis par FragranceX (selon Flxpoint).",
+            "notes": "Site non lu : il refuse la lecture automatique. API et dropshipping connus "
+            "seulement par Flxpoint et Order Desk. Livraison au Canada non confirmée.",
+        },
+    ),
+    "southbeachperfumes": (
+        "South Beach Perfumes",
+        {
+            "website": "https://www.southbeachperfumes.com/",
+            "product_types": ["FRAGRANCE"],
+            "warehouses": "Floride, États-Unis",
+            "handling_time": "1 à 2 jours ouvrés (annoncé)",
+            "notes": "Site de vente au détail. Aucun programme de dropshipping ni API trouvés.",
+        },
+    ),
+    "perfumehaus": (
+        "The Perfume Haus",
+        {
+            "website": "https://www.theperfumehaus.com/",
+            "product_types": ["FRAGRANCE"],
+            "notes": "Prix en livres sterling. Aucun dropshipping ni API trouvés. Le Canada est "
+            "absent de sa liste de régions.",
+        },
+    ),
+    "jubilee": (
+        "Jubilee",
+        {
+            "warehouses": "États-Unis et Canada",
+            "access_fees": "À partir de 39,99 $ US par mois, essai gratuit.",
+            "notes": "Aucune API publique. Présence de parfums au catalogue à vérifier.",
+        },
+    ),
+    "cjdropshipping": (
+        "CJdropshipping",
+        {
+            "website": "https://cjdropshipping.com/",
+            "api_docs_url": "https://developers.cjdropshipping.com/en/api/api2/api/product.html",
+            "api_authentication": "En-tête CJ-Access-Token",
+            "notes": "Parfums conformes, transport des liquides et livraison au Canada à vérifier.",
+        },
+    ),
+}
+
+
 def seed_fragrance(session: Session) -> None:
-    """Idempotent. Categories only: no brand, perfume or supplier is assumed."""
+    """Idempotent. No brand or perfume is assumed, and every supplier starts unverified."""
 
     category = _categories(session)
     root = category("parfums", "Parfums", None)
@@ -251,6 +319,14 @@ def seed_fragrance(session: Session) -> None:
         family = category(slug, name, root)
         for child, label in children.items():
             category(f"{slug}-{child}", label, family)
+
+    suppliers = _suppliers(session, {code: name for code, (name, _) in FRAGRANCE_SUPPLIERS.items()})
+    known = set(session.scalars(select(SupplierProfile.supplier_id)))
+    for code, (_, facts) in FRAGRANCE_SUPPLIERS.items():
+        if suppliers[code].id not in known:  # never overwrites what the team typed
+            session.add(
+                SupplierProfile(supplier_id=suppliers[code].id, read_on=FRAGRANCE_READ_ON, **facts)
+            )
 
 
 def seed_jewelry(session: Session) -> None:
@@ -394,7 +470,7 @@ def register_commands(app: Flask) -> None:
     def seed_fragrance_command() -> None:
         with app.extensions["container"].database.session() as session:
             seed_fragrance(session)
-        click.echo("Perfume categories are up to date.")
+        click.echo("Perfume categories and suppliers are up to date.")
 
     @app.cli.command("seed-rbac")
     def seed_command() -> None:

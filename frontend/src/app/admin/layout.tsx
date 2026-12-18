@@ -16,6 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       href: "/admin/fournisseurs",
       label: "Fournisseurs",
     },
+    me.permissions.includes("brands.authorize") && { href: "/admin/marques", label: "Marques" },
     me.permissions.includes("orders.manage") && { href: "/admin/commandes", label: "Commandes" },
     me.permissions.includes("sellers.manage") && { href: "/admin/vendeurs", label: "Vendeurs" },
   ].filter((link) => link !== false);

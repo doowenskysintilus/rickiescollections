@@ -2,20 +2,13 @@
 
 import { redirect } from "next/navigation";
 
+import { slugify } from "@/lib/slug";
 import { api, type ApiResult } from "@/services/api";
 
 // Authorization is enforced by the API on every call; these actions only forward the form.
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const id = (form: FormData, name: string) => Number(form.get(name));
 const decimal = (form: FormData, name: string) => text(form, name).replace(",", ".");
-const slugify = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 120);
 
 const productPage = (form: FormData) => `/admin/produits/${id(form, "product_id")}`;
 
@@ -36,7 +29,12 @@ export async function createProduct(form: FormData) {
   if (brandName) {
     const brand = await api<{ id: number }>("/admin/brands", {
       method: "POST",
-      body: { name: brandName, slug: slugify(brandName), brand_type: "OWN_BRAND" },
+      body: {
+        name: brandName,
+        slug: slugify(brandName),
+        // Ours only when said so: an existing brand needs a resale authorization.
+        brand_type: text(form, "brand_type") === "OWN_BRAND" ? "OWN_BRAND" : "THIRD_PARTY_BRAND",
+      },
     });
     if (!brand.ok) fail(brand);
     brandId = brand.data.id;

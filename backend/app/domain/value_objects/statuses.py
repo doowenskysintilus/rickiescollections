@@ -15,6 +15,24 @@ class AuthorizationStatus(StrEnum):
     SUSPENDED = "SUSPENDED"
 
 
+class SupplierStatus(StrEnum):
+    """The team's decision about a supplier; separate from what its API has proven."""
+
+    NOT_VERIFIED = "NOT_VERIFIED"
+    UNDER_REVIEW = "UNDER_REVIEW"
+    VERIFIED = "VERIFIED"
+    API_AVAILABLE = "API_AVAILABLE"  # verified, with official API documentation
+    MANUAL_INTEGRATION = "MANUAL_INTEGRATION"  # verified, orders placed by hand
+    INACTIVE = "INACTIVE"
+    REJECTED = "REJECTED"
+
+
+APPROVED_SUPPLIERS = frozenset(
+    {SupplierStatus.VERIFIED, SupplierStatus.API_AVAILABLE, SupplierStatus.MANUAL_INTEGRATION}
+)
+BLOCKED_SUPPLIERS = frozenset({SupplierStatus.INACTIVE, SupplierStatus.REJECTED})
+
+
 class ProductType(StrEnum):
     HUMAN_HAIR = "HUMAN_HAIR"
     SYNTHETIC_HAIR = "SYNTHETIC_HAIR"
@@ -239,6 +257,11 @@ class PackagingCapability(StrEnum):
     MULTI_PRODUCT_KITTING = "MULTI_PRODUCT_KITTING"
     BLIND_DROPSHIPPING = "BLIND_DROPSHIPPING"
     CUSTOM_OUTER_PACKAGING = "CUSTOM_OUTER_PACKAGING"
+    # Private label
+    CUSTOM_BOTTLE = "CUSTOM_BOTTLE"
+    CUSTOM_CAP = "CUSTOM_CAP"
+    CUSTOM_LABEL = "CUSTOM_LABEL"
+    PACKAGING_STORAGE = "PACKAGING_STORAGE"  # keeps our packaging in its warehouse
 
 
 class PackagingStatus(StrEnum):

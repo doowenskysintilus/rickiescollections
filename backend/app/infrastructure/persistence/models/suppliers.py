@@ -24,6 +24,7 @@ from app.domain.value_objects.statuses import (
     MarketReviewStatus,
     QualityDocumentKind,
     QualityStatus,
+    SupplierStatus,
 )
 from app.infrastructure.persistence.base import Base
 from app.infrastructure.persistence.columns import (
@@ -53,6 +54,37 @@ class Supplier(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_sync_error: Mapped[str | None] = mapped_column(String(500))
     capabilities: Mapped[list["SupplierCapability"]] = relationship(cascade="all, delete-orphan")
+
+
+class SupplierProfile(IdMixin, TimestampMixin, Base):
+    """What the supplier itself states, and our decision. Empty means not known."""
+
+    __tablename__ = "supplier_profiles"
+    __table_args__ = (UniqueConstraint("supplier_id"),)
+
+    supplier_id: Mapped[int] = fk("suppliers.id", ondelete="CASCADE", index=False)
+    website: Mapped[str] = mapped_column(String(500), default="")
+    country: Mapped[str] = mapped_column(String(2), default="")
+    warehouses: Mapped[str] = mapped_column(String(300), default="")
+    delivery_countries: Mapped[list[str]] = mapped_column(JSON, default=list)
+    brands: Mapped[str] = mapped_column(Text, default="")
+    product_types: Mapped[list[str]] = mapped_column(JSON, default=list)
+    handling_time: Mapped[str] = mapped_column(String(200), default="")
+    shipping_time: Mapped[str] = mapped_column(String(200), default="")
+    shipping_fees: Mapped[str] = mapped_column(String(300), default="")
+    dropshipping_policy: Mapped[str] = mapped_column(Text, default="")
+    access_fees: Mapped[str] = mapped_column(String(300), default="")
+    api_docs_url: Mapped[str] = mapped_column(String(500), default="")
+    api_authentication: Mapped[str] = mapped_column(String(300), default="")
+    api_limits: Mapped[str] = mapped_column(String(300), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    read_on: Mapped[date | None] = mapped_column(Date)  # when these facts were checked
+    status: Mapped[SupplierStatus] = mapped_column(
+        enum_type(SupplierStatus, "supplier_status"), default=SupplierStatus.NOT_VERIFIED
+    )
+    evidence: Mapped[str] = mapped_column(String(500), default="")
+    reviewed_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
+    reviewed_on: Mapped[date | None] = mapped_column(Date)
 
 
 class SupplierCredential(IdMixin, TimestampMixin, Base):

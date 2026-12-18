@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
 
 from app.application.dto.catalog import (
     Amount,
@@ -15,6 +15,7 @@ from app.application.dto.catalog import (
     SupplierCurrency,
 )
 from app.domain.value_objects.statuses import (
+    APPROVED_SUPPLIERS,
     CosmeticDocumentKind,
     Market,
     MarketReviewStatus,
@@ -25,7 +26,50 @@ from app.domain.value_objects.statuses import (
     ReturnReason,
     ReturnResolution,
     ReturnStatus,
+    SupplierStatus,
 )
+
+CountryCode = Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
+OptionalUrl = Annotated[str, Field(pattern=r"^(https?://\S+)?$", max_length=500)]
+
+
+class SupplierProfileInput(Input):
+    """Only what the supplier states. Leave a field empty rather than guessing it."""
+
+    website: OptionalUrl = ""
+    country: str = Field(default="", pattern=r"^([A-Z]{2})?$")
+    warehouses: str = Field(default="", max_length=300)
+    delivery_countries: list[CountryCode] = Field(default_factory=list, max_length=250)
+    brands: str = Field(default="", max_length=5000)
+    product_types: list[ProductType] = Field(default_factory=list, max_length=len(ProductType))
+    handling_time: str = Field(default="", max_length=200)
+    shipping_time: str = Field(default="", max_length=200)
+    shipping_fees: str = Field(default="", max_length=300)
+    dropshipping_policy: str = Field(default="", max_length=5000)
+    access_fees: str = Field(default="", max_length=300)
+    api_docs_url: OptionalUrl = ""
+    api_authentication: str = Field(default="", max_length=300)
+    api_limits: str = Field(default="", max_length=300)
+    notes: str = Field(default="", max_length=5000)
+    read_on: date | None = None
+
+    @field_validator("read_on")
+    @classmethod
+    def not_in_the_future(cls, value: date | None) -> date | None:
+        if value and value > date.today():
+            raise ValueError("read_on cannot be in the future")
+        return value
+
+
+class SupplierReviewInput(Input):
+    status: SupplierStatus
+    evidence: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def proven(self) -> "SupplierReviewInput":
+        if self.status in APPROVED_SUPPLIERS and not self.evidence:
+            raise ValueError("an approval needs its evidence (contract, e-mail, invoice)")
+        return self
 
 
 class ManualProduct(Input):

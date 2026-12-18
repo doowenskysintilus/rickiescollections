@@ -26,7 +26,7 @@ docker compose exec backend flask --app app.main:create_app seed-rbac
 docker compose exec backend flask --app app.main:create_app create-admin
 docker compose exec backend flask --app app.main:create_app seed-jewelry   # categories, suppliers
 docker compose exec backend flask --app app.main:create_app seed-makeup    # makeup categories, suppliers
-docker compose exec backend flask --app app.main:create_app seed-fragrance # perfume categories
+docker compose exec backend flask --app app.main:create_app seed-fragrance # perfume categories, suppliers
 docker compose exec backend flask --app app.main:create_app seed-packaging # advertised supplier packaging
 docker compose exec backend flask --app app.main:create_app index-photos   # search by photo
 ```

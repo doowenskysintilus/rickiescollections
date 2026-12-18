@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.15.0
+
+- Parfums, deuxième étape (marques et fournisseurs). Fiche de chaque fournisseur, de tout type de
+  produit : site, pays livrés, entrepôts, délais, frais, marques, politique de dropshipping,
+  documentation de l'API. La page liste ce qu'il reste à demander.
+- Statut de vérification : non vérifié, en cours, vérifié, API documentée, gestion à la main, inactif,
+  refusé. Une approbation demande une preuve. « Inactif » et « Refusé » désactivent le fournisseur et
+  retirent de la vente les produits qui ne dépendent que de lui. API :
+  `PUT /admin/suppliers/<id>/profile` et `PUT /admin/suppliers/<id>/review`.
+- Un parfum ne peut être mis en vente que par un fournisseur vérifié.
+- Nouvelle page Marques dans l'administration : ajout d'une marque avec son fournisseur, justificatif par
+  fournisseur et par pays, changement de type. API : `GET /admin/brands`, `PATCH /admin/brands/<id>`.
+- Correction : une marque créée depuis la page « Nouveau produit » était toujours enregistrée comme la
+  nôtre, ce qui évitait la vérification du droit de revente. **Vérifiez le type des marques déjà
+  créées** sur la page Marques.
+- Ajout d'un fournisseur et conditions de retour depuis l'administration. Quatre services d'emballage de
+  plus : flacon, bouchon, étiquette et stockage des emballages.
+- `flask seed-fragrance` crée aussi six fiches de fournisseurs, désactivés et non vérifiés
+  (`docs/suppliers/PARFUMS.md`).
+- Mise à jour : `alembic upgrade head` (migration 0011), puis `flask seed-fragrance`.
+
 ## 0.14.0
 
 - Parfums, première étape (catalogue). Nouveau type de produit « Parfums », avec une famille et

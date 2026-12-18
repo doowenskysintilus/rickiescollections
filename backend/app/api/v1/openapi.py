@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from app.api.v1.schemas.auth import LoginRequest, RegisterRequest
 from app.application.dto import catalog as dto
-from app.application.dto import commerce
+from app.application.dto import commerce, suppliers
 
 openapi_blueprint = Blueprint("openapi", __name__)
 
@@ -23,6 +23,7 @@ REQUEST_BODIES: dict[str, type[BaseModel]] = {
     "admin_shop.clear_group_sale": commerce.GroupClearInput,
     "auth.login": LoginRequest,
     "admin.create_brand": dto.BrandInput,
+    "admin.edit_brand": dto.BrandEdit,
     "admin.request_authorization": dto.AuthorizationInput,
     "admin.review_authorization": dto.AuthorizationReview,
     "admin.create_category": dto.CategoryInput,
@@ -33,6 +34,8 @@ REQUEST_BODIES: dict[str, type[BaseModel]] = {
     "admin.add_offer": dto.OfferInput,
     "admin.record_rate": dto.ExchangeRateInput,
     "admin.quote": dto.PriceQuoteInput,
+    "supplier_ops.save_supplier_profile": suppliers.SupplierProfileInput,
+    "supplier_ops.review_supplier": suppliers.SupplierReviewInput,
     "media.edit_variant": dto.VariantEdit,
     "media.save_fragrance": dto.FragranceInput,
 }

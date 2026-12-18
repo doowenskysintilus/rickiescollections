@@ -26,6 +26,7 @@ from app.application.services.sale_service import SaleService
 from app.application.services.seller_service import SellerService
 from app.application.services.stats_service import StatsService
 from app.application.services.supplier_access import SupplierAccess
+from app.application.services.supplier_profile_service import SupplierProfileService
 from app.application.services.supplier_service import SupplierService
 from app.application.services.supplier_sync_service import SupplierSyncService
 from app.application.services.user_admin_service import UserAdminService
@@ -50,6 +51,7 @@ class Container:
     catalog_service: CatalogService
     brand_service: BrandService
     supplier_service: SupplierService
+    supplier_profile_service: SupplierProfileService
     pricing_service: PricingService
     user_admin_service: UserAdminService
     sale_service: SaleService
@@ -128,6 +130,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         catalog_service=CatalogService(uow),
         brand_service=BrandService(uow),
         supplier_service=SupplierService(uow, access),
+        supplier_profile_service=SupplierProfileService(uow),
         supplier_sync_service=SupplierSyncService(uow, access, fees),
         quality_service=QualityService(
             uow,

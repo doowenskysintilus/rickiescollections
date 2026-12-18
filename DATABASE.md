@@ -109,6 +109,13 @@ vide : non communiqué). `product_variants` gagne `volume_ml`, `gtin`, `weight_g
 unique. Le pays de fabrication et les ingrédients restent dans `cosmetic_profiles`. Revenir en arrière
 est refusé tant qu'un parfum existe.
 
+## Fiches des fournisseurs (migration 0011)
+
+`supplier_profiles` : une ligne au plus par fournisseur, avec ce qu'il publie, le statut de vérification,
+la preuve et la date de la décision. Sans ligne, un fournisseur est `NOT_VERIFIED`.
+`supplier_packaging_options.capability` accepte aussi `CUSTOM_BOTTLE`, `CUSTOM_CAP`, `CUSTOM_LABEL` et
+`PACKAGING_STORAGE`.
+
 ## Médias (migration 0005)
 
 `product_images.kind` vaut `IMAGE` ou `VIDEO`. La base ne contient que l'adresse ; les fichiers sont dans

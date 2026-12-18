@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { CosmeticCompliance } from "@/components/admin/cosmetic-compliance";
 import { PackagingProfile } from "@/components/admin/packaging-profile";
+import { SupplierProfileSection } from "@/components/admin/supplier-profile";
 import { SupplierBadges } from "@/components/admin/supplier-badges";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Notice } from "@/components/ui/form";
@@ -134,6 +135,8 @@ export default async function SupplierPage({
           </form>
         )}
       </div>
+
+      <SupplierProfileSection supplier={s} />
 
       {s.integration === "WAITING_FOR_SUPPLIER_ACCESS" && (
         <p className="card mb-6 p-5 text-sm">
@@ -341,7 +344,10 @@ export default async function SupplierPage({
               <select
                 id="type"
                 name="product_type"
-                defaultValue={s.cosmetics ? "MAKEUP" : "JEWELRY"}
+                defaultValue={
+                  ["FRAGRANCE", "MAKEUP"].find((t) => s.product_types.includes(t)) ??
+                  (s.cosmetics ? "MAKEUP" : "JEWELRY")
+                }
                 className="input"
               >
                 <option value="JEWELRY">Bijou</option>
@@ -436,7 +442,7 @@ export default async function SupplierPage({
               </p>
               <p className="mt-1 break-words text-sm text-muted">
                 {item.sku} · {item.cost} {item.currency} · {item.in_stock ? "en stock" : "épuisé"}
-                {!s.cosmetics && ` · matière annoncée : ${item.material_claim || "aucune"}`}
+                {s.jewelry && ` · matière annoncée : ${item.material_claim || "aucune"}`}
               </p>
               {item.documents.length > 0 && (
                 <ul className="mt-2 text-sm">
@@ -448,7 +454,7 @@ export default async function SupplierPage({
                 </ul>
               )}
               {/* Cosmetics are reviewed in the compliance section, not as jewelry materials. */}
-              {canVerify && !s.cosmetics && (
+              {canVerify && s.jewelry && (
                 <details className="mt-3">
                   <summary className="lien cursor-pointer text-sm">Examiner</summary>
                   <form action={addDocument} className="mt-3 flex flex-wrap items-end gap-3">
