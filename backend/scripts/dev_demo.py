@@ -182,7 +182,7 @@ def seed(app) -> None:
         )
         services.catalog_service.publish(product, actor)
         if slug == "meches-ondulees":
-            services.sale_service.set_sale(variant, SaleInput(sale_price="99.00"), actor)
+            services.sale_service.set_sale(variant, SaleInput(percent="20"), actor)
     seed_jewelry_demo(services, actor)
     with services.database.session() as session:
         seed_packaging(session)

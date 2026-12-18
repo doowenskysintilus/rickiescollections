@@ -158,11 +158,11 @@ def main() -> int:
     check("liste des promos", "Articles en promo" in admin.open("/admin/promos"))
 
     # Articles are sorted by title; the first one is the haircare oil (24.00 CAD).
-    page = admin.submit("Appliquer", {"sale_price": "30"})
-    check("promo plus chère que le prix refusée", "inférieur au prix courant" in page)
-    page = admin.submit("Appliquer", {"sale_price": "5"})
-    check("alerte vente à perte", "ne couvre pas le coût" in page)
-    page = admin.submit("Appliquer", {"sale_price": "19,50"})
+    page = admin.submit("Appliquer", {"percent": "100"})
+    check("rabais de 100 % refusé", "Rabais invalide" in page)
+    page = admin.submit("Appliquer", {"percent": "80"})
+    check("rabais sous la marge minimale refusé", "Rabais refusé" in page)
+    page = admin.submit("Appliquer", {"percent": "18,75"})  # 24.00 - 18.75 % = 19.50
     check("promo appliquée", "Enregistré." in page and "Prix promo 19,50 $" in page)
     check("promo visible en boutique", "19,50 $" in guest.open("/produits?on_sale=true"))
     admin.open("/admin/promos")

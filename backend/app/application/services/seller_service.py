@@ -11,6 +11,15 @@ from app.infrastructure.persistence.models.commerce import Order
 from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
 
 DEFAULT_COMMISSION = Decimal("10.00")
+
+
+def commission_rate(uow: UnitOfWork) -> Decimal:
+    """The seller's share of a sale, as a fraction of the price."""
+
+    percent = uow.sellers.commission_percent()
+    return (DEFAULT_COMMISSION if percent is None else percent) / 100
+
+
 EARNED = (
     OrderStatus.PAID,
     OrderStatus.PROCESSING,

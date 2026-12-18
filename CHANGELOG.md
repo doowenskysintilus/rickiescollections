@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.13.0
+
+- Nouveau produit : coller l'adresse de la page du produit chez le fournisseur remplit le nom, la
+  description, les photos (à cocher), le prix, la devise, la marque et la référence, lus dans les
+  données schema.org ou Open Graph de la page. Tout reste modifiable avant et après la création.
+  Les sites qui refusent la lecture automatique se remplissent à la main. API :
+  `POST /admin/products/from-link` (30 lectures par minute).
+- Import depuis l'API d'un fournisseur : l'adresse web et le prix deviennent facultatifs. Vides,
+  l'adresse vient du nom et le prix est le plus bas qui garde 30 % de marge ; la description du
+  fournisseur est reprise.
+- Promos : le rabais se saisit en pourcentage ; le prix promo est calculé et arrondi au cent. Un
+  groupe entier se met en promo ou se retire d'un coup : toute la boutique, une famille (avec ses
+  catégories), une catégorie, une marque ou un type de produit. API : `PUT /admin/sales/group` et
+  `POST /admin/sales/group/clear` ; `PUT /admin/variants/<id>/sale` prend `percent` au lieu de
+  `sale_price`.
+- Promos sans perte : pendant la saisie du rabais, la page montre pour chaque article le prix
+  payé par le client, le coût fournisseur (le plus cher), les frais de paiement, la commission
+  vendeur et la marge, avec sa baisse. Le champ refuse tout rabais qui laisse moins que
+  la marge minimale, et l'API aussi (`sale_below_margin`, 422) ; pour un groupe, un seul article
+  sous ce seuil bloque tout.
+  `GET /admin/articles` renvoie en plus `cost`, `max_percent`, `fee_rate`, `fee_fixed`,
+  `commission_percent` et `min_margin_percent`. Un article sans coût fournisseur connu n'a pas de limite.
+- Marge minimale : la boutique garde au moins 10 % du prix payé par le client, après le
+  fournisseur, les frais de paiement et la commission vendeur (`MIN_MARGIN_RATE`). Les alertes de
+  prix et la marge des ensembles suivent la même règle ; elles ignoraient la commission.
+- Un nouveau prix courant garde le même pourcentage de rabais. Avant, un prix baissé sous le prix
+  promo faisait échouer l'enregistrement.
+
 ## 0.12.0
 
 - Tableau de bord : menu à gauche qui reste visible au défilement, titre sans bandeau photo.

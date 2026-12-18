@@ -24,7 +24,12 @@ function back(path: string, result: ApiResult<unknown>): never {
 }
 
 export async function createProduct(form: FormData) {
-  const here = "/admin/produits/nouveau";
+  // Back to the form, still filled from the product page when there was one.
+  const lien = text(form, "lien");
+  const fail = (result: ApiResult<unknown>): never =>
+    redirect(
+      `/admin/produits/nouveau?${new URLSearchParams({ m: result.ok ? "ok" : result.code, ...(lien ? { lien } : {}) })}`,
+    );
 
   let brandId = id(form, "brand_id");
   const brandName = text(form, "new_brand");
@@ -33,7 +38,7 @@ export async function createProduct(form: FormData) {
       method: "POST",
       body: { name: brandName, slug: slugify(brandName), brand_type: "OWN_BRAND" },
     });
-    if (!brand.ok) back(here, brand);
+    if (!brand.ok) fail(brand);
     brandId = brand.data.id;
   }
 
@@ -44,7 +49,7 @@ export async function createProduct(form: FormData) {
       method: "POST",
       body: { name: categoryName, slug: slugify(categoryName) },
     });
-    if (!category.ok) back(here, category);
+    if (!category.ok) fail(category);
     categoryId = category.data.id;
   }
 
@@ -59,6 +64,8 @@ export async function createProduct(form: FormData) {
       slug,
       description: text(form, "description"),
       product_type: text(form, "product_type"),
+      // Photos read from a product page and kept by the operator.
+      images: form.getAll("image_urls").map((url) => ({ url: String(url), alt_text: title })),
       variants: [
         {
           sku: text(form, "sku") || `${slug.slice(0, 60)}-${Date.now().toString(36)}`,
@@ -69,7 +76,7 @@ export async function createProduct(form: FormData) {
       ],
     },
   });
-  if (!result.ok) back(here, result);
+  if (!result.ok) fail(result);
   redirect(`/admin/produits/${result.data.id}?m=ok`);
 }
 

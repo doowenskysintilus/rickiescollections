@@ -2,18 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { ArticleSaleFields, GroupSaleFields } from "@/components/admin/sale-calculator";
 import { StatTile } from "@/components/admin/stat-tile";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { AlertIcon } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { clearSale, setSale } from "@/features/admin/actions";
+import { clearGroupSale, clearSale, setGroupSale, setSale } from "@/features/admin/actions";
 import { formatDay, formatMoney } from "@/lib/format";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
+import { getBrands, getCategories } from "@/services/catalog";
 import { requirePermission } from "@/services/session";
-import type { Article } from "@/types/shop";
+import { PRODUCT_TYPES, type Category } from "@/types/catalog";
+import type { Article, ArticleList } from "@/types/shop";
 
 export const metadata: Metadata = { title: "Promos" };
 
@@ -28,13 +31,26 @@ function period(article: Article): string {
 export default async function SalesPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("pricing.manage");
   const { m, vue } = await readParams(searchParams);
-  const [articles, alerts] = await Promise.all([
-    api<{ items: Article[] }>("/admin/articles"),
+  const [articles, alerts, brands, categories] = await Promise.all([
+    api<ArticleList>("/admin/articles"),
     api<{ items: { variant_id: number }[] }>("/admin/pricing/alerts"),
+    getBrands(),
+    getCategories(),
   ]);
+  const path = (category: Category): string => {
+    const parent = categories.find((c) => c.id === category.parent_id);
+    return parent ? `${path(parent)} › ${category.name}` : category.name;
+  };
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "fr");
   if (!articles.ok) return <Notice code={articles.code} />;
   const losing = new Set(alerts.ok ? alerts.data.items.map((a) => a.variant_id) : []);
   const all = articles.data.items;
+  const rates = {
+    feeRate: Number(articles.data.fee_rate),
+    feeFixed: Number(articles.data.fee_fixed),
+    commission: Number(articles.data.commission_percent) / 100,
+    minMargin: Number(articles.data.min_margin_percent) / 100,
+  };
   const views = {
     tous: all,
     actives: all.filter((a) => a.on_sale),
@@ -47,12 +63,79 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
     ["tous", "Articles", "text-ink"],
     ["actives", "Promos actives", "text-prune"],
     ["inactives", "Hors période", "text-ink"],
-    ["alertes", "Vendus à perte", views.alertes.length ? "text-danger" : "text-ink"],
+    ["alertes", "Marge insuffisante", views.alertes.length ? "text-danger" : "text-ink"],
   ] as const;
 
   return (
     <>
       <PageHeader title="Articles en promo" />
+      <form action={setGroupSale} className="card mb-6 p-5 sm:p-6">
+        <h2 className="titre-section">Mettre un groupe en promo</h2>
+        <p className="mt-1 text-sm text-muted">
+          Le même rabais pour tous les articles du groupe ; une famille comprend toutes ses
+          catégories. Les articles ajoutés plus tard au groupe ne sont pas inclus : appliquez de
+          nouveau pour eux.
+        </p>
+        <div className="mt-4 grid grid-cols-2 items-end gap-3 lg:grid-cols-[1fr_7rem_10rem_10rem]">
+          <GroupSaleFields articles={all} rates={rates}>
+            <option value="all">Toute la boutique</option>
+            <optgroup label="Familles">
+              {categories
+                .filter((c) => c.parent_id === null)
+                .sort(byName)
+                .map((c) => (
+                  <option key={c.id} value={`category:${c.id}`}>
+                    {c.name}
+                  </option>
+                ))}
+            </optgroup>
+            <optgroup label="Catégories">
+              {categories
+                .filter((c) => c.parent_id !== null)
+                .map((c) => ({ id: c.id, name: path(c) }))
+                .sort(byName)
+                .map((c) => (
+                  <option key={c.id} value={`category:${c.id}`}>
+                    {c.name}
+                  </option>
+                ))}
+            </optgroup>
+            <optgroup label="Marques">
+              {[...brands].sort(byName).map((b) => (
+                <option key={b.id} value={`brand:${b.id}`}>
+                  {b.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Types de produit">
+              {Object.entries(PRODUCT_TYPES).map(([value, label]) => (
+                <option key={value} value={`type:${value}`}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
+          </GroupSaleFields>
+          <label className="text-sm font-semibold">
+            Début
+            <input name="starts_on" type="date" className="input mt-1.5" />
+          </label>
+          <label className="text-sm font-semibold">
+            Fin
+            <input name="ends_on" type="date" className="input mt-1.5" />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <SubmitButton>Appliquer au groupe</SubmitButton>
+          <ConfirmButton
+            title="Retirer la promo de ce groupe ?"
+            detail="Tous les articles du groupe choisi reviendront immédiatement à leur prix courant."
+            className="btn btn-secondary"
+            formAction={clearGroupSale}
+          >
+            Retirer la promo du groupe
+          </ConfirmButton>
+        </div>
+      </form>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map(([key, label, tone], index) => (
           <StatTile
@@ -82,7 +165,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
           {shown.map((article) => (
             <li
               key={article.variant_id}
-              className="grid gap-4 p-4 sm:p-5 xl:grid-cols-[1fr_34rem] xl:items-center"
+              className="grid gap-4 p-4 sm:p-5 xl:grid-cols-[1fr_37rem] xl:items-center"
             >
               <div className="min-w-0">
                 <p className="font-semibold">{article.product_title}</p>
@@ -95,7 +178,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
                 {article.sale_price && (
                   <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                     <span className="font-bold tabular-nums text-prune">
-                      Prix promo {formatMoney(article.sale_price, article.currency)}
+                      −{Number(article.percent).toLocaleString("fr-CA")} % · Prix promo{" "}
+                      {formatMoney(article.sale_price, article.currency)}
                     </span>
                     <span className={`badge ${article.on_sale ? "badge-succes" : "badge-alerte"}`}>
                       {article.on_sale ? "Active" : "Inactive"}
@@ -106,7 +190,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
                 {losing.has(article.variant_id) && (
                   <p className="mt-2 flex items-start gap-2 text-sm font-semibold text-danger">
                     <AlertIcon />
-                    Attention : ce prix ne couvre pas le coût et les frais.
+                    Attention : ce prix ne vous laisse pas la marge minimale.
                   </p>
                 )}
               </div>
@@ -114,21 +198,15 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
               <div className="flex flex-wrap items-end gap-3 xl:justify-end">
                 <form
                   action={setSale}
-                  className="grid flex-1 grid-cols-2 items-end gap-3 sm:grid-cols-[7rem_1fr_1fr_auto]"
-                  key={`${article.sale_price}-${article.sale_starts_at}-${article.sale_ends_at}`}
+                  className="grid flex-1 grid-cols-2 items-end gap-3 sm:grid-cols-[6rem_1fr_1fr_auto]"
+                  key={`${article.percent}-${article.sale_starts_at}-${article.sale_ends_at}`}
                 >
                   <input type="hidden" name="variant_id" value={article.variant_id} />
-                  <label className="text-sm font-semibold">
-                    Prix promo
-                    <input
-                      name="sale_price"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      required
-                      defaultValue={article.sale_price ?? ""}
-                      className="input mt-1.5 tabular-nums"
-                    />
-                  </label>
+                  <ArticleSaleFields
+                    article={article}
+                    rates={rates}
+                    initial={article.percent ? String(Number(article.percent)) : ""}
+                  />
                   <label className="text-sm font-semibold">
                     Début
                     <input
@@ -166,8 +244,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
         </ul>
       )}
       <p className="mt-3 text-sm text-muted">
-        Les dates sont en temps universel (UTC). Les prix promo se saisissent dans la devise de
-        l’article.
+        Les dates sont en temps universel (UTC). Le prix promo est calculé à partir du rabais et
+        arrondi au cent ; si le prix courant change, le rabais en pourcentage est conservé. La marge
+        compte le fournisseur le plus cher, les frais de paiement{" "}
+        {`(${(rates.feeRate * 100).toLocaleString("fr-CA")} % + ${rates.feeFixed.toLocaleString("fr-CA", { minimumFractionDigits: 2 })} par vente)`}{" "}
+        et la commission vendeur ({(rates.commission * 100).toLocaleString("fr-CA")} %), comme si
+        chaque vente passait par un vendeur.
       </p>
     </>
   );

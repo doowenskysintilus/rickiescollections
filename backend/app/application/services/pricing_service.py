@@ -8,16 +8,20 @@ from app.application.interfaces.unit_of_work import UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.currency_service import find_rate, require_rate
 from app.application.services.price_view import current_price
+from app.application.services.seller_service import commission_rate
+from app.domain.exceptions.domain_error import DomainError
 from app.domain.services.pricing import CostInputs, analyze, minimum_selling_price
 from app.infrastructure.persistence.models.commerce import ExchangeRate
 
 
 @dataclass(frozen=True, slots=True)
 class FeeSchedule:
-    """Payment processor fees. Verify against the merchant's actual contract."""
+    """Payment processor fees (verify against the merchant's actual contract), and the
+    share of the price the shop must keep once supplier, fees and seller are paid."""
 
     rate: Decimal
     fixed: Decimal
+    min_margin: Decimal
 
 
 class PricingService:
@@ -55,10 +59,11 @@ class PricingService:
         return result
 
     def unprofitable_offers(self) -> list[dict[str, object]]:
-        """Published variants whose current supplier cost no longer leaves a profit."""
+        """Published variants that no longer leave the shop its minimum margin."""
 
         alerts: list[dict[str, object]] = []
         with self._uow() as uow:
+            target = commission_rate(uow) + self._fees.min_margin
             for product in uow.catalog.all_published():
                 for variant in product.variants:
                     for offer in uow.catalog.active_offers(variant.id):
@@ -72,9 +77,11 @@ class PricingService:
                                 fee_rate=self._fees.rate,
                                 fee_fixed=self._fees.fixed,
                             )
-                            price = current_price(variant)
-                            if price > 0 and analyze(price, inputs).is_profitable:
-                                continue
+                            try:
+                                if current_price(variant) >= minimum_selling_price(inputs, target):
+                                    continue
+                            except DomainError:
+                                pass  # fees, seller and margin take the whole price
                             reason = "unprofitable"
                         alerts.append(
                             {

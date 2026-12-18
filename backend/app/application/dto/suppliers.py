@@ -58,10 +58,11 @@ class CatalogImport(Input):
     brand_id: int
     category_id: int
     product_type: Literal[ProductType.JEWELRY, ProductType.MAKEUP] = ProductType.JEWELRY
-    slug: Slug
+    # Left empty, these come from the supplier: the draft is then corrected on its page.
+    slug: Slug | None = None
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str = Field(default="", max_length=20000)
-    price: Amount
+    price: Amount | None = None  # empty: the lowest price keeping a 30 % margin
     price_currency: Currency = "CAD"
     shipping_cost: Amount
     destination_countries: list[Country] = Field(min_length=1)

@@ -16,6 +16,7 @@ from app.application.services.checkout_service import CheckoutService
 from app.application.services.cosmetic_service import CosmeticService
 from app.application.services.fulfillment_service import FulfillmentService
 from app.application.services.health_service import HealthService
+from app.application.services.link_import_service import LinkImportService
 from app.application.services.media_service import MediaService
 from app.application.services.order_service import OrderService
 from app.application.services.photo_search_service import PhotoSearchService
@@ -38,6 +39,7 @@ from app.infrastructure.security.credential_cipher import CredentialCipher
 from app.infrastructure.storage.media_store import LocalMediaStore, MediaStore, R2MediaStore
 from app.infrastructure.suppliers.registry import AdapterRegistry
 from app.infrastructure.vision.encoder import ImageEncoder
+from app.infrastructure.web.product_page import read_product_page
 
 
 @dataclass(slots=True)
@@ -63,6 +65,7 @@ class Container:
     adapters: AdapterRegistry
     media_service: MediaService
     photo_search_service: PhotoSearchService
+    link_import_service: LinkImportService
     checkout_service: CheckoutService
     stats_service: StatsService
 
@@ -98,7 +101,9 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
     adapters = AdapterRegistry(settings)
     access = SupplierAccess(CredentialCipher(settings), adapters)
     cart_service = CartService(uow)
-    fees = FeeSchedule(settings.payment_fee_rate, settings.payment_fee_fixed)
+    fees = FeeSchedule(
+        settings.payment_fee_rate, settings.payment_fee_fixed, settings.min_margin_rate
+    )
     checkout_service = CheckoutService(
         uow,
         cart_service,
@@ -115,7 +120,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         health_service=HealthService(probes=probes),
         auth_service=AuthService(uow),
         user_admin_service=UserAdminService(uow),
-        sale_service=SaleService(uow),
+        sale_service=SaleService(uow, fees),
         cart_service=cart_service,
         checkout_service=checkout_service,
         account_service=AccountService(uow),
@@ -123,7 +128,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         catalog_service=CatalogService(uow),
         brand_service=BrandService(uow),
         supplier_service=SupplierService(uow, access),
-        supplier_sync_service=SupplierSyncService(uow, access),
+        supplier_sync_service=SupplierSyncService(uow, access, fees),
         quality_service=QualityService(
             uow,
             [
@@ -137,6 +142,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         adapters=adapters,
         media_service=MediaService(uow, media_store, encoder),
         photo_search_service=PhotoSearchService(uow, media_store, encoder),
+        link_import_service=LinkImportService(uow, read_product_page),
         pricing_service=PricingService(uow, fees),
         bundle_service=BundleService(uow, fees),
         stats_service=StatsService(uow),

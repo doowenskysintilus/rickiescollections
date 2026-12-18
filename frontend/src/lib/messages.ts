@@ -3,11 +3,15 @@ const MESSAGES: Record<string, string> = {
   invalid_credentials: "Courriel ou mot de passe incorrect.",
   email_taken: "Ce courriel est déjà utilisé.",
   validation_error: "Vérifiez les champs (mot de passe : 12 caractères minimum).",
-  invalid_period: "Période invalide : la date de début doit précéder la date de fin, sur trois ans au plus.",
+  invalid_period:
+    "Période invalide : la date de début doit précéder la date de fin, sur trois ans au plus.",
   wrong_password: "Le mot de passe actuel est incorrect.",
   insufficient_stock: "La quantité demandée n'est pas disponible.",
   resource_not_found: "Cet article n'est plus disponible.",
-  invalid_sale_price: "Le prix promo doit être inférieur au prix courant.",
+  invalid_sale_price:
+    "Rabais invalide : saisissez un pourcentage entre 0 et 100, qui laisse un prix d’au moins 0,01.",
+  sale_below_margin:
+    "Rabais refusé : il ne vous laisserait pas la marge minimale après le fournisseur, les frais de paiement et la commission du vendeur. Restez sous le maximum indiqué.",
   self_lockout: "Vous ne pouvez pas retirer votre propre accès administrateur.",
   too_many_requests: "Trop de tentatives. Réessayez dans une minute.",
   seller_exists: "Ce compte est déjà vendeur.",
@@ -19,6 +23,12 @@ const MESSAGES: Record<string, string> = {
   supplier_error: "Le fournisseur n’a pas répondu correctement. Consultez le journal.",
   supplier_disabled: "Activez d’abord le fournisseur.",
   already_imported: "Ce modèle est déjà dans le catalogue.",
+  link_unreadable:
+    "Impossible de lire cette page : le site refuse la lecture automatique ou ne publie pas les informations du produit. Remplissez le formulaire à la main.",
+  price_required:
+    "Le fournisseur ne donne pas de coût pour ce modèle : saisissez un prix de vente.",
+  exchange_rate_missing:
+    "Aucun taux de change enregistré pour la devise du fournisseur : ajoutez-le dans Promos, ou saisissez un prix.",
   evidence_missing: "Il manque une preuve pour valider cet article (voir les éléments manquants).",
   destination_not_served: "Le fournisseur ne livre pas l’un des pays cochés.",
   no_shipping_rates: "Ce fournisseur ne publie pas de frais de port.",

@@ -66,19 +66,19 @@ export default async function SupplierPage({
   // Shipping data is read live from the supplier (rate-limited), so only when asked.
   const [detail, products, brands, categories, cosmetics, packaging, destinations, quote] =
     await Promise.all([
-    api<SupplierDetail>(`${base}/status`),
-    api<{ items: SupplierItem[] }>(`${base}/products`),
-    getBrands(),
-    getCategories(),
-    api<{ items: CosmeticItem[] }>(`${base}/cosmetics`),
-    api<{ items: PackagingOption[] }>(`${base}/packaging`),
-    shipping ? api<SupplierShipping>(`${base}/shipping`) : null,
-    country
-      ? api<{ fee: string; currency: string; parcels: number }>(
-          `${base}/shipping/quote?${new URLSearchParams({ country, quantity: qty || "1" })}`,
-        )
-      : null,
-  ]);
+      api<SupplierDetail>(`${base}/status`),
+      api<{ items: SupplierItem[] }>(`${base}/products`),
+      getBrands(),
+      getCategories(),
+      api<{ items: CosmeticItem[] }>(`${base}/cosmetics`),
+      api<{ items: PackagingOption[] }>(`${base}/packaging`),
+      shipping ? api<SupplierShipping>(`${base}/shipping`) : null,
+      country
+        ? api<{ fee: string; currency: string; parcels: number }>(
+            `${base}/shipping/quote?${new URLSearchParams({ country, quantity: qty || "1" })}`,
+          )
+        : null,
+    ]);
   if (detail.status === 404) notFound();
   if (!detail.ok || !products.ok) return <Notice code={detail.code || products.code} />;
 
@@ -212,8 +212,8 @@ export default async function SupplierPage({
           </h2>
           <p className="mb-3 text-sm text-muted">
             Un marché n’est autorisé que sur preuves enregistrées. Une déclaration du fournisseur ou
-            une inscription FDA ne suffit pas seule. Sans autorisation pour un pays livré, le produit
-            ne peut pas être publié.
+            une inscription FDA ne suffit pas seule. Sans autorisation pour un pays livré, le
+            produit ne peut pas être publié.
           </p>
           <CosmeticCompliance
             items={cosmetics.data.items.slice(0, SHOWN)}
@@ -229,7 +229,8 @@ export default async function SupplierPage({
         <section className="card mb-6 p-5 sm:p-6">
           <h2 className="titre-section">Identifiants</h2>
           <p className="mt-1 text-sm text-muted">
-            Chiffrés à l’enregistrement et jamais réaffichés. Un champ vide garde la valeur actuelle.
+            Chiffrés à l’enregistrement et jamais réaffichés. Un champ vide garde la valeur
+            actuelle.
           </p>
           <form action={saveCredentials} className="mt-4 flex flex-wrap items-end gap-4">
             {hidden}
@@ -262,7 +263,12 @@ export default async function SupplierPage({
           <form action={addProduct} className="mt-4 grid gap-4 sm:grid-cols-2">
             {hidden}
             <Field label="SKU du fournisseur" name="sku" required />
-            <Field label="Référence du modèle" name="product_id" required hint="Commune aux tailles." />
+            <Field
+              label="Référence du modèle"
+              name="product_id"
+              required
+              hint="Commune aux tailles."
+            />
             <Field label="Titre" name="title" required />
             <Field label="Taille ou option" name="option_label" />
             <Field label="Coût" name="cost" inputMode="decimal" required />
@@ -342,8 +348,23 @@ export default async function SupplierPage({
                 <option value="MAKEUP">Maquillage</option>
               </select>
             </div>
-            <Field label="Adresse web (slug)" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required />
-            <Field label="Prix de vente (CAD)" name="price" inputMode="decimal" required />
+            <p className="text-sm text-muted sm:col-span-2">
+              Le nom, la description, les photos et les modèles viennent du fournisseur. Laissez
+              vides l’adresse web et le prix pour qu’ils soient calculés : vous corrigerez tout sur
+              la fiche du brouillon.
+            </p>
+            <Field
+              label="Adresse web (facultatif)"
+              name="slug"
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              hint="Vide : tirée du nom du produit."
+            />
+            <Field
+              label="Prix de vente CAD (facultatif)"
+              name="price"
+              inputMode="decimal"
+              hint="Vide : le prix le plus bas qui garde 30 % de marge après coût, livraison et frais de paiement."
+            />
             <Field
               label="Livraison fournisseur"
               name="shipping_cost"
@@ -361,7 +382,12 @@ export default async function SupplierPage({
               required
             />
             <div className="sm:col-span-2">
-              <Field label="Adresse d’une image" name="image_url" type="url" />
+              <Field
+                label="Adresse d’une image (facultatif)"
+                name="image_url"
+                type="url"
+                hint="Vide : les photos du fournisseur."
+              />
             </div>
             <fieldset className="flex gap-5 text-sm sm:col-span-2">
               <legend className="label">Pays livrés</legend>
@@ -499,7 +525,8 @@ export default async function SupplierPage({
           <p className="mt-2">{s.return_policy.refund_conditions}</p>
           <p className="mt-1">{s.return_policy.replacement_conditions}</p>
           <p className="mt-1">
-            Délai de signalement d’un défaut : {s.return_policy.defect_claim_days ?? "inconnu"} jours.
+            Délai de signalement d’un défaut : {s.return_policy.defect_claim_days ?? "inconnu"}{" "}
+            jours.
           </p>
         </section>
       )}

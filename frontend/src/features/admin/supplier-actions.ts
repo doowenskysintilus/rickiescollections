@@ -78,8 +78,9 @@ export async function importProduct(form: FormData) {
       brand_id: id(form, "brand_id"),
       category_id: id(form, "category_id"),
       product_type: text(form, "product_type") || "JEWELRY",
-      slug: text(form, "slug"),
-      price: decimal(form, "price"),
+      // Empty: the API takes them from the supplier's data.
+      slug: text(form, "slug") || null,
+      price: decimal(form, "price") || null,
       shipping_cost: decimal(form, "shipping_cost"),
       destination_countries: form.getAll("countries").map(String),
       stock_when_available: id(form, "stock"),
@@ -150,7 +151,11 @@ export async function addCosmeticDocument(form: FormData) {
 export async function reviewMarket(form: FormData) {
   const result = await api(`/admin/supplier-products/${id(form, "item_id")}/market-review`, {
     method: "PUT",
-    body: { market: text(form, "market"), status: text(form, "status"), notes: text(form, "notes") },
+    body: {
+      market: text(form, "market"),
+      status: text(form, "status"),
+      notes: text(form, "notes"),
+    },
   });
   back(supplierPage(form), result);
 }

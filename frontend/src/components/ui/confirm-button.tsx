@@ -13,11 +13,14 @@ export function ConfirmButton({
   title,
   detail,
   className = "btn btn-danger btn-sm",
+  formAction,
 }: {
   children: string;
   title: string;
   detail: string;
   className?: string;
+  /** Another action of the same form; its other fields are then not required. */
+  formAction?: (form: FormData) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const confirmed = useRef(false);
@@ -27,6 +30,8 @@ export function ConfirmButton({
     <span ref={trigger}>
       <SubmitButton
         className={className}
+        formAction={formAction}
+        formNoValidate={formAction !== undefined}
         onClick={(event) => {
           if (confirmed.current) {
             confirmed.current = false;

@@ -20,10 +20,10 @@ def register(client, email="jane@example.com"):
 
 @pytest.fixture
 def article(shop):
-    """A published product (100.00 CAD, 5 in stock) and its variant id."""
+    """A published product (100.00 CAD, costs 30.00, 5 in stock) and its variant id."""
 
     product = shop.product(shop.brand(), price="100.00")
-    shop.offer(product, shop.supplier())
+    shop.offer(product, shop.supplier(), cost="30.00")
     assert shop.publish(product).status_code == 204
     return shop.variant_id(product)
 
@@ -88,16 +88,16 @@ def test_unpublished_article_is_not_charged(client, shop, article):
     assert cart["subtotal"] == "0.00"
 
 
-def set_sale(client, shop, variant_id, price, **window):
+def set_sale(client, shop, variant_id, percent, **window):
     return client.put(
         f"/api/v1/admin/variants/{variant_id}/sale",
-        json={"sale_price": price, **window},
+        json={"percent": percent, **window},
         headers=shop.headers,
     )
 
 
 def test_sale_applies_to_catalog_cart_and_filters(client, shop, article):
-    assert set_sale(client, shop, article, "60.00").status_code == 204
+    assert set_sale(client, shop, article, "40").status_code == 204  # 100.00 - 40 %
     variant = client.get("/api/v1/products?on_sale=true").json["items"][0]["variants"][0]
     assert (variant["price"], variant["compare_at_price"]) == ("60.00", "100.00")
     assert client.get("/api/v1/products?max_price=70").json["total"] == 1
@@ -114,18 +114,31 @@ def test_sale_outside_its_window_is_ignored(client, shop, article, offset):
         "starts_at": (now + timedelta(days=offset[0])).isoformat(),
         "ends_at": (now + timedelta(days=offset[1])).isoformat(),
     }
-    assert set_sale(client, shop, article, "60.00", **window).status_code == 204
+    assert set_sale(client, shop, article, "40", **window).status_code == 204
     assert client.get("/api/v1/products?on_sale=true").json["total"] == 0
     assert add(client, article).json["subtotal"] == "100.00"
 
 
-def test_sale_must_be_below_the_regular_price(client, shop, article):
-    assert set_sale(client, shop, article, "100.00").status_code == 422
-    assert set_sale(client, shop, article, "0").status_code == 422
+def test_the_discount_is_a_percentage_between_0_and_100(client, shop, article):
+    for invalid in ("100", "0", "-5", "12.345"):
+        assert set_sale(client, shop, article, invalid).status_code == 422
 
 
-def test_selling_below_cost_on_sale_raises_an_alert(client, shop, article):
-    set_sale(client, shop, article, "20.00")
+def test_a_price_leaving_under_ten_percent_raises_an_alert(client, shop):
+    # Floor for a cost of 60.00: 60.30 / (1 - 0.029 - 0.10 - 0.10) = 78.22
+    supplier, brand = shop.supplier(), shop.brand()
+    for slug, price in (("short", "78.21"), ("enough", "78.22")):
+        product = shop.product(brand, slug=slug, price=price)
+        shop.offer(product, supplier)
+        assert shop.publish(product).status_code == 204
+    alerts = client.get("/api/v1/admin/pricing/alerts", headers=shop.headers).json["items"]
+    assert [a["sku"] for a in alerts] == ["SKU-short"]
+
+
+def test_a_dearer_supplier_after_the_sale_raises_an_alert(client, shop, article):
+    assert set_sale(client, shop, article, "80").status_code == 422  # refused: too little left
+    assert set_sale(client, shop, article, "40").status_code == 204  # sells 60.00
+    shop.offer(1, shop.supplier("mock-b"), cost="70.00")  # product 1: the fixture's
     alerts = client.get("/api/v1/admin/pricing/alerts", headers=shop.headers).json["items"]
     assert [a["reason"] for a in alerts] == ["unprofitable"]
 
@@ -173,6 +186,6 @@ def test_customers_cannot_manage_users_or_sales(client, article):
     jane = register(client)
     assert client.get("/api/v1/admin/users", headers=jane).status_code == 403
     sale = client.put(
-        f"/api/v1/admin/variants/{article}/sale", json={"sale_price": "1.00"}, headers=jane
+        f"/api/v1/admin/variants/{article}/sale", json={"percent": "10"}, headers=jane
     )
     assert sale.status_code == 403

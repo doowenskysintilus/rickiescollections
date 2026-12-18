@@ -19,6 +19,8 @@ REQUEST_BODIES: dict[str, type[BaseModel]] = {
     "shop.set_item": commerce.CartQuantityInput,
     "admin_shop.update_user": commerce.UserUpdate,
     "admin_shop.set_sale": commerce.SaleInput,
+    "admin_shop.set_group_sale": commerce.GroupSaleInput,
+    "admin_shop.clear_group_sale": commerce.GroupClearInput,
     "auth.login": LoginRequest,
     "admin.create_brand": dto.BrandInput,
     "admin.request_authorization": dto.AuthorizationInput,

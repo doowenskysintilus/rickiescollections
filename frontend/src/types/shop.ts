@@ -69,7 +69,23 @@ export interface Article {
   price: string;
   currency: string;
   sale_price: string | null;
+  percent: string | null;
   sale_starts_at: string | null;
   sale_ends_at: string | null;
   on_sale: boolean;
+  /** Dearest supplier cost with shipping, in the article's currency; null when unknown. */
+  cost: string | null;
+  /** Largest discount that leaves the shop its minimum margin; null when unknown. */
+  max_percent: string | null;
+  category_ids: number[];
+  brand_id: number;
+  product_type: string;
+}
+
+export interface ArticleList {
+  items: Article[];
+  fee_rate: string;
+  fee_fixed: string;
+  commission_percent: string;
+  min_margin_percent: string;
 }

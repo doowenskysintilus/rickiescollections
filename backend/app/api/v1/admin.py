@@ -11,12 +11,14 @@ from app.application.dto.catalog import (
     CategoryInput,
     CredentialsInput,
     ExchangeRateInput,
+    LinkInput,
     OfferInput,
     PriceQuoteInput,
     ProductInput,
     SupplierInput,
     SupplierUpdate,
 )
+from app.core.security.extensions import limiter
 
 admin_blueprint = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -57,6 +59,13 @@ def create_category() -> ResponseReturnValue:
 def create_product() -> ResponseReturnValue:
     new_id = container().catalog_service.create_product(body(ProductInput), current_user_id())
     return {"id": new_id}, 201
+
+
+@admin_blueprint.post("/products/from-link")
+@require_permission("catalog.write")
+@limiter.limit("30 per minute")  # each call reads a page on another site
+def product_from_link() -> ResponseReturnValue:
+    return container().link_import_service.preview(str(body(LinkInput).url))
 
 
 @admin_blueprint.get("/products/<int:product_id>")

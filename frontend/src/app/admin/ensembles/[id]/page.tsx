@@ -27,6 +27,7 @@ const FIGURES = [
   ["supplier_shipping", "Port des fournisseurs"],
   ["packaging_cost", "Emballage et assemblage"],
   ["payment_fee", "Frais de paiement"],
+  ["commission", "Commission vendeur"],
   ["net_contribution", "Reste après tous les frais"],
 ] as const;
 
@@ -153,7 +154,7 @@ export default async function EditBundlePage({
               <h3 className="font-semibold">
                 {margin.country === "CA" ? "Canada" : "États-Unis"}
                 {!margin.error && !margin.profitable && (
-                  <span className="badge badge-danger ml-2">À perte</span>
+                  <span className="badge badge-danger ml-2">Marge insuffisante</span>
                 )}
               </h3>
               {margin.error ? (

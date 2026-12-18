@@ -22,6 +22,7 @@ from app.application.services.bundle_rules import (
 from app.application.services.currency_service import convert, find_rate, require_rate
 from app.application.services.price_view import current_price
 from app.application.services.pricing_service import FeeSchedule
+from app.application.services.seller_service import commission_rate
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS, KITTING
 from app.domain.services.pricing import CostInputs, analyze
@@ -294,14 +295,18 @@ class BundleService:
             ),
         )
         cent = Decimal("0.01")
+        commission = (revenue * commission_rate(uow)).quantize(cent)
+        kept = result.net_contribution - commission
         return {
             "country": country,
             "currency": bundle.currency,
             "component_cost": str(cost.quantize(cent)),
             "supplier_shipping": str(shipping.quantize(cent)),
             "packaging_cost": str(packaging.quantize(cent)),
-            "profitable": result.is_profitable,
             **{k: str(v) for k, v in asdict(result).items()},
+            "commission": str(commission),
+            "net_contribution": str(kept),
+            "profitable": kept >= revenue * self._fees.min_margin,
         }
 
     @staticmethod

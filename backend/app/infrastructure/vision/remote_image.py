@@ -13,16 +13,22 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def fetch_image(url: str, limit: int) -> bytes | None:
-    """The file, or None when the address will never give one. Raises OSError to retry later."""
+def is_public_https(url: str) -> bool:
+    """An https address on port 443 whose host resolves only to public internet addresses."""
 
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname or parts.port not in (None, 443):
-        return None
+        return False
     # The address comes from outside: never let it reach this server's own network.
-    for info in socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP):
-        if not ipaddress.ip_address(info[4][0]).is_global:
-            return None
+    infos = socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP)  # OSError: retry
+    return all(ipaddress.ip_address(info[4][0]).is_global for info in infos)
+
+
+def fetch_image(url: str, limit: int) -> bytes | None:
+    """The file, or None when the address will never give one. Raises OSError to retry later."""
+
+    if not is_public_https(url):
+        return None
     request = Request(url, headers={"User-Agent": "catalog-image-index"})  # noqa: S310
     try:
         with build_opener(_NoRedirect).open(request, timeout=8) as response:

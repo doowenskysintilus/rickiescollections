@@ -85,6 +85,12 @@ class ProductInput(Input):
     images: list[ImageInput] = Field(default_factory=list, max_length=20)
 
 
+class LinkInput(Input):
+    """The address of a product page to prefill a new product from."""
+
+    url: HttpUrl
+
+
 class ProductEdit(Input):
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=20000)

@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Annotated
 
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
@@ -71,7 +72,9 @@ class CheckoutInput(Input):
 
 
 class SaleInput(Input):
-    sale_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    """A percentage off the regular price: the sale price is worked out per article."""
+
+    percent: Decimal = Field(gt=0, lt=100, max_digits=5, decimal_places=2)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
 
@@ -87,6 +90,19 @@ class SaleInput(Input):
         if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
             raise ValueError("ends_at must be after starts_at")
         return self
+
+
+# Every article (all), a category with its sub-categories (a family is a top category), a brand
+# or a product type.
+SaleTarget = Annotated[str, Field(pattern=r"^(all|category:\d+|brand:\d+|type:[A-Z_]+)$")]
+
+
+class GroupSaleInput(SaleInput):
+    target: SaleTarget
+
+
+class GroupClearInput(Input):
+    target: SaleTarget
 
 
 class UserUpdate(Input):

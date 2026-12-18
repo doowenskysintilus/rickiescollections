@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Sequence
+from decimal import Decimal
 
 from app.application.dto.suppliers import CatalogImport, ManualProducts, ReturnPolicyInput
 from app.application.interfaces.supplier_adapter import (
@@ -13,9 +14,13 @@ from app.application.interfaces.supplier_adapter import (
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.cosmetic_service import apply_supplier_ingredients
+from app.application.services.currency_service import require_rate
+from app.application.services.pricing_service import FeeSchedule
 from app.application.services.publication_service import withdraw_non_compliant
 from app.application.services.supplier_access import SupplierAccess
 from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.services.pricing import CostInputs, minimum_selling_price
+from app.domain.services.text_search import fold
 from app.domain.value_objects.statuses import (
     IntegrationState,
     ProductStatus,
@@ -44,6 +49,7 @@ from app.infrastructure.persistence.models.suppliers import (
 from app.infrastructure.suppliers.registry import COSMETIC_ADAPTERS
 
 ASSUMED_STOCK = "assumed_stock"
+SUGGESTED_MARGIN = Decimal("0.30")  # the price quote default
 REPORTED_STOCK = "reported_stock"  # units the supplier's feed reports
 _OPEN = (SupplierOrderStatus.PENDING, SupplierOrderStatus.SUBMITTING)
 _BROKEN = (SupplierOrderStatus.FAILED, SupplierOrderStatus.UNKNOWN)
@@ -51,9 +57,12 @@ _TRACKED = (SupplierOrderStatus.SUBMITTED, SupplierOrderStatus.CONFIRMED)
 
 
 class SupplierSyncService:
-    def __init__(self, uow_factory: UnitOfWorkFactory, access: SupplierAccess) -> None:
+    def __init__(
+        self, uow_factory: UnitOfWorkFactory, access: SupplierAccess, fees: FeeSchedule
+    ) -> None:
         self._uow = uow_factory
         self._access = access
+        self._fees = fees
 
     # -- connection ------------------------------------------------------------
 
@@ -195,7 +204,10 @@ class SupplierSyncService:
         return True
 
     def import_to_catalog(self, supplier_id: int, data: CatalogImport, actor_id: int) -> int:
-        """Creates a DRAFT. Publication still requires images and verified quality."""
+        """Creates a DRAFT, filled from the supplier where the form leaves a field empty.
+
+        Publication still requires images and verified quality.
+        """
 
         self._check_destinations(supplier_id, data.destination_countries)
         with self._uow() as uow:
@@ -213,12 +225,17 @@ class SupplierSyncService:
                 raise NotFoundError("Brand", str(data.brand_id))
             if not uow.get(Category, data.category_id):
                 raise NotFoundError("Category", str(data.category_id))
+            title = data.title or rows[0].title[:200]
+            slug = data.slug or "-".join(fold(title))[:100].strip("-") or "produit"
+            if uow.find(Product, slug=slug):
+                slug = f"{slug}-{'-'.join(fold(data.external_id))}"[:120]
+            price = data.price or self._suggested_price(uow, rows, data)
             product = Product(
                 brand_id=data.brand_id,
                 category_id=data.category_id,
-                title=data.title or rows[0].title[:200],
-                slug=data.slug,
-                description=data.description,
+                title=title,
+                slug=slug,
+                description=data.description or rows[0].description or "",
                 product_type=data.product_type,
             )
             images = data.image_urls or list(rows[0].image_urls or [])
@@ -231,7 +248,7 @@ class SupplierSyncService:
                     sku=f"{supplier.code}-{row.supplier_sku}".upper()[:80],
                     name=(row.option_label or "Taille unique")[:150],
                     attributes={"finish": row.finish} if row.finish else {},
-                    price=data.price,
+                    price=price,
                     currency=data.price_currency,
                 )
                 for row in rows
@@ -262,6 +279,26 @@ class SupplierSyncService:
                     row.verification = QualityVerification()
             audit.record(uow, actor_id, "product.imported", "product", product.id)
             return product.id
+
+    def _suggested_price(
+        self, uow: UnitOfWork, rows: Sequence[SupplierProduct], data: CatalogImport
+    ) -> Decimal:
+        """The lowest price that keeps the target margin after fees, for the dearest model."""
+
+        costs = [(r.cost, r.currency) for r in rows if r.cost is not None and r.currency]
+        if not costs:
+            raise ApplicationError(
+                "price_required", "The supplier gives no cost: enter a price.", status_code=422
+            )
+        cost, currency = max(costs, key=lambda c: c[0])
+        inputs = CostInputs(
+            supplier_cost=cost,
+            supplier_shipping=data.shipping_cost,
+            fx_rate=require_rate(uow, currency, data.price_currency),
+            fee_rate=self._fees.rate,
+            fee_fixed=self._fees.fixed,
+        )
+        return minimum_selling_price(inputs, SUGGESTED_MARGIN)
 
     # -- shipping -------------------------------------------------------------------
 

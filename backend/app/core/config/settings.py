@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # Payment processor fees used by the pricing engine; verify against your contract.
     payment_fee_rate: Decimal = Field(default=Decimal("0.029"), ge=0, lt=1)
     payment_fee_fixed: Decimal = Field(default=Decimal("0.30"), ge=0)
+    # Share of what the customer pays the shop keeps after supplier, fees and seller commission.
+    # No sale discount may go below it.
+    min_margin_rate: Decimal = Field(default=Decimal("0.10"), ge=0, lt=1)
 
     # Stripe. Without a secret key the shop shows products but takes no order.
     stripe_secret_key: SecretStr = SecretStr("")
