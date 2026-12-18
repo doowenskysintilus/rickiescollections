@@ -82,6 +82,8 @@ class Category(IdMixin, TimestampMixin, Base):
     parent_id: Mapped[int | None] = fk("categories.id", nullable=True)
     name: Mapped[str] = mapped_column(String(120))
     slug: Mapped[str] = mapped_column(String(140), unique=True)
+    # Share of the price wanted after supplier and fees. NULL: that of the category above.
+    target_margin_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
 
 class Product(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
@@ -147,6 +149,7 @@ class ProductVariant(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
             "sale_price IS NULL OR (sale_price > 0 AND sale_price < price)",
             name="sale_price_valid",
         ),
+        CheckConstraint("other_price IS NULL OR other_price > 0", name="other_price_positive"),
     )
 
     product_id: Mapped[int] = fk("products.id", ondelete="CASCADE")
@@ -164,6 +167,9 @@ class ProductVariant(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     width_mm: Mapped[int | None] = mapped_column(Integer)
     height_mm: Mapped[int | None] = mapped_column(Integer)
     price: Mapped[Decimal] = money()
+    # A fixed price in the other selling currency. NULL: converted at the recorded rate.
+    # shortcut: CAD and USD only, a table of prices if a third selling currency is added
+    other_price: Mapped[Decimal | None] = money(nullable=True)
     sale_price: Mapped[Decimal | None] = money(nullable=True)
     sale_starts_at: Mapped[datetime | None] = mapped_column(DateTime)
     sale_ends_at: Mapped[datetime | None] = mapped_column(DateTime)

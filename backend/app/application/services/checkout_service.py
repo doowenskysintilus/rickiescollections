@@ -30,8 +30,8 @@ from app.application.services.bundle_rules import (
     worth,
 )
 from app.application.services.cart_service import CartService
-from app.application.services.currency_service import convert, require_rate
-from app.application.services.price_view import current_price
+from app.application.services.currency_service import convert, find_rate, require_rate
+from app.application.services.price_view import price_in
 from app.application.services.seller_service import DEFAULT_COMMISSION
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import allocate
@@ -41,7 +41,7 @@ from app.infrastructure.payments.stripe_gateway import (
     CheckoutSession,
     StripeGateway,
 )
-from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.columns import SUPPLIER_CURRENCIES, utcnow
 from app.infrastructure.persistence.models.bundles import (
     Bundle,
     BundlePackaging,
@@ -240,8 +240,7 @@ class CheckoutService:
             if need.entry:
                 need.entry.offers[need.position] = offer
                 continue
-            rate = require_rate(uow, need.variant.currency, data.currency)
-            price = convert(current_price(need.variant), rate)
+            price = price_in(uow, need.variant, data.currency).current
             items.append(self._item(need.variant, offer, need.units, price))
         plans = []
         for entry in entries:
@@ -259,6 +258,13 @@ class CheckoutService:
             shipping_total=shipping,
             packaging_total=packaging,
             total=subtotal + packaging + shipping,
+            # Kept with the order: a later rate must not change what this sale earned.
+            exchange_rates={
+                code: str(rate)
+                for code in SUPPLIER_CURRENCIES
+                if code != data.currency
+                and (rate := find_rate(uow, code, data.currency)) is not None
+            },
             shipping_address=data.address(),
             idempotency_key=data.request_key,
             items=items,
@@ -303,6 +309,7 @@ class CheckoutService:
             unit_price=price,
             unit_cost=offer.cost,
             cost_currency=offer.currency,
+            unit_shipping=offer.shipping_cost,
             bundle_plan=plan,
         )
 

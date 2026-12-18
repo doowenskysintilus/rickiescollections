@@ -92,6 +92,7 @@ export async function editVariant(form: FormData) {
     body: {
       name: text(form, "name"),
       price: decimal(form, "price"),
+      other_price: decimal(form, "other_price") || null,
       volume_ml: decimal(form, "volume_ml") || null,
       gtin: text(form, "gtin").replace(/\s/g, "") || null,
       // Sent as typed: the API refuses what is not a whole number instead of losing it.

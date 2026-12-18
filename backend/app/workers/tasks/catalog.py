@@ -14,6 +14,15 @@ def index_photos() -> int:
         container.database.dispose()
 
 
+@celery_app.task(name="app.workers.tasks.catalog.refresh_rates")
+def refresh_rates() -> int:
+    container = build_container(get_settings())
+    try:
+        return container.rate_service.refresh()
+    finally:
+        container.database.dispose()
+
+
 @celery_app.task(name="app.workers.tasks.catalog.revalidate_publications")
 def revalidate_publications() -> list[int]:
     container = build_container(get_settings())

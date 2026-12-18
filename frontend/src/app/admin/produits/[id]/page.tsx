@@ -209,6 +209,15 @@ export default async function EditProductPage({ params, searchParams }: Props) {
                   required
                   defaultValue={variant.price}
                 />
+                <Field
+                  label={`Prix en ${variant.currency === "CAD" ? "USD" : "CAD"} (facultatif)`}
+                  id={`autre-prix-${variant.id}`}
+                  name="other_price"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  defaultValue={variant.other_price ?? ""}
+                  hint="Vide : converti au taux du jour. Une promo s’y applique aussi."
+                />
                 <details
                   className="sm:col-span-2"
                   open={product.product_type === "FRAGRANCE" && !variant.volume_ml}

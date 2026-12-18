@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.17.0
+
+- Parfums, quatrième étape (prix et marges), valable pour tous les produits. Nouvelle page *Admin > Prix*.
+- Calculateur : prix fournisseur, port, personnalisation, emballage, frais de paiement, taxes, frais
+  d'exploitation, commission vendeur et marge visée. Il donne le coût total, le prix minimum rentable, le
+  prix conseillé, la marge brute, la marge après frais variables et le bénéfice estimé. La marge brute
+  n'est plus présentée comme un bénéfice.
+- Marge visée par catégorie (héritée de la catégorie au-dessus, 30 % par défaut). Elle sert aux prix
+  conseillés et au prix proposé à l'import. Prix conseillés appliqués seulement sur demande, en lot ;
+  une promo en cours garde son pourcentage.
+- Prix fixe facultatif dans l'autre devise (USD ou CAD) par modèle. Sans lui, le prix est converti. Le
+  panier, la commande, les ensembles, la recherche, le tri, les alertes et la limite des promos le
+  prennent en compte.
+- Taux de change saisis dans la page Prix (USD et EUR en CAD, les quatre paires sont enregistrées), ou
+  relus chaque jour à la Banque du Canada si `EXCHANGE_RATE_SOURCE=bank_of_canada`. Un écart de plus de
+  20 % doit être confirmé. Chaque commande garde les taux du jour et le port du fournisseur.
+- Statistiques : la marge brute retire maintenant le port des fournisseurs, au taux de la commande ;
+  nouvelles tuiles « Marge après frais » et « Frais de paiement estimés ».
+- API : `GET /admin/exchange-rates`, `PUT /admin/exchange-rates/cad`, `POST /admin/exchange-rates/refresh`,
+  `GET /admin/pricing/categories`, `PUT /admin/categories/<id>/margin`, `GET /admin/pricing/suggestions`,
+  `POST /admin/pricing/apply`. Nouvelle tâche planifiée `refresh-rates`. Migration 0012.
+
 ## 0.16.0
 
 - Parfums, troisième étape (connecteurs). Import d'un fichier CSV ou JSON de prix et de stock pour tout

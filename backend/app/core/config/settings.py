@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     # Share of what the customer pays the shop keeps after supplier, fees and seller commission.
     # No sale discount may go below it.
     min_margin_rate: Decimal = Field(default=Decimal("0.10"), ge=0, lt=1)
+    # "manual": typed in the dashboard. "bank_of_canada": read once a day by the scheduled job.
+    exchange_rate_source: Literal["manual", "bank_of_canada"] = "manual"
 
     # Stripe. Without a secret key the shop shows products but takes no order.
     stripe_secret_key: SecretStr = SecretStr("")

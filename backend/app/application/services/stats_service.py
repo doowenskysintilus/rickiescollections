@@ -8,11 +8,12 @@ from decimal import Decimal
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services.currency_service import convert, find_rate
 from app.application.services.media_service import supplier_of
+from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_service import EARNED
 from app.core.exceptions.errors import NotFoundError
 from app.domain.value_objects.statuses import RefundStatus
 from app.infrastructure.persistence.models.catalog import Category, ProductVariant
-from app.infrastructure.persistence.models.commerce import Order
+from app.infrastructure.persistence.models.commerce import Order, OrderItem
 from app.infrastructure.persistence.models.identity import Customer
 from app.infrastructure.persistence.models.payments import Payment
 from app.infrastructure.persistence.models.sellers import Seller
@@ -67,8 +68,9 @@ class _Row:
 
 
 class StatsService:
-    def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
+    def __init__(self, uow_factory: UnitOfWorkFactory, fees: FeeSchedule) -> None:
         self._uow = uow_factory
+        self._fees = fees
 
     def report(self, start: date, end: date, currency: str) -> dict[str, object]:
         """Paid orders whose payment falls between start and end, both days included."""
@@ -84,8 +86,10 @@ class StatsService:
                 "start": start.isoformat(),
                 "end": end.isoformat(),
                 "currency": currency,
-                "summary": _summary(uow, money, current, start, end),
-                "previous": _summary(uow, money, previous, start - length, start - timedelta(1)),
+                "summary": _summary(uow, money, self._fees, current, start, end),
+                "previous": _summary(
+                    uow, money, self._fees, previous, start - length, start - timedelta(1)
+                ),
                 "series": _series(money, current, start, end),
                 **_tables(uow, money, current),
             }
@@ -154,6 +158,23 @@ class _Converter:
             return amount
         return convert(amount, rate)
 
+    def cost(self, order: Order, amount: Decimal, currency: str) -> Decimal:
+        """A supplier cost, at the rate kept with the order: a later one does not change it."""
+
+        frozen = (order.exchange_rates or {}).get(currency)
+        if frozen is None or currency == self._currency:
+            return self(amount, currency)
+        return self(convert(amount, Decimal(frozen)), order.currency)
+
+
+def _shipping(uow: UnitOfWork, money: _Converter, order: Order, item: OrderItem) -> Decimal:
+    """What the supplier asked to ship the line. Older orders did not keep it: today's price."""
+
+    if item.unit_shipping is not None:
+        return money.cost(order, item.unit_shipping * item.quantity, item.cost_currency)
+    offer = uow.get(SupplierOffer, item.offer_id)
+    return money(offer.shipping_cost * item.quantity, offer.currency) if offer else ZERO
+
 
 def _within(order: Order, start: date, end: date) -> bool:
     assert order.paid_at is not None  # filtered by the caller
@@ -161,23 +182,37 @@ def _within(order: Order, start: date, end: date) -> bool:
 
 
 def _summary(
-    uow: UnitOfWork, money: _Converter, orders: list[Order], start: date, end: date
+    uow: UnitOfWork,
+    money: _Converter,
+    schedule: FeeSchedule,
+    orders: list[Order],
+    start: date,
+    end: date,
 ) -> dict[str, object]:
     revenue = sum((money(o.total, o.currency) for o in orders), ZERO)
-    goods = cost = commissions = ZERO
+    goods = cost = shipping = packaging = fees = commissions = ZERO
     quantity = 0
     for order in orders:
         commissions += money(order.commission_amount, order.currency)
+        fees += money(convert(order.total, schedule.rate) + schedule.fixed, order.currency)
         for item in order.items:
             quantity += item.quantity
             goods += money(item.unit_price * item.quantity, order.currency)
-            cost += money(item.unit_cost * item.quantity, item.cost_currency)
+            cost += money.cost(order, item.unit_cost * item.quantity, item.cost_currency)
+            shipping += _shipping(uow, money, order, item)
+        for plan in order.bundle_plans:
+            for row in plan.packaging:
+                each = Decimal(str(row.get("cost", "0")))
+                packaging += money.cost(
+                    order, each * plan.quantity, str(row.get("cost_currency", order.currency))
+                )
     refunds = ZERO
     first, last = datetime.combine(start, time.min), datetime.combine(end, time.max)
     for payment in uow.list_all(Payment):
         for refund in payment.refunds:
             if refund.status is RefundStatus.SUCCEEDED and first <= refund.created_at <= last:
                 refunds += money(refund.amount, payment.currency)
+    gross = goods - cost - shipping
     customers = sum(1 for c in uow.list_all(Customer) if first <= c.created_at <= last)
     return {
         "revenue": f"{revenue:.2f}",
@@ -188,8 +223,16 @@ def _summary(
         "supplier_cost": f"{cost:.2f}",
         "commissions": f"{commissions:.2f}",
         "refunds": f"{refunds:.2f}",
-        # Before payment fees, shipping paid to suppliers and taxes: those are not recorded.
-        "gross_margin": f"{goods - cost - commissions - refunds:.2f}",
+        "supplier_shipping": f"{shipping:.2f}",
+        "packaging_cost": f"{packaging:.2f}",
+        # From the configured fee schedule: the processor's own invoice may differ.
+        "payment_fees": f"{fees:.2f}",
+        # What the articles leave once the supplier is paid. Not a profit.
+        "gross_margin": f"{gross:.2f}",
+        # Before advertising, subscriptions, wages and taxes: not a net profit either.
+        "margin_after_costs": (
+            f"{revenue - cost - shipping - packaging - fees - commissions - refunds:.2f}"
+        ),
         "new_customers": customers,
     }
 
@@ -248,7 +291,8 @@ def _tables(uow: UnitOfWork, money: _Converter, orders: list[Order]) -> dict[str
             party.last_order = max(party.last_order, order.paid_at.isoformat())
         for item in order.items:
             revenue = money(item.unit_price * item.quantity, order.currency)
-            cost = money(item.unit_cost * item.quantity, item.cost_currency)
+            cost = money.cost(order, item.unit_cost * item.quantity, item.cost_currency)
+            cost += _shipping(uow, money, order, item)
             figures = (order, item.quantity, revenue, cost)
             variant = uow.get(ProductVariant, item.variant_id)
             if variant is not None:

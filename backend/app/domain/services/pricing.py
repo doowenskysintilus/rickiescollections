@@ -4,10 +4,12 @@ Definitions (per unit, in the selling currency):
   net_revenue   = list_price * (1 - discount_rate)           (sales tax excluded: pass-through)
   landed_cost   = (supplier_cost + supplier_shipping) * fx_rate
   payment_fee   = net_revenue * (1 + tax_rate) * fee_rate + fee_fixed
-  gross_profit  = net_revenue - landed_cost
-  net_contrib   = gross_profit - payment_fee
+  gross_profit  = net_revenue - landed_cost                  (gross margin, not a profit)
+  commission    = net_revenue * commission_rate
+  net_contrib   = gross_profit - payment_fee - commission - extra_costs
+  est. profit   = net_contrib - operating_costs              (before income tax)
   gross_margin  = gross_profit / net_revenue
-The target margin applies to the *net* contribution.
+The target margin applies to the estimated profit, the last line.
 """
 
 from dataclasses import dataclass
@@ -28,6 +30,9 @@ class CostInputs:
     fee_fixed: Decimal
     tax_rate: Decimal = Decimal("0")
     discount_rate: Decimal = Decimal("0")
+    commission_rate: Decimal = Decimal("0")
+    extra_costs: Decimal = Decimal("0")  # personalisation and packaging, selling currency
+    operating_costs: Decimal = Decimal("0")  # a share of fixed costs, selling currency
 
     def __post_init__(self) -> None:
         values = (
@@ -38,6 +43,9 @@ class CostInputs:
             self.fee_fixed,
             self.tax_rate,
             self.discount_rate,
+            self.commission_rate,
+            self.extra_costs,
+            self.operating_costs,
         )
         if any(not isinstance(value, Decimal) for value in values):
             raise DomainError("Pricing inputs must be Decimal")
@@ -61,10 +69,13 @@ class Profitability:
     gross_profit: Decimal
     net_contribution: Decimal
     gross_margin_percent: Decimal
+    commission: Decimal
+    total_cost: Decimal
+    estimated_profit: Decimal
 
     @property
     def is_profitable(self) -> bool:
-        return self.net_contribution > 0
+        return self.estimated_profit > 0
 
 
 def _cents(value: Decimal) -> Decimal:
@@ -77,23 +88,35 @@ def analyze(list_price: Decimal, inputs: CostInputs) -> Profitability:
         raise DomainError("Selling price must be positive")
     fee = net_revenue * (ONE + inputs.tax_rate) * inputs.fee_rate + inputs.fee_fixed
     gross = net_revenue - inputs.landed_cost
+    commission = net_revenue * inputs.commission_rate
+    contribution = gross - fee - commission - inputs.extra_costs
+    profit = contribution - inputs.operating_costs
     return Profitability(
         net_revenue=_cents(net_revenue),
         landed_cost=_cents(inputs.landed_cost),
         payment_fee=_cents(fee),
         gross_profit=_cents(gross),
-        net_contribution=_cents(gross - fee),
+        net_contribution=_cents(contribution),
         gross_margin_percent=_cents(gross / net_revenue * 100),
+        commission=_cents(commission),
+        total_cost=_cents(net_revenue - profit),
+        estimated_profit=_cents(profit),
     )
 
 
 def minimum_selling_price(inputs: CostInputs, target_margin_rate: Decimal) -> Decimal:
-    """Smallest list price (rounded up to a cent) reaching the target net margin."""
+    """Smallest list price (rounded up to a cent) reaching the target margin."""
 
     if target_margin_rate < 0:
         raise DomainError("Target margin cannot be negative")
-    denominator = ONE - (ONE + inputs.tax_rate) * inputs.fee_rate - target_margin_rate
+    denominator = (
+        ONE
+        - (ONE + inputs.tax_rate) * inputs.fee_rate
+        - inputs.commission_rate
+        - target_margin_rate
+    )
     if denominator <= 0:
         raise DomainError("Target margin is unreachable with these fees")
-    net_revenue = (inputs.landed_cost + inputs.fee_fixed) / denominator
+    fixed = inputs.landed_cost + inputs.fee_fixed + inputs.extra_costs + inputs.operating_costs
+    net_revenue = fixed / denominator
     return (net_revenue / (ONE - inputs.discount_rate)).quantize(CENT, rounding=ROUND_CEILING)

@@ -28,7 +28,7 @@ const MESSAGES: Record<string, string> = {
   price_required:
     "Le fournisseur ne donne pas de coût pour ce modèle : saisissez un prix de vente.",
   exchange_rate_missing:
-    "Aucun taux de change enregistré pour la devise du fournisseur : ajoutez-le dans Promos, ou saisissez un prix.",
+    "Aucun taux de change enregistré pour la devise du fournisseur : ajoutez-le dans Prix, ou saisissez un prix.",
   evidence_missing: "Il manque une preuve pour valider cet article (voir les éléments manquants).",
   destination_not_served: "Le fournisseur ne livre pas l’un des pays cochés.",
   no_shipping_rates: "Ce fournisseur ne publie pas de frais de port.",
@@ -78,6 +78,16 @@ const MESSAGES: Record<string, string> = {
   card_required: "Ajoutez une carte pour y écrire un message.",
   invalid_packaging:
     "Vérifiez l’emballage : preuve écrite pour « Confirmé », page du fournisseur pour « Annoncé », date passée.",
+  rate_jump:
+    "Taux refusé : il s’écarte de plus de 20 % du précédent. Vérifiez la virgule, puis cochez la confirmation si le chiffre est juste.",
+  invalid_rate: "Taux invalide : saisissez un nombre positif, par exemple 1,3850.",
+  rates_are_manual: "Aucune source automatique n’est configurée : saisissez les taux.",
+  rate_source_unavailable:
+    "La Banque du Canada n’a pas répondu. Les taux enregistrés restent en vigueur ; réessayez plus tard.",
+  invalid_margin: "La marge visée doit être comprise entre 1 et 80 %.",
+  invalid_quote:
+    "Vérifiez les montants (nombres positifs) et les pourcentages (marge et taxes sous 100 %).",
+  nothing_picked: "Cochez au moins un article.",
   ok: "Enregistré.",
 };
 

@@ -15,8 +15,7 @@ from app.application.services.bundle_rules import (
     in_stock,
     packaging_price,
 )
-from app.application.services.currency_service import convert, require_rate
-from app.application.services.price_view import current_price, on_sale
+from app.application.services.price_view import on_sale, price_in
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS
 from app.domain.value_objects.statuses import BundleStatus
@@ -215,8 +214,8 @@ class CartService:
             shown = variant or uow.get(ProductVariant, item.variant_id)
             if shown is None:
                 continue
-            rate = require_rate(uow, shown.currency, currency)
-            price = convert(current_price(shown), rate)
+            prices = price_in(uow, shown, currency)
+            price = prices.current
             available = variant is not None and stock >= item.quantity
             if available:
                 subtotal += price * item.quantity
@@ -231,7 +230,7 @@ class CartService:
                     "image_url": images[0].url if images else None,
                     "quantity": item.quantity,
                     "unit_price": str(price),
-                    "compare_at_price": str(convert(shown.price, rate)) if on_sale(shown) else None,
+                    "compare_at_price": str(prices.regular) if on_sale(shown) else None,
                     "line_total": str(price * item.quantity),
                     "available": available,
                 }

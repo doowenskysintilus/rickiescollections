@@ -33,6 +33,7 @@ celery_app.conf.update(
         "app.workers.tasks.health.ping": {"queue": "maintenance"},
         "app.workers.tasks.catalog.revalidate_publications": {"queue": "maintenance"},
         "app.workers.tasks.catalog.index_photos": {"queue": "maintenance"},
+        "app.workers.tasks.catalog.refresh_rates": {"queue": "maintenance"},
         "app.workers.tasks.suppliers.sync_catalogs": {"queue": "synchronization"},
         "app.workers.tasks.suppliers.sync_tracking": {"queue": "synchronization"},
         "app.workers.tasks.suppliers.dispatch_paid_orders": {"queue": "fulfillment"},
@@ -47,6 +48,10 @@ celery_app.conf.update(
         "index-photos": {
             "task": "app.workers.tasks.catalog.index_photos",
             "schedule": 60 * 60,
+        },
+        "refresh-exchange-rates": {
+            "task": "app.workers.tasks.catalog.refresh_rates",
+            "schedule": 24 * 60 * 60,
         },
         # MYNSU asks for one price-list read a day.
         "sync-supplier-catalogs": {

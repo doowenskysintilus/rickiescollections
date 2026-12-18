@@ -46,6 +46,13 @@ Sur une installation existante, ouvrez ensuite *Admin > Marques* : avant la vers
 créée depuis « Nouveau produit » était enregistrée comme la nôtre. Corrigez le type de celles qui
 appartiennent à un tiers.
 
+## Prix et taux de change
+
+Après la mise à jour : `alembic upgrade head` (0012). Saisissez les taux dans *Admin > Prix*, ou mettez
+`EXCHANGE_RATE_SOURCE=bank_of_canada` pour les relire chaque jour (taux moyen indicatif, sans clé ; la
+banque ou Stripe convertit au sien). Vérifiez `PAYMENT_FEE_RATE` et `PAYMENT_FEE_FIXED` : ils servent au
+calculateur et aux statistiques.
+
 ## Photos et vidéos
 
 - Recherche par photo : après `alembic upgrade head` (0009), lancez `flask index-photos` jusqu'à « 0 »,

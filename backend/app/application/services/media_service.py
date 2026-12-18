@@ -12,9 +12,9 @@ from app.application.dto.catalog import (
 )
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.price_view import reprice
 from app.application.services.publication_service import withdraw_non_compliant
 from app.core.exceptions.errors import ApplicationError, NotFoundError
-from app.domain.services.sale import discounted, percent_off
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import Product, ProductImage, ProductVariant
 from app.infrastructure.persistence.models.suppliers import (
@@ -138,14 +138,10 @@ class MediaService:
             variant = uow.get(ProductVariant, variant_id)
             if not variant or variant.deleted_at is not None:
                 raise NotFoundError("Variant", str(variant_id))
-            if variant.sale_price is not None:
-                # The sale keeps its percentage; a price too low for it ends the sale.
-                percent = percent_off(variant.price, variant.sale_price)
-                variant.sale_price = discounted(data.price, percent)
-                if variant.sale_price is None:
-                    variant.sale_starts_at = variant.sale_ends_at = None
-            variant.name, variant.price = data.name, data.price
-            for field in data.model_fields_set & VariantMeasures.model_fields.keys():
+            reprice(variant, data.price)
+            variant.name = data.name
+            kept = VariantMeasures.model_fields.keys() | {"other_price"}
+            for field in data.model_fields_set & kept:
                 setattr(variant, field, getattr(data, field))
             audit.record(
                 uow, actor_id, "variant.edited", "variant", variant_id, price=str(data.price)

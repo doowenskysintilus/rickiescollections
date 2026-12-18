@@ -116,6 +116,13 @@ la preuve et la date de la décision. Sans ligne, un fournisseur est `NOT_VERIFI
 `supplier_packaging_options.capability` accepte aussi `CUSTOM_BOTTLE`, `CUSTOM_CAP`, `CUSTOM_LABEL` et
 `PACKAGING_STORAGE`.
 
+## Prix et marges (migration 0012)
+
+`categories.target_margin_percent` : marge visée, NULL = celle de la catégorie parente.
+`product_variants.other_price` : prix fixe dans l'autre devise de vente, NULL = converti.
+`orders.exchange_rates` (JSON, devise → taux vers celle de la commande) et `order_items.unit_shipping` :
+figés au paiement pour les statistiques. NULL sur les commandes antérieures.
+
 ## Médias (migration 0005)
 
 `product_images.kind` vaut `IMAGE` ou `VIDEO`. La base ne contient que l'adresse ; les fichiers sont dans

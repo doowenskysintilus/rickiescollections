@@ -32,6 +32,9 @@ tokens 30 days and work once.
 | GET, POST `/suppliers`; PATCH `/suppliers/{id}`; POST `/variants/{id}/offers` | suppliers.manage |
 | PUT `/suppliers/{id}/credentials` | suppliers.credentials |
 | POST `/exchange-rates`, `/pricing/quote`; GET `/pricing/alerts` | pricing.manage |
+| GET `/exchange-rates`; PUT `/exchange-rates/cad` `{usd, eur?, confirmed?}`; POST `/exchange-rates/refresh` | pricing.manage |
+| GET `/pricing/categories`; PUT `/categories/{id}/margin` `{percent \| null}` | pricing.manage |
+| GET `/pricing/suggestions`; POST `/pricing/apply` `{prices: [{variant_id, price}]}` | pricing.manage |
 
 Roles: `admin` (all), `catalog_manager` (catalog.write, catalog.publish, pricing.manage).
 

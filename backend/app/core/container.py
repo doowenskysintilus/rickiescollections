@@ -22,6 +22,7 @@ from app.application.services.order_service import OrderService
 from app.application.services.photo_search_service import PhotoSearchService
 from app.application.services.pricing_service import FeeSchedule, PricingService
 from app.application.services.quality_service import QualityService
+from app.application.services.rate_service import RateService
 from app.application.services.sale_service import SaleService
 from app.application.services.seller_service import SellerService
 from app.application.services.stats_service import StatsService
@@ -35,6 +36,7 @@ from app.core.database.database import Database
 from app.domain.value_objects.statuses import QualityDocumentKind
 from app.infrastructure.health.probes import DatabaseReadinessProbe, RedisReadinessProbe
 from app.infrastructure.payments.stripe_gateway import StripeGateway
+from app.infrastructure.rates.bank_of_canada import read_rates
 from app.infrastructure.repositories.sqlalchemy_repositories import unit_of_work_factory
 from app.infrastructure.security.credential_cipher import CredentialCipher
 from app.infrastructure.storage.media_store import LocalMediaStore, MediaStore, R2MediaStore
@@ -70,6 +72,7 @@ class Container:
     link_import_service: LinkImportService
     checkout_service: CheckoutService
     stats_service: StatsService
+    rate_service: RateService
 
 
 def build_media_store(settings: Settings) -> MediaStore:
@@ -148,5 +151,8 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         link_import_service=LinkImportService(uow, read_product_page),
         pricing_service=PricingService(uow, fees),
         bundle_service=BundleService(uow, fees),
-        stats_service=StatsService(uow),
+        stats_service=StatsService(uow, fees),
+        rate_service=RateService(
+            uow, read_rates if settings.exchange_rate_source == "bank_of_canada" else None
+        ),
     )

@@ -10,8 +10,7 @@ from decimal import Decimal
 from app.application.dto.commerce import GroupClearInput, GroupSaleInput, SaleInput
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
-from app.application.services.currency_service import find_rate
-from app.application.services.price_view import on_sale
+from app.application.services.price_view import fixed_prices, landed_cost, on_sale
 from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_service import commission_rate
 from app.core.exceptions.errors import ApplicationError, NotFoundError
@@ -145,26 +144,29 @@ class SaleService:
     def _limits(
         self, uow: UnitOfWork, variant: ProductVariant, commission: Decimal
     ) -> tuple[Decimal | None, Decimal | None]:
-        """The dearest supplier's landed cost, and the largest safe discount. None: unknown."""
+        """The dearest supplier's landed cost, and the largest safe discount. None: unknown.
 
-        landed: Decimal | None = None
-        for offer in uow.catalog.active_offers(variant.id):
-            rate = find_rate(uow, offer.currency, variant.currency)
-            if rate is None:
-                return None, None  # a cost that cannot be converted cannot be compared
-            cost = (offer.cost + offer.shipping_cost) * rate
-            landed = cost if landed is None else max(landed, cost)
-        if landed is None:
+        A price fixed in the other currency must hold too: the lowest limit applies.
+        """
+
+        own = landed_cost(uow, variant.id, variant.currency)
+        if own is None:
             return None, None
-        limit = max_discount(
-            variant.price,
-            landed,
-            self._fees.rate,
-            self._fees.fixed,
-            commission,
-            self._fees.min_margin,
-        )
-        return landed.quantize(CENT), limit
+        limits = []
+        for currency, price in fixed_prices(variant).items():
+            landed = landed_cost(uow, variant.id, currency)
+            if landed is not None:
+                limits.append(
+                    max_discount(
+                        price.regular,
+                        landed,
+                        self._fees.rate,
+                        self._fees.fixed,
+                        commission,
+                        self._fees.min_margin,
+                    )
+                )
+        return own.quantize(CENT), min(limits)
 
     @staticmethod
     def _variant(uow: UnitOfWork, variant_id: int) -> ProductVariant:

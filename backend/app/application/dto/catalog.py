@@ -25,6 +25,7 @@ Country = Literal["CA", "US"]
 VariantAttribute = Literal["shade", "finish", "size", "formulation", "skin_tone"]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=140)]
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+Price = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
 HttpUrl = Annotated[str, Field(pattern=r"^https?://\S+$", max_length=500)]
 
 
@@ -99,6 +100,7 @@ class VariantInput(VariantMeasures):
     sku: str = Field(min_length=1, max_length=80)
     name: str = Field(min_length=1, max_length=150)
     price: Amount
+    other_price: Price | None = None
     currency: Currency
     texture: str | None = Field(default=None, max_length=60)
     length_inches: int | None = Field(default=None, ge=1, le=60)
@@ -163,6 +165,8 @@ class VariantEdit(VariantMeasures):
 
     name: str = Field(min_length=1, max_length=150)
     price: Amount
+    # In the other selling currency; null goes back to the converted price.
+    other_price: Price | None = None
 
 
 class StockEdit(Input):
@@ -207,22 +211,45 @@ class ExchangeRateInput(Input):
     source: str = Field(min_length=1, max_length=80)
 
 
+class CadRatesInput(Input):
+    """What one US dollar and one euro are worth in Canadian dollars."""
+
+    usd: Decimal = Field(gt=0, le=1000, decimal_places=6)
+    eur: Decimal | None = Field(default=None, gt=0, le=1000, decimal_places=6)
+    # Needed when a rate moves by more than 20 %: most often a typing error.
+    confirmed: bool = False
+
+
+class CategoryMarginInput(Input):
+    """Null: the margin of the category above."""
+
+    percent: Decimal | None = Field(ge=1, le=80, decimal_places=2)
+
+
+class NewPrice(Input):
+    variant_id: int
+    price: Price
+
+
+class PricesInput(Input):
+    prices: list[NewPrice] = Field(min_length=1, max_length=500)
+
+
 class PriceQuoteInput(Input):
     supplier_cost: Amount
     supplier_shipping: Amount = Decimal("0.00")
+    # The four below are in the selling currency, per article.
+    personalization: Amount = Decimal("0.00")
+    packaging: Amount = Decimal("0.00")
+    operating_costs: Amount = Decimal("0.00")
+    with_commission: bool = False  # a sale through a seller's link
     supplier_currency: SupplierCurrency
     selling_currency: Currency
     list_price: Amount | None = None
-    target_margin_rate: Decimal = Field(default=Decimal("0.30"), ge=0, lt=1)
+    category_id: int | None = None  # gives the target margin when none is typed
+    target_margin_rate: Decimal | None = Field(default=None, ge=0, lt=1)
     tax_rate: Decimal = Field(default=Decimal("0"), ge=0, lt=1)
     discount_rate: Decimal = Field(default=Decimal("0"), ge=0, lt=1)
-
-
-@dataclass(frozen=True, slots=True)
-class PriceBound:
-    currency: str
-    minimum: Decimal | None
-    maximum: Decimal | None
 
 
 class ProductQuery(BaseModel):
@@ -255,10 +282,13 @@ class ProductFilters:
     product_type: ProductType | None
     texture: str | None
     length_inches: int | None
-    price_bounds: tuple[PriceBound, ...]
     page: int
     page_size: int
     on_sale: bool = False
     color: str | None = None
     sort: str | None = None
-    rates: tuple[tuple[str, Decimal], ...] = ()  # into the currency prices are sorted in
+    # Prices are compared as shown: in this currency, with the rates into it (None: unknown).
+    currency: str = "CAD"
+    min_price: Decimal | None = None
+    max_price: Decimal | None = None
+    rates: tuple[tuple[str, Decimal | None], ...] = ()

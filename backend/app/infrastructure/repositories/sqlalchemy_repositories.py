@@ -52,6 +52,23 @@ def _sale_active() -> ColumnElement[bool]:
     )
 
 
+def _shown_price(
+    filters: ProductFilters, sale_active: ColumnElement[bool]
+) -> ColumnElement[Decimal]:
+    """SQL counterpart of price_view.price_in: the price in the shopper's currency, or NULL."""
+
+    price, other = ProductVariant.price, ProductVariant.other_price
+    own = case((sale_active, ProductVariant.sale_price), else_=price)
+    fixed = case((sale_active, other * ProductVariant.sale_price / price), else_=other)
+    rates = [(ProductVariant.currency == code, own * r) for code, r in filters.rates if r]
+    return func.round(
+        case(
+            (ProductVariant.currency == filters.currency, own), (other.is_not(None), fixed), *rates
+        ),
+        2,
+    )
+
+
 def _category_tree(slug: str) -> Select[tuple[int]]:
     """A category and its descendants, down to the two levels the catalog uses."""
 
@@ -132,7 +149,7 @@ class SqlCatalogRepository:
             query = query.where(Product.product_type == filters.product_type)
 
         sale_active = _sale_active()
-        effective = case((sale_active, ProductVariant.sale_price), else_=ProductVariant.price)
+        shown = _shown_price(filters, sale_active)
         variant_conditions: list[ColumnElement[bool]] = []
         if filters.on_sale:
             variant_conditions.append(sale_active)
@@ -143,19 +160,11 @@ class SqlCatalogRepository:
         if filters.color:
             # Partial match: shoppers type "rouge" for "Rouge cerise".
             variant_conditions.append(ProductVariant.color.contains(filters.color, autoescape=True))
-        if filters.price_bounds:
-            variant_conditions.append(
-                or_(
-                    *(
-                        and_(
-                            ProductVariant.currency == bound.currency,
-                            *([effective >= bound.minimum] if bound.minimum is not None else []),
-                            *([effective <= bound.maximum] if bound.maximum is not None else []),
-                        )
-                        for bound in filters.price_bounds
-                    )
-                )
-            )
+        # A price without a rate into the shopper's currency is NULL: in no range.
+        if filters.min_price is not None:
+            variant_conditions.append(shown >= filters.min_price)
+        if filters.max_price is not None:
+            variant_conditions.append(shown <= filters.max_price)
         if variant_conditions:
             query = query.where(
                 Product.variants.any(and_(ProductVariant.is_active, *variant_conditions))
@@ -164,12 +173,8 @@ class SqlCatalogRepository:
         total = self._session.scalar(select(func.count()).select_from(query.subquery())) or 0
         if filters.sort in ("price_asc", "price_desc"):
             # The price shown on the product card: that of its first model.
-            rate = case(
-                *((ProductVariant.currency == code, value) for code, value in filters.rates),
-                else_=1,
-            )
             price = (
-                select(effective * rate)
+                select(func.coalesce(shown, ProductVariant.price))
                 .where(
                     ProductVariant.product_id == Product.id,
                     ProductVariant.is_active,
@@ -297,8 +302,12 @@ class SqlRateRepository:
         self._session = session
 
     def latest(self, base: str, quote: str) -> Decimal | None:
+        row = self.current(base, quote)
+        return row.rate if row else None
+
+    def current(self, base: str, quote: str) -> ExchangeRate | None:
         return self._session.scalar(
-            select(ExchangeRate.rate)
+            select(ExchangeRate)
             .where(ExchangeRate.base_currency == base, ExchangeRate.quote_currency == quote)
             .order_by(ExchangeRate.effective_at.desc(), ExchangeRate.id.desc())
             .limit(1)

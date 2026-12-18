@@ -8,7 +8,7 @@ from typing import Protocol
 
 from app.application.dto.catalog import ProductFilters
 from app.infrastructure.persistence.models.catalog import Brand, BrandAuthorization, Product
-from app.infrastructure.persistence.models.commerce import Cart
+from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate
 from app.infrastructure.persistence.models.identity import Role, User
 from app.infrastructure.persistence.models.sellers import Seller
 from app.infrastructure.persistence.models.suppliers import SupplierOffer
@@ -44,6 +44,7 @@ class BrandRepository(Protocol):
 
 class RateRepository(Protocol):
     def latest(self, base: str, quote: str) -> Decimal | None: ...
+    def current(self, base: str, quote: str) -> ExchangeRate | None: ...
 
 
 class CartRepository(Protocol):

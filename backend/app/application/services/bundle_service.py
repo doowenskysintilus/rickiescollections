@@ -20,7 +20,7 @@ from app.application.services.bundle_rules import (
     worth,
 )
 from app.application.services.currency_service import convert, find_rate, require_rate
-from app.application.services.price_view import current_price
+from app.application.services.price_view import current_price, price_in
 from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_service import commission_rate
 from app.core.exceptions.errors import ApplicationError, NotFoundError
@@ -254,13 +254,14 @@ class BundleService:
                 if variant is None or not offers:
                     return {"country": country, "error": "component_unavailable"}
                 fx = find_rate(uow, offers[0].currency, bundle.currency)
-                sell = find_rate(uow, variant.currency, bundle.currency)
-                if fx is None or sell is None:
+                try:
+                    alone = price_in(uow, variant, bundle.currency).current
+                except ApplicationError:
+                    fx = None
+                if fx is None:
                     return {"country": country, "error": "exchange_rate_missing"}
                 landed = (offers[0].cost * fx, offers[0].shipping_cost * fx)
-                options.append(
-                    (current_price(variant) * sell * keep - sum(landed), variant.id, landed)
-                )
+                options.append((alone * keep - sum(landed), variant.id, landed))
             if not options:
                 return {"country": country, "error": "component_unavailable"}
             _, variant_id, (unit_cost, unit_shipping) = min(options)
@@ -292,11 +293,10 @@ class BundleService:
                 fee_rate=self._fees.rate,
                 fee_fixed=self._fees.fixed,
                 tax_rate=tax_rate,
+                commission_rate=commission_rate(uow),
             ),
         )
         cent = Decimal("0.01")
-        commission = (revenue * commission_rate(uow)).quantize(cent)
-        kept = result.net_contribution - commission
         return {
             "country": country,
             "currency": bundle.currency,
@@ -304,9 +304,7 @@ class BundleService:
             "supplier_shipping": str(shipping.quantize(cent)),
             "packaging_cost": str(packaging.quantize(cent)),
             **{k: str(v) for k, v in asdict(result).items()},
-            "commission": str(commission),
-            "net_contribution": str(kept),
-            "profitable": kept >= revenue * self._fees.min_margin,
+            "profitable": result.net_contribution >= revenue * self._fees.min_margin,
         }
 
     @staticmethod

@@ -9,7 +9,7 @@ from decimal import Decimal
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.services.availability import ranked_offers, sellable_variant
 from app.application.services.currency_service import convert, require_rate
-from app.application.services.price_view import current_price
+from app.application.services.price_view import price_in
 from app.domain.services.bundles import KITTING, structure_gaps
 from app.domain.value_objects.statuses import BundlePricing, PackagingStatus
 from app.infrastructure.persistence.models.bundles import (
@@ -147,11 +147,7 @@ def in_stock(
 def worth(uow: UnitOfWork, lines: Sequence[Line], currency: str) -> list[Decimal]:
     """What each line costs when bought alone."""
 
-    return [
-        convert(current_price(line.variant), require_rate(uow, line.variant.currency, currency))
-        * line.units
-        for line in lines
-    ]
+    return [price_in(uow, line.variant, currency).current * line.units for line in lines]
 
 
 def bundle_price(uow: UnitOfWork, bundle: Bundle, lines: Sequence[Line], currency: str) -> Decimal:

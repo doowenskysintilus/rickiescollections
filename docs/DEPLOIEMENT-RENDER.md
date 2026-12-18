@@ -91,7 +91,7 @@ appelle l'API à intervalles réguliers :
 | 5 min | commandes payées envoyées aux fournisseurs ; paiements abandonnés libérés |
 | 30 min | suivi des colis |
 | 1 h | revalidation des publications (autorisations de marque expirées) |
-| 1 j | synchronisation des catalogues fournisseurs |
+| 1 j | synchronisation des catalogues fournisseurs ; taux de change (si `EXCHANGE_RATE_SOURCE=bank_of_canada`) |
 
 ```
 cd deploy/cloudflare-cron

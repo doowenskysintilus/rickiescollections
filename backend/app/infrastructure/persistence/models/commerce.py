@@ -108,6 +108,8 @@ class Order(IdMixin, TimestampMixin, Base):
     packaging_total: Mapped[Decimal] = money(default=Decimal("0.00"))
     tax_total: Mapped[Decimal] = money(default=Decimal("0.00"))
     total: Mapped[Decimal] = money()
+    # Rates in force at purchase, {currency: rate into the order's}. NULL: an older order.
+    exchange_rates: Mapped[dict[str, str] | None] = mapped_column(JSON)
     shipping_address: Mapped[dict[str, str]] = mapped_column(JSON)
     promotion_id: Mapped[int | None] = fk("promotions.id", ondelete="SET NULL", nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(80))
@@ -136,6 +138,8 @@ class OrderItem(IdMixin, Base):
     # Cost snapshot, in the supplier's currency, for margin reporting.
     unit_cost: Mapped[Decimal] = money()
     cost_currency: Mapped[str] = mapped_column(String(3))
+    # What the supplier asked to ship one, same currency. NULL: an older order.
+    unit_shipping: Mapped[Decimal | None] = money(nullable=True)
     # A bundle component: unit_price is its exact share of the bundle price.
     bundle_plan_id: Mapped[int | None] = fk(
         "bundle_fulfillment_plans.id", ondelete="SET NULL", nullable=True

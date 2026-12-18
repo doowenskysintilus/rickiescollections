@@ -24,6 +24,7 @@ export interface AdminProduct {
     sku: string;
     name: string;
     price: string;
+    other_price: string | null;
     currency: string;
     volume_ml: string | null;
     gtin: string | null;

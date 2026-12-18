@@ -21,7 +21,11 @@ type Summary = Record<
   | "supplier_cost"
   | "commissions"
   | "refunds"
-  | "gross_margin",
+  | "gross_margin"
+  | "supplier_shipping"
+  | "packaging_cost"
+  | "payment_fees"
+  | "margin_after_costs",
   string
 > &
   Record<"orders" | "items_sold" | "new_customers", number>;
@@ -117,17 +121,32 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
       before: previous.items_sold,
     },
     {
-      label: "Marge brute estimée",
+      label: "Marge brute",
       value: money(summary.gross_margin),
       now: +summary.gross_margin,
       before: +previous.gross_margin,
-      hint: "Articles − coût fournisseurs − commissions − remboursements",
+      hint: "Articles − fournisseurs et leur port. Pas un bénéfice.",
+    },
+    {
+      label: "Marge après frais",
+      value: money(summary.margin_after_costs),
+      now: +summary.margin_after_costs,
+      before: +previous.margin_after_costs,
+      hint: "Après emballage, frais de paiement, commissions et remboursements",
     },
     {
       label: "Coût fournisseurs",
       value: money(summary.supplier_cost),
       now: +summary.supplier_cost,
       before: +previous.supplier_cost,
+      hint: `Plus ${money(summary.supplier_shipping)} de port`,
+    },
+    {
+      label: "Frais de paiement estimés",
+      value: money(summary.payment_fees),
+      now: +summary.payment_fees,
+      before: +previous.payment_fees,
+      hint: "Selon le barème configuré",
     },
     {
       label: "Commissions vendeurs",
@@ -169,7 +188,11 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
         currency={currency}
       />
       <MissingRates rates={report.missing_rates} currency={report.currency}>
-        Ajoutez le taux dans Promos.
+        Ajoutez le taux dans{" "}
+        <Link href="/admin/prix#taux" className="lien">
+          Prix
+        </Link>
+        .
       </MissingRates>
       <StatTiles tiles={tiles} />
 
@@ -301,8 +324,10 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
         </div>
       )}
       <p className="mt-4 text-xs text-muted">
-        Commandes payées entre le {report.start} et le {report.end} (heure UTC). La marge ne compte
-        ni les frais de paiement, ni le port payé aux fournisseurs, ni les taxes.
+        Commandes payées entre le {report.start} et le {report.end} (heure UTC). La marge des
+        tableaux retire le fournisseur et son port, au taux de change du jour de la commande. Aucune
+        de ces marges n’est un bénéfice net : publicité, abonnements, salaires et impôts n’y sont
+        pas.
       </p>
     </>
   );

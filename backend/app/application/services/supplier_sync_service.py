@@ -23,7 +23,7 @@ from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactor
 from app.application.services import audit
 from app.application.services.cosmetic_service import apply_supplier_ingredients
 from app.application.services.currency_service import require_rate
-from app.application.services.pricing_service import FeeSchedule
+from app.application.services.pricing_service import FeeSchedule, wanted_margin
 from app.application.services.publication_service import withdraw_non_compliant
 from app.application.services.supplier_access import SupplierAccess, profile_of
 from app.application.services.supplier_profile_service import profile_view
@@ -63,7 +63,6 @@ from app.infrastructure.persistence.models.suppliers import (
 from app.infrastructure.suppliers.registry import COSMETIC_ADAPTERS
 
 ASSUMED_STOCK = "assumed_stock"
-SUGGESTED_MARGIN = Decimal("0.30")  # the price quote default
 REPORTED_STOCK = "reported_stock"  # units the supplier's feed reports
 _OPEN = (SupplierOrderStatus.PENDING, SupplierOrderStatus.SUBMITTING)
 _BROKEN = (SupplierOrderStatus.FAILED, SupplierOrderStatus.UNKNOWN)
@@ -372,7 +371,7 @@ class SupplierSyncService:
             fee_rate=self._fees.rate,
             fee_fixed=self._fees.fixed,
         )
-        return minimum_selling_price(inputs, SUGGESTED_MARGIN)
+        return minimum_selling_price(inputs, wanted_margin(uow, data.category_id, self._fees))
 
     # -- shipping -------------------------------------------------------------------
 

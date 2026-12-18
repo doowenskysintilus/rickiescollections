@@ -9,12 +9,15 @@ from app.application.dto.catalog import (
     AuthorizationReview,
     BrandEdit,
     BrandInput,
+    CadRatesInput,
     CategoryInput,
+    CategoryMarginInput,
     CredentialsInput,
     ExchangeRateInput,
     LinkInput,
     OfferInput,
     PriceQuoteInput,
+    PricesInput,
     ProductInput,
     SupplierInput,
     SupplierUpdate,
@@ -145,6 +148,54 @@ def add_offer(variant_id: int) -> ResponseReturnValue:
 def record_rate() -> ResponseReturnValue:
     new_id = container().pricing_service.record_rate(body(ExchangeRateInput), current_user_id())
     return {"id": new_id}, 201
+
+
+@admin_blueprint.get("/exchange-rates")
+@require_permission("pricing.manage")
+def current_rates() -> ResponseReturnValue:
+    return container().rate_service.overview()
+
+
+@admin_blueprint.put("/exchange-rates/cad")
+@require_permission("pricing.manage")
+def set_rates() -> ResponseReturnValue:
+    container().rate_service.set_cad(body(CadRatesInput), current_user_id())
+    return "", 204
+
+
+@admin_blueprint.post("/exchange-rates/refresh")
+@require_permission("pricing.manage")
+@limiter.limit("10 per minute")  # each call reads another site
+def refresh_rates() -> ResponseReturnValue:
+    return {"recorded": container().rate_service.refresh(current_user_id())}
+
+
+@admin_blueprint.get("/pricing/categories")
+@require_permission("pricing.manage")
+def category_margins() -> ResponseReturnValue:
+    return {"items": container().pricing_service.category_margins()}
+
+
+@admin_blueprint.put("/categories/<int:category_id>/margin")
+@require_permission("pricing.manage")
+def set_category_margin(category_id: int) -> ResponseReturnValue:
+    container().pricing_service.set_category_margin(
+        category_id, body(CategoryMarginInput).percent, current_user_id()
+    )
+    return "", 204
+
+
+@admin_blueprint.get("/pricing/suggestions")
+@require_permission("pricing.manage")
+def suggestions() -> ResponseReturnValue:
+    return {"items": container().pricing_service.suggestions()}
+
+
+@admin_blueprint.post("/pricing/apply")
+@require_permission("pricing.manage")
+def apply_prices() -> ResponseReturnValue:
+    applied = container().pricing_service.apply_prices(body(PricesInput), current_user_id())
+    return {"applied": applied}
 
 
 @admin_blueprint.post("/pricing/quote")
