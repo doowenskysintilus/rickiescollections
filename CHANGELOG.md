@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.10.0
+
+- Ensembles d'articles : lots virtuels, coffrets physiques, ensembles au choix et cadeaux, à prix fixe
+  ou avec remise, emballage en option et message sur carte. Les box par abonnement restent désactivées.
+- Un coffret physique exige la confirmation écrite de l'assembleur. S'il ne peut plus être assemblé, le
+  paiement est refusé : il n'est jamais envoyé en plusieurs colis à la place.
+- Un seul paiement, une commande par fournisseur. Les commandes avec emballage ou assemblage ne partent
+  jamais par API : les consignes s'affichent dans « Commandes ».
+- Chaque article d'un ensemble est remboursable à sa part exacte du prix.
+- Profil d'emballage par fournisseur, avec source et date : voir `docs/suppliers/PACKAGING.md`.
+- Mise à jour : `alembic upgrade head` (migration 0008), puis `flask seed-packaging`.
+
+## 0.9.0
+
+- Catégorie Maquillage (Teint, Yeux, Lèvres, Accessoires) et options de modèle : teinte, fini,
+  format, formule, carnation. Filtre par teinte, ingrédients sur la fiche produit.
+- Conformité cosmétique : fiche INCI, fabricant, lot, péremption ou durée après ouverture,
+  documents, autorisation par marché (Canada, États-Unis, UE) sur preuves seulement. Un produit
+  sans autorisation pour un pays livré ne peut pas être publié.
+- Adaptateur Cosmetic Wholesale (API officielle, tests simulés seulement). Beauty Dropshipping
+  attend sa documentation ; Jubilee en mode manuel.
+- Retours cosmétiques : état de l'emballage, mauvaise teinte, réaction, périmé, emballage abîmé.
+- Mise à jour : `alembic upgrade head` (migration 0007), puis `flask seed-makeup`.
+  Enregistrez un taux EUR → CAD avant d'importer des articles Cosmetic Wholesale.
+
 ## 0.8.0
 
 - Paiement par Stripe Checkout, commandes, « Mes commandes ». Voir `docs/PAIEMENT.md`.

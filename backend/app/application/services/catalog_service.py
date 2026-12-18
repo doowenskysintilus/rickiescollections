@@ -11,6 +11,7 @@ from app.application.dto.catalog import (
 )
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.cosmetic_service import public_details
 from app.application.services.currency_service import convert, find_rate
 from app.application.services.media_service import SYNCED_ADAPTERS, supplier_of
 from app.application.services.price_view import current_price, on_sale
@@ -19,7 +20,7 @@ from app.application.services.publication_service import (
     withdraw_non_compliant,
 )
 from app.core.exceptions.errors import ApplicationError, NotFoundError
-from app.domain.value_objects.statuses import ProductStatus
+from app.domain.value_objects.statuses import ProductStatus, ProductType
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
     Category,
@@ -153,6 +154,7 @@ class CatalogService:
                 page=query.page,
                 page_size=query.page_size,
                 on_sale=query.on_sale,
+                color=query.color,
             )
             products, total = uow.catalog.search_published(filters)
             return {
@@ -214,6 +216,7 @@ class CatalogService:
                     "texture": variant.texture,
                     "length_inches": variant.length_inches,
                     "color": variant.color,
+                    "attributes": dict(variant.attributes or {}),
                     # Without a recorded rate the price stays in its own currency.
                     "price": str(shown(current_price(variant), rate)),
                     "compare_at_price": str(shown(variant.price, rate))
@@ -240,4 +243,19 @@ class CatalogService:
             ],
             "seo": {"title": product.seo_title, "description": product.seo_description},
             "variants": variants,
+            "cosmetic": CatalogService._cosmetic(uow, product),
         }
+
+    @staticmethod
+    def _cosmetic(uow: UnitOfWork, product: Product) -> dict[str, object] | None:
+        """Documented facts of the supplier item behind the first sellable variant."""
+
+        if product.product_type is not ProductType.MAKEUP:
+            return None
+        for variant in product.variants:
+            if variant.is_active and variant.deleted_at is None:
+                for offer in uow.catalog.active_offers(variant.id):
+                    details = public_details(uow, offer.supplier_product_id)
+                    if details:
+                        return details
+        return None

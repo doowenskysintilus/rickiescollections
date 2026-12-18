@@ -4,9 +4,17 @@ from app.application.dto.suppliers import ReturnInput, ReturnReview
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.services.bundles import KITTING
+from app.domain.services.cosmetics import return_guidance
 from app.domain.services.jewelry import within_claim_window
-from app.domain.value_objects.statuses import OrderStatus, ReturnReason, ReturnStatus
+from app.domain.value_objects.statuses import (
+    OrderStatus,
+    ProductType,
+    ReturnReason,
+    ReturnStatus,
+)
 from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.models.catalog import ProductVariant
 from app.infrastructure.persistence.models.commerce import Order, OrderItem
 from app.infrastructure.persistence.models.fulfillment import (
     ReturnRequest,
@@ -21,6 +29,10 @@ _DAYS = {
     ReturnReason.WRONG_ITEM: "wrong_item_claim_days",
     ReturnReason.LOST: "lost_parcel_claim_days",
     ReturnReason.CHANGE_OF_MIND: "change_of_mind_days",
+    ReturnReason.WRONG_SHADE: "wrong_item_claim_days",
+    ReturnReason.EXPIRED: "defect_claim_days",
+    ReturnReason.DEFECTIVE_PACKAGING: "defect_claim_days",
+    # ADVERSE_REACTION: no supplier deadline is assumed; a person decides.
 }
 
 
@@ -43,10 +55,28 @@ class OrderService:
                 "number": order.number,
                 "status": order.status.value,
                 "currency": order.currency,
+                "shipping_total": str(order.shipping_total),
+                "packaging_total": str(order.packaging_total),
                 "total": str(order.total),
+                "bundles": [
+                    {
+                        "id": plan.id,
+                        "title": plan.title,
+                        "quantity": plan.quantity,
+                        "unit_price": str(plan.unit_price),
+                        "physical": plan.physical,
+                        "parcels": len(plan.parcels),
+                        "packaging": [
+                            p["label"] for p in plan.packaging if p["capability"] not in KITTING
+                        ],
+                        "gift_message": plan.gift_message,
+                    }
+                    for plan in order.bundle_plans
+                ],
                 "items": [
                     {
                         "id": item.id,
+                        "bundle_id": item.bundle_plan_id,
                         "title": item.title,
                         "quantity": item.quantity,
                         "unit_price": str(item.unit_price),
@@ -118,13 +148,21 @@ class OrderService:
                         "id": claim.id,
                         "order_number": order.number if order else "",
                         "item": item.title if item else "",
+                        "bundle": item.bundle_plan.title if item and item.bundle_plan else None,
+                        # A bundle component is refunded at its share of the bundle price.
+                        "refundable": str(item.unit_price * item.quantity) if item else None,
+                        "currency": order.currency if order else None,
                         "reason": claim.reason.value,
                         "description": claim.description,
                         "evidence_urls": claim.evidence_urls,
                         "status": claim.status.value,
                         "within_deadline": claim.within_deadline,
                         "resolution": claim.resolution.value if claim.resolution else None,
+                        "package_state": claim.package_state.value if claim.package_state else None,
                         "supplier_policy": self._policy_text(uow, claim.order_item_id),
+                        "guidance": return_guidance(claim.reason, claim.package_state)
+                        if self._is_makeup(uow, item)
+                        else [],
                     }
                 )
             return sorted(rows, key=lambda r: str(r["status"]) != "REQUESTED")
@@ -158,7 +196,7 @@ class OrderService:
         if part is None:
             return None
         policies = uow.find(SupplierReturnPolicy, supplier_id=part.supplier_id)
-        if not policies:
+        if not policies or reason not in _DAYS:
             return None
         delivered = [s.delivered_at for s in part.shipments if s.delivered_at]
         shipped = [s.shipped_at for s in part.shipments if s.shipped_at]
@@ -178,6 +216,11 @@ class OrderService:
         p = policies[0]
         texts = (p.refund_conditions, p.replacement_conditions, p.required_evidence)
         return " ".join(t for t in texts if t)
+
+    @staticmethod
+    def _is_makeup(uow: UnitOfWork, item: OrderItem | None) -> bool:
+        variant = uow.get(ProductVariant, item.variant_id) if item else None
+        return variant is not None and variant.product.product_type is ProductType.MAKEUP
 
     @staticmethod
     def _part(uow: UnitOfWork, item_id: int) -> SupplierOrder | None:

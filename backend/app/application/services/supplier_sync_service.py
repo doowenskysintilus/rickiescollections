@@ -4,13 +4,20 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 from app.application.dto.suppliers import CatalogImport, ManualProducts, ReturnPolicyInput
-from app.application.interfaces.supplier_adapter import CatalogItem, SupplierError
+from app.application.interfaces.supplier_adapter import (
+    Capability,
+    CatalogItem,
+    SupplierAdapter,
+    SupplierError,
+)
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.cosmetic_service import apply_supplier_ingredients
 from app.application.services.publication_service import withdraw_non_compliant
 from app.application.services.supplier_access import SupplierAccess
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.value_objects.statuses import (
+    IntegrationState,
     ProductStatus,
     ProductType,
     QualityStatus,
@@ -34,8 +41,10 @@ from app.infrastructure.persistence.models.suppliers import (
     SupplierReturnPolicy,
     SupplierSyncLog,
 )
+from app.infrastructure.suppliers.registry import COSMETIC_ADAPTERS
 
 ASSUMED_STOCK = "assumed_stock"
+REPORTED_STOCK = "reported_stock"  # units the supplier's feed reports
 _OPEN = (SupplierOrderStatus.PENDING, SupplierOrderStatus.SUBMITTING)
 _BROKEN = (SupplierOrderStatus.FAILED, SupplierOrderStatus.UNKNOWN)
 _TRACKED = (SupplierOrderStatus.SUBMITTED, SupplierOrderStatus.CONFIRMED)
@@ -139,6 +148,8 @@ class SupplierSyncService:
                 row.verification.status = QualityStatus.PENDING_VERIFICATION
                 row.verification.notes = "The supplier changed the title or material claim."
             assumed = (row.specifications or {}).get(ASSUMED_STOCK)
+            if item.stock_quantity is not None:
+                assumed = None  # a real count replaces the operator's assumption
             row.title = item.title[:300]
             row.external_id = item.product_id[:150]
             row.option_label = item.option_label[:100]
@@ -147,12 +158,19 @@ class SupplierSyncService:
             row.finish = item.finish[:100]
             row.cost, row.currency, row.in_stock = item.cost, item.currency, item.in_stock
             row.image_urls = list(item.image_urls) or row.image_urls
-            row.specifications = dict(item.specifications) | (
-                {ASSUMED_STOCK: assumed} if assumed else {}
+            reported = item.stock_quantity
+            row.specifications = (
+                dict(item.specifications)
+                | ({ASSUMED_STOCK: assumed} if assumed else {})
+                | ({REPORTED_STOCK: str(reported)} if reported is not None else {})
             )
             row.last_synced_at = now
             if row.id is not None:
                 changed += sum(self._refresh(uow, o, row) for o in offers[row.id])
+        uow.flush()
+        for item in items:
+            if item.specifications.get("inci"):
+                apply_supplier_ingredients(uow, known[item.sku], item.specifications["inci"])
         if complete:
             for sku, row in known.items():
                 if sku not in seen:
@@ -163,8 +181,11 @@ class SupplierSyncService:
     @staticmethod
     def _refresh(uow: UnitOfWork, offer: SupplierOffer, row: SupplierProduct) -> bool:
         quantity = 0
-        if row.in_stock:
-            assumed = int((row.specifications or {}).get(ASSUMED_STOCK, "1"))
+        specifications = row.specifications or {}
+        if row.in_stock and REPORTED_STOCK in specifications:
+            quantity = int(specifications[REPORTED_STOCK])
+        elif row.in_stock:
+            assumed = int(specifications.get(ASSUMED_STOCK, "1"))
             quantity = offer.stock_quantity or assumed
         cost = row.cost if row.cost is not None else offer.cost
         if (offer.stock_quantity, offer.cost) == (quantity, cost):
@@ -176,6 +197,7 @@ class SupplierSyncService:
     def import_to_catalog(self, supplier_id: int, data: CatalogImport, actor_id: int) -> int:
         """Creates a DRAFT. Publication still requires images and verified quality."""
 
+        self._check_destinations(supplier_id, data.destination_countries)
         with self._uow() as uow:
             supplier = self._access.require(uow, supplier_id)
             rows = uow.find(SupplierProduct, supplier_id=supplier_id, external_id=data.external_id)
@@ -197,7 +219,7 @@ class SupplierSyncService:
                 title=data.title or rows[0].title[:200],
                 slug=data.slug,
                 description=data.description,
-                product_type=ProductType.JEWELRY,
+                product_type=data.product_type,
             )
             images = data.image_urls or list(rows[0].image_urls or [])
             product.images = [
@@ -217,10 +239,14 @@ class SupplierSyncService:
             uow.add(product)
             uow.flush()
             for row, variant in zip(rows, product.variants, strict=True):
+                reported = (row.specifications or {}).get(REPORTED_STOCK)
                 stock = data.stock_when_available if row.in_stock else 0
-                row.specifications = dict(row.specifications or {}) | {
-                    ASSUMED_STOCK: str(data.stock_when_available)
-                }
+                if reported is not None:
+                    stock = int(reported) if row.in_stock else 0
+                else:
+                    row.specifications = dict(row.specifications or {}) | {
+                        ASSUMED_STOCK: str(data.stock_when_available)
+                    }
                 uow.add(
                     SupplierOffer(
                         variant_id=variant.id,
@@ -232,10 +258,69 @@ class SupplierSyncService:
                         destination_countries=list(data.destination_countries),
                     )
                 )
-                if row.verification is None:
+                if row.verification is None and data.product_type is ProductType.JEWELRY:
                     row.verification = QualityVerification()
             audit.record(uow, actor_id, "product.imported", "product", product.id)
             return product.id
+
+    # -- shipping -------------------------------------------------------------------
+
+    def _shipping_adapter(self, supplier_id: int) -> SupplierAdapter | None:
+        with self._uow() as uow:
+            adapter = self._access.adapter(uow, self._access.require(uow, supplier_id))
+        return adapter if adapter and Capability.SHIPPING_RATES in adapter.capabilities else None
+
+    def _check_destinations(self, supplier_id: int, countries: Sequence[str]) -> None:
+        """A supplier that publishes its shipping countries must list every destination."""
+
+        adapter = self._shipping_adapter(supplier_id)
+        if adapter is None:
+            return  # nothing published: the operator answers for the destinations
+        try:
+            served = adapter.shipping_destinations()
+        except SupplierError as exc:
+            raise ApplicationError("supplier_error", str(exc), status_code=502) from exc
+        refused = sorted(set(countries) - served)
+        if refused:
+            raise ApplicationError(
+                "destination_not_served",
+                f"The supplier does not list these countries: {', '.join(refused)}.",
+                status_code=409,
+            )
+
+    def shipping(self, supplier_id: int) -> dict[str, object]:
+        """The countries the supplier itself publishes, Canada and the US first."""
+
+        adapter = self._shipping_adapter(supplier_id)
+        if adapter is None:
+            return {"published": False, "destinations": [], "CA": None, "US": None}
+        try:
+            served = adapter.shipping_destinations()
+        except SupplierError as exc:
+            raise ApplicationError("supplier_error", str(exc), status_code=502) from exc
+        return {
+            "published": True,
+            "destinations": sorted(served),
+            "CA": "CA" in served,
+            "US": "US" in served,
+        }
+
+    def quote_shipping(self, supplier_id: int, country: str, quantity: int) -> dict[str, object]:
+        adapter = self._shipping_adapter(supplier_id)
+        if adapter is None:
+            raise ApplicationError(
+                "no_shipping_rates", "This supplier publishes no shipping rates.", status_code=409
+            )
+        try:
+            quote = adapter.quote_shipping(country, quantity)
+        except SupplierError as exc:
+            raise ApplicationError("supplier_error", str(exc), status_code=502) from exc
+        return {
+            "country": quote.country,
+            "fee": str(quote.fee),
+            "currency": quote.currency,
+            "parcels": quote.parcels,
+        }
 
     # -- credentials and policy ---------------------------------------------------
 
@@ -300,6 +385,11 @@ class SupplierSyncService:
         else:
             credentials = "MISSING" if missing else "CONFIGURED"
         connection = {None: "NEVER_TESTED", True: "CONNECTED", False: "FAILED"}
+        state = integration_state(
+            adapter, bool(missing), supplier.connection_ok, supplier.last_sync_at is not None
+        )
+        if state is IntegrationState.TESTED:
+            state = IntegrationState.ACTIVE if supplier.is_active else IntegrationState.DISABLED
         products = uow.find(SupplierProduct, supplier_id=supplier.id)
         ids = {p.id for p in products}
         live = {
@@ -318,6 +408,8 @@ class SupplierSyncService:
             "adapter_key": supplier.adapter_key,
             "is_active": supplier.is_active,
             "integration": integration,
+            "state": state.value,
+            "cosmetics": supplier.adapter_key in COSMETIC_ADAPTERS,
             "mode": "AUTOMATIC" if "create_order" in capabilities else "MANUAL_MODE",
             "capabilities": capabilities,
             "credentials": credentials,
@@ -345,6 +437,22 @@ class SupplierSyncService:
                 item_count=count,
             )
         )
+
+
+def integration_state(
+    adapter: SupplierAdapter | None, credentials_missing: bool, connected: bool | None, synced: bool
+) -> IntegrationState:
+    """Never further than what a real call has proven; ACTIVE/DISABLED refine TESTED."""
+
+    if adapter is None:
+        return IntegrationState.MANUAL_MODE
+    if not adapter.capabilities:
+        return IntegrationState(adapter.waiting_for)
+    if credentials_missing:
+        return IntegrationState.WAITING_FOR_ACCESS
+    if not connected:
+        return IntegrationState.CONFIGURED
+    return IntegrationState.TESTED if synced else IntegrationState.CONNECTED
 
 
 def _iso(value: object) -> str | None:

@@ -24,6 +24,18 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 const COUNTRIES: Record<string, string> = { CA: "Canada", US: "États-Unis" };
+const ATTRIBUTES = {
+  shade: "Teinte",
+  finish: "Fini",
+  size: "Format",
+  formulation: "Formule",
+  skin_tone: "Carnation",
+} as const;
+const MARKETS: Record<string, string> = {
+  CA: "Canada",
+  US: "États-Unis",
+  EU: "Union européenne",
+};
 
 export default async function ProductDetailPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -100,6 +112,19 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                         .filter(Boolean)
                         .join(", ")}
                     </p>
+                    {Object.keys(variant.attributes ?? {}).length > 0 && (
+                      <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                        {(Object.keys(ATTRIBUTES) as (keyof typeof ATTRIBUTES)[]).map(
+                          (key) =>
+                            variant.attributes[key] && (
+                              <div key={key} className="flex gap-1">
+                                <dt className="text-muted">{ATTRIBUTES[key]} :</dt>
+                                <dd className="font-medium">{variant.attributes[key]}</dd>
+                              </div>
+                            ),
+                        )}
+                      </dl>
+                    )}
                   </div>
                   <p className="text-xl">
                     <Price
@@ -131,6 +156,47 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
               </li>
             ))}
           </ul>
+
+          {product.cosmetic && (
+            <section aria-labelledby="composition" className="mt-8">
+              <h2 id="composition" className="titre-section">
+                Composition et informations
+              </h2>
+              <dl className="mt-3 space-y-3 text-sm">
+                <div>
+                  <dt className="font-semibold">Ingrédients (INCI)</dt>
+                  <dd className="mt-1 break-words leading-relaxed text-muted">
+                    {product.cosmetic.ingredients || "Liste non communiquée."}
+                  </dd>
+                </div>
+                {product.cosmetic.country_of_manufacture && (
+                  <div className="flex gap-2">
+                    <dt className="font-semibold">Fabriqué en :</dt>
+                    <dd>{product.cosmetic.country_of_manufacture}</dd>
+                  </div>
+                )}
+                {product.cosmetic.period_after_opening_months && (
+                  <div className="flex gap-2">
+                    <dt className="font-semibold">Après ouverture :</dt>
+                    <dd>à utiliser sous {product.cosmetic.period_after_opening_months} mois</dd>
+                  </div>
+                )}
+                {product.cosmetic.approved_markets.length > 0 && (
+                  <div className="flex gap-2">
+                    <dt className="font-semibold">Conformité vérifiée pour :</dt>
+                    <dd>
+                      {product.cosmetic.approved_markets.map((m) => MARKETS[m] ?? m).join(", ")}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <p className="mt-3 text-sm text-muted">
+                En cas d’allergie connue, lisez la liste des ingrédients avant l’achat. Un produit
+                ouvert ou dont l’opercule est retiré n’est pas remis en vente : son retour est examiné au cas
+                par cas.
+              </p>
+            </section>
+          )}
         </div>
       </div>
     </>

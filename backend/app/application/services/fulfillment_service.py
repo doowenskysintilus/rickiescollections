@@ -25,6 +25,7 @@ from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactor
 from app.application.services import audit
 from app.application.services.supplier_access import SupplierAccess
 from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.services.bundles import CARDS
 from app.domain.value_objects.statuses import (
     OrderStatus,
     PaymentStatus,
@@ -142,6 +143,14 @@ class FulfillmentService:
             self._require_payment(uow, order)
             supplier = self._access.require(uow, supplier_order.supplier_id)
             adapter = self._access.adapter(uow, supplier)
+            if packaging_instructions(uow, supplier_order):
+                # shortcut: no adapter can ask for packaging, send these automatically once a
+                # supplier API accepts it. Sent as is, the parts would leave unassembled.
+                supplier_order.last_error = (
+                    "Emballage ou assemblage demandé : passez cette commande à la main "
+                    "avec les consignes."
+                )
+                return supplier_order.status.value
             if (
                 adapter is None
                 or Capability.CREATE_ORDER not in adapter.capabilities
@@ -319,7 +328,7 @@ class FulfillmentService:
                 if state is None:
                     supplier_order.last_error = error
                 else:
-                    supplier_order.last_error = None
+                    supplier_order.last_error = state.note
                     self._apply(uow, supplier_order, state)
         return updated
 
@@ -386,10 +395,13 @@ class FulfillmentService:
                 automatic[supplier_id] = bool(
                     adapter and Capability.CREATE_ORDER in adapter.capabilities
                 )
+            rows = sorted(rows, key=lambda s: s.id, reverse=True)[:200]
+            notes = {s.id: packaging_instructions(uow, s) for s in rows}
             return [
                 {
                     "id": s.id,
-                    "automatic": automatic[s.supplier_id],
+                    "automatic": automatic[s.supplier_id] and not notes[s.id],
+                    "instructions": notes[s.id],
                     "order_number": self._order(uow, s.order_id).number,
                     "supplier": self._access.require(uow, s.supplier_id).name,
                     "status": s.status.value,
@@ -401,7 +413,7 @@ class FulfillmentService:
                     "ship_to": self._order(uow, s.order_id).shipping_address,
                     "tracking": [t.tracking_number for t in s.shipments],
                 }
-                for s in sorted(rows, key=lambda s: s.id, reverse=True)[:200]
+                for s in rows
             ]
 
     # -- helpers --------------------------------------------------------------------
@@ -410,13 +422,15 @@ class FulfillmentService:
     def _lines(uow: UnitOfWork, supplier_order: SupplierOrder) -> list[OrderLine]:
         order = uow.get(Order, supplier_order.order_id)
         offers = {i.id: i.offer_id for i in order.items} if order else {}
-        lines = []
+        # One line per SKU: the same article may be bought alone and inside a bundle.
+        units: dict[str, int] = {}
         for line in supplier_order.items:
             offer = uow.get(SupplierOffer, offers[line.order_item_id])
             if offer is None:
                 raise NotFoundError("Offer", str(offers[line.order_item_id]))
-            lines.append(OrderLine(offer.supplier_product.supplier_sku, line.quantity))
-        return lines
+            sku = offer.supplier_product.supplier_sku
+            units[sku] = units.get(sku, 0) + line.quantity
+        return [OrderLine(sku, quantity) for sku, quantity in units.items()]
 
     def _adapter_for(
         self, uow: UnitOfWork, supplier_order: SupplierOrder
@@ -445,3 +459,32 @@ class FulfillmentService:
             f"Not possible while the supplier order is {supplier_order.status.value}.",
             status_code=409,
         )
+
+
+def packaging_instructions(uow: UnitOfWork, supplier_order: SupplierOrder) -> list[str]:
+    """What the supplier must be told by hand: assembly, packaging and card text."""
+
+    order = uow.get(Order, supplier_order.order_id)
+    if order is None:
+        return []
+    mine = {line.order_item_id for line in supplier_order.items}
+    notes = []
+    for plan in order.bundle_plans:
+        contents = [
+            f"{i.quantity} × {i.title}"
+            for i in order.items
+            if i.bundle_plan_id == plan.id and i.id in mine
+        ]
+        packaging = [p for p in plan.packaging if p["supplier_id"] == supplier_order.supplier_id]
+        if not contents or not (plan.physical or packaging):
+            continue
+        text = f"{plan.quantity} × « {plan.title} » : {', '.join(contents)}."
+        if plan.physical:
+            text += " À assembler dans un seul colis."
+        for option in packaging:
+            details = option["instructions"]
+            text += f" {option['label']} ({details})." if details else f" {option['label']}."
+        if plan.gift_message and any(p["capability"] in CARDS for p in packaging):
+            text += f" Texte de la carte : « {plan.gift_message} »."
+        notes.append(text)
+    return notes

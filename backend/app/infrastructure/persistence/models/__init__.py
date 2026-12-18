@@ -1,6 +1,7 @@
 """Importing this package registers every table on Base.metadata."""
 
 from app.infrastructure.persistence.models import (
+    bundles,
     catalog,
     commerce,
     fulfillment,
@@ -12,6 +13,7 @@ from app.infrastructure.persistence.models import (
 )
 
 __all__ = [
+    "bundles",
     "catalog",
     "commerce",
     "fulfillment",

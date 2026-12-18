@@ -18,7 +18,16 @@ import { getBrands, getCategories, searchProducts } from "@/services/catalog";
 export const metadata: Metadata = { title: "Boutique" };
 
 const PAGE_SIZE = 24;
-const FILTERS = ["q", "category", "brand", "texture", "length", "max_price", "on_sale"] as const;
+const FILTERS = [
+  "q",
+  "category",
+  "brand",
+  "texture",
+  "length",
+  "color",
+  "max_price",
+  "on_sale",
+] as const;
 
 function Select({
   label,
@@ -69,6 +78,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     if (key === "brand") return brands.find((b) => b.slug === value)?.name ?? value;
     if (key === "texture") return TEXTURES.find((t) => t.value === value)?.label ?? value;
     if (key === "length") return `${value} pouces`;
+    if (key === "color") return `Teinte « ${value} »`;
     if (key === "max_price") return `Jusqu’à ${formatMoney(value, currency)}`;
     if (key === "on_sale") return "En promo";
     return `« ${value} »`;
@@ -139,6 +149,20 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                   </option>
                 ))}
               </Select>
+              <div>
+                <label htmlFor="filtre-teinte" className="label">
+                  Teinte ou couleur
+                </label>
+                <input
+                  id="filtre-teinte"
+                  name="color"
+                  autoComplete="off"
+                  defaultValue={params.color}
+                  key={params.color}
+                  placeholder="Rouge, nude…"
+                  className="input"
+                />
+              </div>
               <div className="grid grid-cols-[1fr_6.5rem] gap-3">
                 <div>
                   <label htmlFor="filtre-prix" className="label">

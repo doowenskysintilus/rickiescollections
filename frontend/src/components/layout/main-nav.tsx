@@ -51,7 +51,7 @@ export function DesktopNav({ links }: { links: NavLink[] }) {
             <Link
               href={link.href}
               aria-current={isCurrent(link.href) ? "page" : undefined}
-              className="block rounded-control px-3 py-2 text-[0.9375rem] font-semibold text-muted transition-colors hover:text-ink aria-[current=page]:text-prune"
+              className="block rounded-control px-2 py-2 text-[0.9375rem] lg:px-3 font-semibold text-muted transition-colors hover:text-ink aria-[current=page]:text-prune"
             >
               {link.label}
             </Link>

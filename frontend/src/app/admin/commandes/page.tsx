@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { orderAction, reviewReturn } from "@/features/admin/supplier-actions";
+import { formatMoney } from "@/lib/format";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requirePermission } from "@/services/session";
@@ -17,6 +18,7 @@ interface Part {
   order_number: string;
   supplier: string;
   automatic: boolean;
+  instructions: string[];
   status: string;
   external_order_id: string | null;
   payment_url: string | null;
@@ -30,13 +32,24 @@ interface Claim {
   id: number;
   order_number: string;
   item: string;
+  bundle: string | null;
+  refundable: string | null;
+  currency: string | null;
   reason: string;
   description: string;
   status: string;
   within_deadline: boolean | null;
   resolution: string | null;
   supplier_policy: string;
+  package_state?: "UNOPENED" | "OPENED" | "SEAL_BROKEN" | null;
+  guidance?: string[];
 }
+
+const PACKAGE = {
+  UNOPENED: "Non ouvert",
+  OPENED: "Ouvert",
+  SEAL_BROKEN: "Opercule retiré",
+};
 
 const STATUS: Record<string, string> = {
   PENDING: "À envoyer",
@@ -55,6 +68,10 @@ const REASON: Record<string, string> = {
   WRONG_ITEM: "Mauvais article",
   LOST: "Colis perdu",
   CHANGE_OF_MIND: "Changement d’avis",
+  WRONG_SHADE: "Mauvaise teinte",
+  ADVERSE_REACTION: "Réaction cutanée",
+  EXPIRED: "Produit périmé",
+  DEFECTIVE_PACKAGING: "Emballage défectueux",
 };
 
 function Hidden({ part, action }: { part: Part; action: string }) {
@@ -104,6 +121,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                 <p className="break-words text-sm text-muted">
                   {Object.values(part.ship_to).join(", ")}
                 </p>
+                {part.instructions.length > 0 && (
+                  <div className="mt-3 rounded-control bg-alerte-pale p-3 text-sm text-alerte">
+                    <p className="font-semibold">Consignes à transmettre au fournisseur</p>
+                    <ul className="mt-1 list-disc space-y-1 break-words pl-5">
+                      {part.instructions.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {part.external_order_id && (
                   <p className="text-sm text-muted">Référence : {part.external_order_id}</p>
                 )}
@@ -196,7 +223,21 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
           <li key={claim.id} className="card p-5 text-sm">
             <p className="font-semibold">
               {claim.order_number} · {claim.item} · {REASON[claim.reason]}
+              {claim.package_state && ` · ${PACKAGE[claim.package_state]}`}
             </p>
+            {claim.refundable && claim.currency && (
+              <p className="mt-1">
+                Montant payé : {formatMoney(claim.refundable, claim.currency)}
+                {claim.bundle && ` (part de l’ensemble « ${claim.bundle} », sans l’emballage)`}
+              </p>
+            )}
+            {claim.guidance && claim.guidance.length > 0 && (
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-muted">
+                {claim.guidance.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            )}
             <p className="mt-1 break-words">{claim.description}</p>
             <p className="mt-1 text-muted">
               {claim.within_deadline === null

@@ -52,7 +52,7 @@ os.environ.update(
 from app.application.dto import catalog as dto  # noqa: E402
 from app.application.dto.commerce import SaleInput, SellerRegistration  # noqa: E402
 from app.application.dto.suppliers import ManualProducts  # noqa: E402
-from app.cli import create_admin_user, seed_jewelry  # noqa: E402
+from app.cli import create_admin_user, seed_jewelry, seed_makeup, seed_packaging  # noqa: E402
 from app.core.application import create_app  # noqa: E402
 from app.domain.value_objects.statuses import OrderStatus, PaymentStatus  # noqa: E402
 from app.infrastructure.persistence.models.commerce import Order, OrderItem  # noqa: E402
@@ -184,6 +184,9 @@ def seed(app) -> None:
         if slug == "meches-ondulees":
             services.sale_service.set_sale(variant, SaleInput(sale_price="99.00"), actor)
     seed_jewelry_demo(services, actor)
+    with services.database.session() as session:
+        seed_packaging(session)
+        seed_makeup(session)  # categories and suppliers only: no fictitious cosmetic is sold
 
 
 def seed_jewelry_demo(services, actor: int) -> None:

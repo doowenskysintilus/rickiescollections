@@ -77,6 +77,7 @@ export async function importProduct(form: FormData) {
       external_id: text(form, "external_id"),
       brand_id: id(form, "brand_id"),
       category_id: id(form, "category_id"),
+      product_type: text(form, "product_type") || "JEWELRY",
       slug: text(form, "slug"),
       price: decimal(form, "price"),
       shipping_cost: decimal(form, "shipping_cost"),
@@ -104,6 +105,52 @@ export async function reviewQuality(form: FormData) {
   const result = await api(`/admin/supplier-products/${id(form, "item_id")}/verification`, {
     method: "PUT",
     body: { status: text(form, "status") },
+  });
+  back(supplierPage(form), result);
+}
+
+export async function saveCosmeticProfile(form: FormData) {
+  const months = text(form, "period_after_opening_months");
+  const body = {
+    ...Object.fromEntries(
+      [
+        "inci",
+        "manufacturer",
+        "batch_number",
+        "responsible_person",
+        "labeling",
+        "claims",
+        "handling_notes",
+      ].map((name) => [name, text(form, name)]),
+    ),
+    country_of_manufacture: text(form, "country_of_manufacture").toUpperCase(),
+    expires_on: text(form, "expires_on") || null,
+    period_after_opening_months: months ? Number(months) : null,
+    restricted_shipping: form.get("restricted_shipping") === "on",
+  };
+  const result = await api(`/admin/supplier-products/${id(form, "item_id")}/cosmetic-profile`, {
+    method: "PUT",
+    body,
+  });
+  back(supplierPage(form), result);
+}
+
+export async function addCosmeticDocument(form: FormData) {
+  const result = await api(`/admin/supplier-products/${id(form, "item_id")}/cosmetic-documents`, {
+    method: "POST",
+    body: {
+      kind: text(form, "kind"),
+      reference: text(form, "reference"),
+      issued_on: text(form, "issued_on") || null,
+    },
+  });
+  back(supplierPage(form), result);
+}
+
+export async function reviewMarket(form: FormData) {
+  const result = await api(`/admin/supplier-products/${id(form, "item_id")}/market-review`, {
+    method: "PUT",
+    body: { market: text(form, "market"), status: text(form, "status"), notes: text(form, "notes") },
   });
   back(supplierPage(form), result);
 }
@@ -146,6 +193,7 @@ export async function requestReturn(form: FormData) {
       order_item_id: id(form, "order_item_id"),
       reason: text(form, "reason"),
       description: text(form, "description"),
+      package_state: text(form, "package_state") || null,
     },
   });
   back(`/compte/commandes/${encodeURIComponent(text(form, "number"))}`, result);

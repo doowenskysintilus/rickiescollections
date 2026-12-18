@@ -7,6 +7,7 @@ import { BagIcon, UserIcon } from "@/components/ui/icons";
 
 const SHOP_LINKS: NavLink[] = [
   { href: "/produits", label: "Boutique" },
+  { href: "/ensembles", label: "Ensembles" },
   { href: "/marques", label: "Marques" },
   { href: "/produits?on_sale=true", label: "Promos" },
 ];
@@ -28,11 +29,11 @@ export function SiteHeader({
   return (
     <header className="entete sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
       <ScrollFlag />
-      <div className="container-page flex h-16 items-center gap-2 md:h-[4.5rem] md:gap-6">
+      <div className="container-page flex h-16 items-center gap-2 md:h-[4.5rem] md:gap-2 lg:gap-6">
         <Link
           href="/"
           translate="no"
-          className="mr-auto whitespace-nowrap font-display text-xl font-bold tracking-tight text-ebene md:mr-4"
+          className="mr-auto whitespace-nowrap font-display text-xl font-bold tracking-tight text-ebene md:mr-0 lg:mr-4"
         >
           Rickie <span className="font-medium text-or-fonce">Collection</span>
         </Link>
@@ -57,7 +58,7 @@ export function SiteHeader({
           <Link href="/panier" className="btn btn-ghost btn-sm !text-ink">
             <BagIcon />
             <span className="sr-only">Panier ({cartCount})</span>
-            <span aria-hidden="true" className="hidden sm:inline">
+            <span aria-hidden="true" className="hidden sm:inline md:hidden lg:inline">
               Panier
             </span>
             <span

@@ -1,12 +1,25 @@
 """Validated inputs for supplier operations, quality review, fulfillment and returns."""
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
-from app.application.dto.catalog import Amount, Country, Currency, HttpUrl, Input, Slug
+from app.application.dto.catalog import (
+    Amount,
+    Country,
+    Currency,
+    HttpUrl,
+    Input,
+    Slug,
+    SupplierCurrency,
+)
 from app.domain.value_objects.statuses import (
+    CosmeticDocumentKind,
+    Market,
+    MarketReviewStatus,
+    PackageState,
+    ProductType,
     QualityDocumentKind,
     QualityStatus,
     ReturnReason,
@@ -23,7 +36,7 @@ class ManualProduct(Input):
     title: str = Field(min_length=1, max_length=300)
     option_label: str = Field(default="", max_length=100)
     cost: Amount
-    currency: Currency
+    currency: SupplierCurrency
     in_stock: bool = True
     material_claim: str = Field(default="", max_length=100)
     finish: str = Field(default="", max_length=100)
@@ -44,6 +57,7 @@ class CatalogImport(Input):
     external_id: str = Field(min_length=1, max_length=150)
     brand_id: int
     category_id: int
+    product_type: Literal[ProductType.JEWELRY, ProductType.MAKEUP] = ProductType.JEWELRY
     slug: Slug
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str = Field(default="", max_length=20000)
@@ -66,6 +80,39 @@ class QualityDocumentInput(Input):
 class QualityReview(Input):
     status: QualityStatus
     notes: str = Field(default="", max_length=500)
+
+
+class CosmeticProfileInput(Input):
+    """Only what documents say. Leave a field empty rather than guessing it."""
+
+    inci: str = Field(default="", max_length=10000)
+    manufacturer: str = Field(default="", max_length=200)
+    country_of_manufacture: str = Field(default="", pattern=r"^([A-Z]{2})?$")
+    batch_number: str = Field(default="", max_length=100)
+    expires_on: date | None = None
+    period_after_opening_months: int | None = Field(default=None, ge=1, le=120)
+    responsible_person: str = Field(default="", max_length=300)
+    labeling: str = Field(default="", max_length=5000)
+    claims: str = Field(default="", max_length=5000)
+    restricted_shipping: bool = False
+    handling_notes: str = Field(default="", max_length=500)
+
+
+class CosmeticDocumentInput(Input):
+    kind: CosmeticDocumentKind
+    reference: str = Field(min_length=1, max_length=500)
+    issued_on: date | None = None
+
+
+class MarketReviewInput(Input):
+    market: Market
+    status: MarketReviewStatus
+    notes: str = Field(default="", max_length=500)
+
+
+class ShippingQuoteQuery(Input):
+    country: str = Field(pattern=r"^[A-Z]{2}$")
+    quantity: int = Field(default=1, ge=1, le=500)
 
 
 class ManualSubmission(Input):
@@ -96,6 +143,7 @@ class ReturnInput(Input):
     reason: ReturnReason
     description: str = Field(default="", max_length=1000)
     evidence_urls: list[HttpUrl] = Field(default_factory=list, max_length=8)
+    package_state: PackageState | None = None  # cosmetics: unopened, opened, seal broken
 
 
 class ReturnReview(Input):

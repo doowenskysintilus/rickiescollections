@@ -27,6 +27,14 @@ and beat must run: they send paid orders (every 5 minutes), read tracking (30 mi
 synchronise catalogs (daily). Supplier keys go in `.env` or the dashboard, never in Git. Keep
 `CREDENTIAL_ENCRYPTION_KEY` stable and backed up, or stored keys become unreadable.
 
+## Makeup suppliers
+
+After upgrading: `alembic upgrade head` (0008), then `flask seed-packaging` (advertised packaging,
+nothing confirmed: see `docs/suppliers/PACKAGING.md`) and `flask seed-makeup` (categories and the
+three suppliers, all disabled). Set `COSMETIC_WHOLESALE_TOKEN` only once the account is approved,
+subscribed and its wallet funded. Cosmetic Wholesale bills in EUR: record an EUR to CAD exchange
+rate first. See `docs/suppliers/COSMETIC_WHOLESALE.md`.
+
 ## Photos et vidéos
 
 - `MEDIA_ROOT` (défaut `data/media`) doit être un volume persistant, sauvegardé avec la base de données.

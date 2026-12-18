@@ -1,11 +1,17 @@
 """Operator commands: seed roles and create the first administrator."""
 
+from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+
 import click
 from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from werkzeug.security import generate_password_hash
 
+from app.domain.value_objects.statuses import PackagingCapability, PackagingStatus
+from app.infrastructure.persistence.models.bundles import SupplierPackagingOption
 from app.infrastructure.persistence.models.catalog import Category
 from app.infrastructure.persistence.models.identity import Permission, Role, User
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierReturnPolicy
@@ -20,7 +26,7 @@ PERMISSIONS = {
     "users.manage": "Manage accounts and roles",
     "sellers.manage": "Manage sellers and the commission rate",
     "orders.manage": "Follow supplier orders and decide returns",
-    "quality.verify": "Review jewelry quality evidence",
+    "quality.verify": "Review jewelry quality and cosmetic compliance evidence",
 }
 ROLES = {
     "admin": tuple(PERMISSIONS),
@@ -73,9 +79,60 @@ _PIECES = {
 JEWELRY_SUPPLIERS = ("branvas", "merryshine", "mynsu")
 
 
-def seed_jewelry(session: Session) -> None:
-    """Idempotent. Suppliers start disabled: none is connected until tested."""
+MAKEUP_CATEGORIES = {
+    "maquillage-teint": (
+        "Teint",
+        {
+            "fond-de-teint": "Fond de teint",
+            "correcteur": "Correcteur",
+            "poudre": "Poudre",
+            "blush": "Blush",
+            "poudre-bronzante": "Poudre bronzante",
+            "enlumineur": "Enlumineur",
+            "base": "Base de teint",
+            "spray-fixateur": "Spray fixateur",
+        },
+    ),
+    "maquillage-yeux": (
+        "Yeux",
+        {
+            "mascara": "Mascara",
+            "eyeliner": "Eyeliner",
+            "palettes": "Palettes de fards",
+            "sourcils": "Sourcils",
+            "faux-cils": "Faux cils",
+        },
+    ),
+    "maquillage-levres": (
+        "Lèvres",
+        {
+            "rouge-a-levres": "Rouge à lèvres",
+            "gloss": "Gloss",
+            "crayon": "Crayon à lèvres",
+            "baume": "Baume à lèvres",
+            "huile": "Huile à lèvres",
+        },
+    ),
+    "maquillage-outils": (
+        "Accessoires de maquillage",
+        {
+            "pinceaux": "Pinceaux",
+            "eponges": "Éponges",
+            "applicateurs": "Applicateurs",
+            "miroirs": "Miroirs",
+            "trousses": "Trousses",
+        },
+    ),
+}
+# code: display name. The adapter key is the code.
+MAKEUP_SUPPLIERS = {
+    "cosmeticwholesale": "Cosmetic Wholesale",
+    "beautydropshipping": "Beauty Dropshipping",
+    "jubilee": "Jubilee",  # no public API: manual mode
+}
 
+
+def _categories(session: Session) -> Callable[[str, str, Category | None], Category]:
     categories = {c.slug: c for c in session.scalars(select(Category))}
 
     def category(slug: str, name: str, parent: Category | None) -> Category:
@@ -87,23 +144,45 @@ def seed_jewelry(session: Session) -> None:
             session.flush()
         return categories[slug]
 
+    return category
+
+
+def _suppliers(session: Session, names: dict[str, str]) -> dict[str, Supplier]:
+    """Suppliers start disabled: none is connected until a real call succeeds."""
+
+    suppliers = {s.code: s for s in session.scalars(select(Supplier))}
+    for code, name in names.items():
+        if code not in suppliers:
+            suppliers[code] = Supplier(name=name, code=code, adapter_key=code, is_active=False)
+            session.add(suppliers[code])
+    session.flush()
+    return suppliers
+
+
+def seed_makeup(session: Session) -> None:
+    """Idempotent. No return policy is seeded: none of these suppliers publishes one."""
+
+    category = _categories(session)
+    root = category("maquillage", "Maquillage", None)
+    for slug, (name, children) in MAKEUP_CATEGORIES.items():
+        family = category(slug, name, root)
+        for child, label in children.items():
+            category(f"{slug}-{child}", label, family)
+    _suppliers(session, MAKEUP_SUPPLIERS)
+
+
+def seed_jewelry(session: Session) -> None:
+    """Idempotent. Suppliers start disabled: none is connected until tested."""
+
+    category = _categories(session)
     root = category("bijoux", "Bijoux", None)
     for slug, (name, pieces) in JEWELRY_CATEGORIES.items():
         family = category(slug, name, root)
         for piece in pieces.split():
             category(f"{slug}-{piece}", _PIECES[piece], family)
 
-    suppliers = {s.code: s for s in session.scalars(select(Supplier))}
-    for code in JEWELRY_SUPPLIERS:
-        if code not in suppliers:
-            suppliers[code] = Supplier(
-                name=code.capitalize() if code != "mynsu" else "MYNSU",
-                code=code,
-                adapter_key=code,
-                is_active=False,
-            )
-            session.add(suppliers[code])
-    session.flush()
+    names = {code: code.capitalize() for code in JEWELRY_SUPPLIERS} | {"mynsu": "MYNSU"}
+    suppliers = _suppliers(session, names)
 
     mynsu = suppliers["mynsu"].id
     if not session.scalar(
@@ -125,12 +204,104 @@ def seed_jewelry(session: Session) -> None:
         )
 
 
+_BRANVAS = "https://branvas.com/"
+_MYNSU = "https://mynsujewelry.com/pages/custom-packaging"
+_MYNSU_FACTS = "https://mynsujewelry.com/pages/partner-program-facts"
+_CJ = "https://cjdropshipping.com/customPackaging"
+PACKAGING_READ_ON = date(2026, 12, 18)
+# What each supplier's own site says, and nothing more: see docs/suppliers/PACKAGING.md.
+# No supplier mentions assembling several products, so no row says so.
+ADVERTISED_PACKAGING: dict[str, dict[str, dict[str, object]]] = {
+    "branvas": {
+        "CUSTOM_LOGO_PACKAGING": {"source_url": _BRANVAS, "production_days": 5},
+        "BRANDED_GIFT_BOX": {
+            "source_url": _BRANVAS,
+            "production_days": 5,
+            "evidence": "Boîte tiroir au logo, comprise dans l'abonnement.",
+        },
+        "CUSTOM_OUTER_PACKAGING": {"source_url": _BRANVAS, "production_days": 5},
+        "THANK_YOU_CARDS": {"source_url": _BRANVAS},
+        "CUSTOM_INSERTS": {
+            "source_url": "https://branvas.com/pricing",
+            "evidence": "Abonnement VIP seulement (149 $ US par mois).",
+        },
+        "BLIND_DROPSHIPPING": {"source_url": _BRANVAS},
+    },
+    "mynsu": {
+        capability: {
+            "source_url": _MYNSU,
+            "minimum_quantity": 10,
+            "unit_price": Decimal("6.99"),
+            "setup_fee": Decimal("49.99"),
+            "production_days": 15,
+            "materials": "Cuir synthétique, coque en plastique",
+            "colors": "Bordeaux, champagne, marine, vert foncé, brun",
+            "api_supported": True,
+            "evidence": "4,99 à 6,99 $ US la boîte selon le modèle (prix maximum retenu). "
+            "Minimum 10 par couleur, frais de 49,99 $ US par modèle et par série.",
+        }
+        for capability in ("CUSTOM_LOGO_PACKAGING", "BRANDED_GIFT_BOX")
+    }
+    | {
+        "CUSTOM_INSERTS": {
+            "source_url": _MYNSU_FACTS,
+            "evidence": "Nos propres cartes glissées dans le colis. Montant des frais non publié.",
+        },
+        "BLIND_DROPSHIPPING": {"source_url": _MYNSU_FACTS},
+    },
+    "cjdropshipping": {
+        capability: {
+            "source_url": _CJ,
+            "minimum_quantity": 1,
+            "evidence": "Emballage relié au produit dans le portail CJ. Prix non publiés.",
+        }
+        for capability in ("CUSTOM_LOGO_PACKAGING", "CUSTOM_OUTER_PACKAGING")
+    },
+}
+
+
+def seed_packaging(session: Session) -> None:
+    """Idempotent. Never touches an existing row: the team may have confirmed or refused it."""
+
+    names = {"branvas": "Branvas", "mynsu": "MYNSU", "cjdropshipping": "CJdropshipping"}
+    suppliers = _suppliers(session, names)
+    known = {
+        (o.supplier_id, o.capability.value)
+        for o in session.scalars(select(SupplierPackagingOption))
+    }
+    for code, options in ADVERTISED_PACKAGING.items():
+        supplier_id = suppliers[code].id
+        for capability, facts in options.items():
+            if (supplier_id, capability) not in known:
+                session.add(
+                    SupplierPackagingOption(
+                        supplier_id=supplier_id,
+                        capability=PackagingCapability(capability),
+                        status=PackagingStatus.ADVERTISED,
+                        verified_on=PACKAGING_READ_ON,
+                        **facts,
+                    )
+                )
+
+
 def register_commands(app: Flask) -> None:
+    @app.cli.command("seed-packaging")
+    def seed_packaging_command() -> None:
+        with app.extensions["container"].database.session() as session:
+            seed_packaging(session)
+        click.echo("Supplier packaging profiles are up to date.")
+
     @app.cli.command("seed-jewelry")
     def seed_jewelry_command() -> None:
         with app.extensions["container"].database.session() as session:
             seed_jewelry(session)
         click.echo("Jewelry categories and suppliers are up to date.")
+
+    @app.cli.command("seed-makeup")
+    def seed_makeup_command() -> None:
+        with app.extensions["container"].database.session() as session:
+            seed_makeup(session)
+        click.echo("Makeup categories and suppliers are up to date.")
 
     @app.cli.command("seed-rbac")
     def seed_command() -> None:

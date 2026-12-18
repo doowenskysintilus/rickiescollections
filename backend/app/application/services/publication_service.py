@@ -4,14 +4,25 @@ from datetime import date
 
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.services import audit
+from app.domain.services.cosmetics import CosmeticFacts, medical_claims, publication_gaps
 from app.domain.services.publication import (
     Authorization,
     OfferView,
     PublicationCandidate,
     publication_violations,
 )
-from app.domain.value_objects.statuses import ProductStatus, ProductType, QualityStatus
+from app.domain.value_objects.statuses import (
+    Market,
+    MarketReviewStatus,
+    ProductStatus,
+    ProductType,
+    QualityStatus,
+)
 from app.infrastructure.persistence.models.catalog import Product
+from app.infrastructure.persistence.models.suppliers import (
+    CosmeticMarketReview,
+    CosmeticProfile,
+)
 
 
 def violations_for(uow: UnitOfWork, product: Product) -> list[str]:
@@ -34,7 +45,60 @@ def violations_for(uow: UnitOfWork, product: Product) -> list[str]:
         ],
         unverified_items=_unverified(uow, product),
     )
-    return publication_violations(candidate, date.today())
+    return publication_violations(candidate, date.today()) + _cosmetic_gaps(uow, product)
+
+
+def facts_for(uow: UnitOfWork, supplier_product_id: int) -> CosmeticFacts | None:
+    rows = uow.find(CosmeticProfile, supplier_product_id=supplier_product_id)
+    if not rows:
+        return None
+    p = rows[0]
+    return CosmeticFacts(
+        inci=p.inci,
+        manufacturer=p.manufacturer,
+        country_of_manufacture=p.country_of_manufacture,
+        expires_on=p.expires_on,
+        period_after_opening_months=p.period_after_opening_months,
+        responsible_person=p.responsible_person,
+        labeling=p.labeling,
+        claims=p.claims,
+    )
+
+
+def market_statuses(uow: UnitOfWork, supplier_product_id: int) -> dict[Market, MarketReviewStatus]:
+    reviews = uow.find(CosmeticMarketReview, supplier_product_id=supplier_product_id)
+    return {r.market: r.status for r in reviews}
+
+
+def _cosmetic_gaps(uow: UnitOfWork, product: Product) -> list[str]:
+    """Makeup: every item that could ship needs a complete record and an approved market."""
+
+    if product.product_type is not ProductType.MAKEUP:
+        return []
+    gaps = medical_claims(product.title, product.description)
+    found = [f"Unsupported medical claim in the product text: {word}." for word in gaps]
+    seen = set()
+    for variant in product.variants:
+        if not variant.is_active or variant.deleted_at is not None:
+            continue
+        for offer in uow.catalog.active_offers(variant.id):
+            item = offer.supplier_product
+            if item.id in seen:
+                continue
+            seen.add(item.id)
+            approved = [
+                market
+                for market, status in market_statuses(uow, item.id).items()
+                if status is MarketReviewStatus.APPROVED
+            ]
+            found += publication_gaps(
+                item.supplier_sku,
+                facts_for(uow, item.id),
+                approved,
+                offer.destination_countries,
+                date.today(),
+            )
+    return found
 
 
 def _unverified(uow: UnitOfWork, product: Product) -> list[str]:

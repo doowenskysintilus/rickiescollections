@@ -35,7 +35,8 @@ DEFAULT_BASE_URL = "https://api.mynsujewelry.com/trade"
 LIST_LIMIT = 50
 MAX_BODY_BYTES = 8 * 1024 * 1024
 
-Transport = Callable[[str, str, bytes | None], tuple[int, bytes]]
+# (method, url, body) or, for adapters that authenticate by header, a fourth argument.
+Transport = Callable[..., tuple[int, bytes]]
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -43,11 +44,15 @@ class _NoRedirect(HTTPRedirectHandler):
         return None  # following one could send the token to another host
 
 
-def urllib_transport(method: str, url: str, body: bytes | None) -> tuple[int, bytes]:
+def urllib_transport(
+    method: str, url: str, body: bytes | None, headers: Mapping[str, str] | None = None
+) -> tuple[int, bytes]:
     request = Request(url, data=body, method=method)  # noqa: S310 - https enforced below
     request.add_header("Accept", "application/json")
     if body is not None:
         request.add_header("Content-Type", "application/json")
+    for name, value in (headers or {}).items():
+        request.add_header(name, value)
     try:
         with build_opener(_NoRedirect).open(request, timeout=30) as response:
             return response.status, response.read(MAX_BODY_BYTES)

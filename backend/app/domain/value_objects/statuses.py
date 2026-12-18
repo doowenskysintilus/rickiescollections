@@ -22,6 +22,7 @@ class ProductType(StrEnum):
     ACCESSORY = "ACCESSORY"
     STYLING_TOOL = "STYLING_TOOL"
     JEWELRY = "JEWELRY"
+    MAKEUP = "MAKEUP"
 
 
 class ProductStatus(StrEnum):
@@ -108,6 +109,55 @@ class ReturnReason(StrEnum):
     DAMAGED = "DAMAGED"
     LOST = "LOST"
     CHANGE_OF_MIND = "CHANGE_OF_MIND"
+    # Cosmetics
+    WRONG_SHADE = "WRONG_SHADE"
+    ADVERSE_REACTION = "ADVERSE_REACTION"
+    EXPIRED = "EXPIRED"
+    DEFECTIVE_PACKAGING = "DEFECTIVE_PACKAGING"
+
+
+class PackageState(StrEnum):
+    """Condition of a returned cosmetic, as the customer declares it."""
+
+    UNOPENED = "UNOPENED"
+    OPENED = "OPENED"
+    SEAL_BROKEN = "SEAL_BROKEN"
+
+
+class Market(StrEnum):
+    US = "US"
+    CA = "CA"
+    EU = "EU"
+
+
+class MarketReviewStatus(StrEnum):
+    """A person's decision for one market, made on recorded evidence only."""
+
+    PENDING_REVIEW = "PENDING_REVIEW"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
+class CosmeticDocumentKind(StrEnum):
+    SAFETY_ASSESSMENT = "SAFETY_ASSESSMENT"  # safety substantiation / EU CPSR
+    PRODUCT_INFORMATION_FILE = "PRODUCT_INFORMATION_FILE"  # EU PIF
+    CPNP_NOTIFICATION = "CPNP_NOTIFICATION"  # EU portal notification
+    HEALTH_CANADA_NOTIFICATION = "HEALTH_CANADA_NOTIFICATION"  # Cosmetic Notification Form
+    FDA_PRODUCT_LISTING = "FDA_PRODUCT_LISTING"  # MoCRA product listing
+    LABEL_ARTWORK = "LABEL_ARTWORK"
+    CERTIFICATE_OF_ANALYSIS = "CERTIFICATE_OF_ANALYSIS"
+    SUPPLIER_DECLARATION = "SUPPLIER_DECLARATION"  # recorded, never sufficient alone
+
+
+class IntegrationState(StrEnum):
+    WAITING_FOR_ACCESS = "WAITING_FOR_ACCESS"
+    WAITING_FOR_DOCUMENTATION = "WAITING_FOR_DOCUMENTATION"
+    CONFIGURED = "CONFIGURED"
+    CONNECTED = "CONNECTED"
+    TESTED = "TESTED"
+    ACTIVE = "ACTIVE"
+    MANUAL_MODE = "MANUAL_MODE"
+    DISABLED = "DISABLED"
 
 
 class ReturnStatus(StrEnum):
@@ -119,3 +169,43 @@ class ReturnStatus(StrEnum):
 class ReturnResolution(StrEnum):
     REFUND = "REFUND"
     REPLACEMENT = "REPLACEMENT"
+
+
+class BundleType(StrEnum):
+    SINGLE_SUPPLIER_PHYSICAL_BUNDLE = "SINGLE_SUPPLIER_PHYSICAL_BUNDLE"
+    MULTI_SUPPLIER_VIRTUAL_BUNDLE = "MULTI_SUPPLIER_VIRTUAL_BUNDLE"
+    CUSTOMIZABLE_BUNDLE = "CUSTOMIZABLE_BUNDLE"
+    GIFT_SET = "GIFT_SET"
+    SUBSCRIPTION_BOX = "SUBSCRIPTION_BOX"  # never activated until fulfillment is validated
+
+
+class BundleStatus(StrEnum):
+    DRAFT = "DRAFT"
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+
+
+class BundlePricing(StrEnum):
+    FIXED = "FIXED"
+    PERCENT_OFF = "PERCENT_OFF"
+
+
+class PackagingCapability(StrEnum):
+    CUSTOM_LOGO_PACKAGING = "CUSTOM_LOGO_PACKAGING"
+    BRANDED_GIFT_BOX = "BRANDED_GIFT_BOX"
+    CUSTOM_INSERTS = "CUSTOM_INSERTS"
+    THANK_YOU_CARDS = "THANK_YOU_CARDS"
+    CUSTOM_POUCHES = "CUSTOM_POUCHES"
+    PRODUCT_ENGRAVING = "PRODUCT_ENGRAVING"
+    KIT_ASSEMBLY = "KIT_ASSEMBLY"
+    MULTI_PRODUCT_KITTING = "MULTI_PRODUCT_KITTING"
+    BLIND_DROPSHIPPING = "BLIND_DROPSHIPPING"
+    CUSTOM_OUTER_PACKAGING = "CUSTOM_OUTER_PACKAGING"
+
+
+class PackagingStatus(StrEnum):
+    """Only CONFIRMED (the supplier said so to us, in writing) may be sold."""
+
+    ADVERTISED = "ADVERTISED"  # read on the supplier's site
+    CONFIRMED = "CONFIRMED"
+    NOT_OFFERED = "NOT_OFFERED"

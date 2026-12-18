@@ -4,8 +4,16 @@ from collections.abc import Mapping
 
 from app.application.interfaces.supplier_adapter import SupplierAdapter
 from app.core.config.settings import Settings
+from app.infrastructure.suppliers.cosmeticwholesale import CosmeticWholesaleAdapter
 from app.infrastructure.suppliers.mynsu import MynsuAdapter, Transport, urllib_transport
-from app.infrastructure.suppliers.pending import BranvasAdapter, MerryshineAdapter
+from app.infrastructure.suppliers.pending import (
+    BeautyDropshippingAdapter,
+    BranvasAdapter,
+    MerryshineAdapter,
+)
+
+# Suppliers whose items need a cosmetic compliance record (INCI, markets...).
+COSMETIC_ADAPTERS = frozenset({"cosmeticwholesale", "beautydropshipping", "jubilee"})
 
 
 class AdapterRegistry:
@@ -14,19 +22,26 @@ class AdapterRegistry:
         self.transport = transport
 
     def environment_credentials(self, adapter_key: str) -> dict[str, str]:
-        if adapter_key != "mynsu":
-            return {}
-        values = {"cid": self._settings.mynsu_cid, "tok": self._settings.mynsu_token}
+        settings = self._settings
+        values = {
+            "mynsu": {"cid": settings.mynsu_cid, "tok": settings.mynsu_token},
+            "cosmeticwholesale": {"token": settings.cosmetic_wholesale_token},
+        }.get(adapter_key, {})
         return {k: v.get_secret_value() for k, v in values.items() if v.get_secret_value()}
 
     def build(self, adapter_key: str, stored: Mapping[str, str]) -> SupplierAdapter | None:
-        """None for a supplier without any integration: it is purely manual."""
+        """None for a supplier without any integration (Jubilee): it is purely manual."""
 
         credentials = {**self.environment_credentials(adapter_key), **stored}
         if adapter_key == "mynsu":
             return MynsuAdapter(credentials, self._settings.mynsu_api_base_url, self.transport)
-        if adapter_key == "branvas":
-            return BranvasAdapter()
-        if adapter_key == "merryshine":
-            return MerryshineAdapter()
-        return None
+        if adapter_key == "cosmeticwholesale":
+            return CosmeticWholesaleAdapter(
+                credentials, self._settings.cosmetic_wholesale_api_base_url, self.transport
+            )
+        pending: dict[str, type[SupplierAdapter]] = {
+            "branvas": BranvasAdapter,
+            "merryshine": MerryshineAdapter,
+            "beautydropshipping": BeautyDropshippingAdapter,
+        }
+        return pending[adapter_key]() if adapter_key in pending else None

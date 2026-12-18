@@ -42,11 +42,12 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
     api<Config>("/checkout/config"),
     api<Profile>("/account/profile"),
   ]);
-  if (!cart || cart.items.length === 0) redirect("/panier");
+  if (!cart || cart.items.length + cart.bundles.length === 0) redirect("/panier");
   if (!config.ok) return <Notice code={config.code} />;
   const shipping = config.data.shipping[currency];
   const total = (Number(cart.subtotal) + Number(shipping)).toFixed(2);
-  const ready = config.data.available && cart.items.every((line) => line.available);
+  const ready =
+    config.data.available && [...cart.items, ...cart.bundles].every((line) => line.available);
   const referrer = await referrerName();
   const name = profile.ok
     ? `${profile.data.first_name} ${profile.data.last_name}`.trim()
@@ -131,6 +132,20 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
                 <span className="min-w-0">
                   {line.quantity} × {line.title}
                   {!line.available && <span className="text-danger"> (indisponible)</span>}
+                </span>
+                <span className="tabular-nums">{formatMoney(line.line_total, currency)}</span>
+              </li>
+            ))}
+            {cart.bundles.map((line) => (
+              <li key={`ensemble-${line.id}`} className="flex justify-between gap-3">
+                <span className="min-w-0">
+                  {line.quantity} × {line.title}
+                  {!line.available && <span className="text-danger"> (indisponible)</span>}
+                  <span className="block text-muted">
+                    {line.physical
+                      ? "Un seul colis assemblé"
+                      : "Plusieurs colis et dates de livraison possibles"}
+                  </span>
                 </span>
                 <span className="tabular-nums">{formatMoney(line.line_total, currency)}</span>
               </li>

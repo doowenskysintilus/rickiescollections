@@ -25,6 +25,8 @@ docker compose up --build     # applies migrations, then starts API, worker and 
 docker compose exec backend flask --app app.main:create_app seed-rbac
 docker compose exec backend flask --app app.main:create_app create-admin
 docker compose exec backend flask --app app.main:create_app seed-jewelry   # categories, suppliers
+docker compose exec backend flask --app app.main:create_app seed-makeup    # makeup categories, suppliers
+docker compose exec backend flask --app app.main:create_app seed-packaging # advertised supplier packaging
 ```
 
 API: <http://localhost:5000/api/v1> (`/openapi.json`, `/health/ready`).

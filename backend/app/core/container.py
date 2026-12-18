@@ -9,9 +9,11 @@ from app.application.interfaces.health import ReadinessProbe
 from app.application.services.account_service import AccountService
 from app.application.services.auth_service import AuthService
 from app.application.services.brand_service import BrandService
+from app.application.services.bundle_service import BundleService
 from app.application.services.cart_service import CartService
 from app.application.services.catalog_service import CatalogService
 from app.application.services.checkout_service import CheckoutService
+from app.application.services.cosmetic_service import CosmeticService
 from app.application.services.fulfillment_service import FulfillmentService
 from app.application.services.health_service import HealthService
 from app.application.services.media_service import MediaService
@@ -47,10 +49,12 @@ class Container:
     user_admin_service: UserAdminService
     sale_service: SaleService
     cart_service: CartService
+    bundle_service: BundleService
     account_service: AccountService
     seller_service: SellerService
     supplier_sync_service: SupplierSyncService
     quality_service: QualityService
+    cosmetic_service: CosmeticService
     fulfillment_service: FulfillmentService
     order_service: OrderService
     adapters: AdapterRegistry
@@ -88,6 +92,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
     adapters = AdapterRegistry(settings)
     access = SupplierAccess(CredentialCipher(settings), adapters)
     cart_service = CartService(uow)
+    fees = FeeSchedule(settings.payment_fee_rate, settings.payment_fee_fixed)
     checkout_service = CheckoutService(
         uow,
         cart_service,
@@ -120,11 +125,11 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
                 for kind in settings.parse_csv(settings.jewelry_required_documents)
             ],
         ),
+        cosmetic_service=CosmeticService(uow),
         fulfillment_service=FulfillmentService(uow, access),
         order_service=OrderService(uow),
         adapters=adapters,
         media_service=MediaService(uow, build_media_store(settings)),
-        pricing_service=PricingService(
-            uow, FeeSchedule(settings.payment_fee_rate, settings.payment_fee_fixed)
-        ),
+        pricing_service=PricingService(uow, fees),
+        bundle_service=BundleService(uow, fees),
     )

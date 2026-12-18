@@ -9,29 +9,55 @@ Rules:
 import logging
 import secrets
 import time
+from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
 from app.application.dto.commerce import CheckoutInput
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.availability import ranked_offers
+from app.application.services.bundle_rules import (
+    Line,
+    assembly_option,
+    bundle_price,
+    chosen_lines,
+    chosen_packaging,
+    gaps,
+    packaging_price,
+    packers,
+    worth,
+)
 from app.application.services.cart_service import CartService
 from app.application.services.currency_service import convert, require_rate
 from app.application.services.price_view import current_price
 from app.application.services.seller_service import DEFAULT_COMMISSION
 from app.core.exceptions.errors import ApplicationError, NotFoundError
-from app.domain.value_objects.statuses import OrderStatus, PaymentStatus
+from app.domain.services.bundles import allocate
+from app.domain.value_objects.statuses import BundleStatus, OrderStatus, PaymentStatus
 from app.infrastructure.payments.stripe_gateway import (
     CheckoutLine,
     CheckoutSession,
     StripeGateway,
 )
 from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.models.bundles import (
+    Bundle,
+    BundlePackaging,
+    SupplierPackagingOption,
+)
 from app.infrastructure.persistence.models.catalog import ProductVariant
-from app.infrastructure.persistence.models.commerce import Cart, Order, OrderItem
+from app.infrastructure.persistence.models.commerce import (
+    BundleFulfillmentPlan,
+    Cart,
+    CartBundle,
+    Order,
+    OrderItem,
+)
 from app.infrastructure.persistence.models.identity import Customer
 from app.infrastructure.persistence.models.payments import Payment
-from app.infrastructure.persistence.models.suppliers import Supplier, SupplierOffer
+from app.infrastructure.persistence.models.suppliers import SupplierOffer
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +70,27 @@ CREATING_FOR = timedelta(minutes=2)
 
 def cents(amount: Decimal) -> int:
     return int((amount * 100).to_integral_value())
+
+
+@dataclass(slots=True)
+class _Entry:
+    """One bundle of the cart, checked and waiting for its stock."""
+
+    cart_line: CartBundle
+    bundle: Bundle
+    lines: list[Line]
+    packaging: list[BundlePackaging]
+    offers: dict[int, SupplierOffer]  # by position in `lines`
+
+
+@dataclass(frozen=True, slots=True)
+class _Need:
+    variant: ProductVariant
+    units: int
+    supplier_id: int | None = None
+    prefer: Collection[int] = ()
+    entry: _Entry | None = None
+    position: int = 0
 
 
 class CheckoutService:
@@ -97,7 +144,13 @@ class CheckoutService:
             lines = [
                 CheckoutLine(item.title, cents(item.unit_price), item.quantity)
                 for item in order.items
+                if item.bundle_plan is None
             ]
+            for plan in order.bundle_plans:
+                lines.append(CheckoutLine(plan.title, cents(plan.unit_price), plan.quantity))
+                if plan.packaging_price:
+                    label = f"Emballage : {plan.title}"
+                    lines.append(CheckoutLine(label, cents(plan.packaging_price), plan.quantity))
             if order.shipping_total:
                 lines.append(CheckoutLine("Livraison", cents(order.shipping_total), 1))
             order_id, number, currency = order.id, order.number, order.currency
@@ -152,33 +205,51 @@ class CheckoutService:
         data: CheckoutInput,
     ) -> Order:
         cart = self._carts.resolve(uow, token, user_id)
-        if not cart or not cart.items:
+        if not cart or not (cart.items or cart.bundles):
             raise ApplicationError("empty_cart", "The cart is empty.", status_code=409)
+        unavailable = ApplicationError(
+            "insufficient_stock",
+            "An item is not available in that quantity for this destination.",
+            status_code=409,
+        )
+        needs = []
+        for line in cart.items:
+            variant, _ = self._carts.sellable(uow, line.variant_id)
+            if variant is None:
+                raise unavailable
+            needs.append(_Need(variant, line.quantity))
+        entries = [self._check_bundle(uow, line, data.country) for line in cart.bundles]
+        for entry in entries:
+            needs += [
+                _Need(
+                    part.variant,
+                    part.units * entry.cart_line.quantity,
+                    entry.bundle.assembly_supplier_id,
+                    packers(entry.packaging),
+                    entry,
+                    position,
+                )
+                for position, part in enumerate(entry.lines)
+            ]
         items: list[OrderItem] = []
         # Same locking order for every customer, so two checkouts cannot block each other.
-        for line in sorted(cart.items, key=lambda i: i.variant_id):
-            variant, _ = self._carts.sellable(uow, line.variant_id)
-            offer = self._reserve(uow, variant, line.quantity, data.country) if variant else None
-            if variant is None or offer is None:
-                raise ApplicationError(
-                    "insufficient_stock",
-                    "An item is not available in that quantity for this destination.",
-                    status_code=409,
-                )
-            rate = require_rate(uow, variant.currency, data.currency)
-            items.append(
-                OrderItem(
-                    variant_id=variant.id,
-                    offer_id=offer.id,
-                    sku=variant.sku,
-                    title=f"{variant.product.title} ({variant.name})",
-                    quantity=line.quantity,
-                    unit_price=convert(current_price(variant), rate),
-                    unit_cost=offer.cost,
-                    cost_currency=offer.currency,
-                )
-            )
+        for need in sorted(needs, key=lambda n: n.variant.id):
+            offer = self._reserve(uow, need, data.country)
+            if offer is None:
+                raise unavailable
+            if need.entry:
+                need.entry.offers[need.position] = offer
+                continue
+            rate = require_rate(uow, need.variant.currency, data.currency)
+            price = convert(current_price(need.variant), rate)
+            items.append(self._item(need.variant, offer, need.units, price))
+        plans = []
+        for entry in entries:
+            plan, parts = self._plan(uow, entry, data.currency)
+            plans.append(plan)
+            items += parts
         subtotal = sum((i.unit_price * i.quantity for i in items), Decimal("0.00"))
+        packaging = sum((p.packaging_price * p.quantity for p in plans), Decimal("0.00"))
         shipping = self._shipping[data.currency]
         order = Order(
             number=f"RC-{secrets.token_hex(5).upper()}",
@@ -186,10 +257,12 @@ class CheckoutService:
             currency=data.currency,
             subtotal=subtotal,
             shipping_total=shipping,
-            total=subtotal + shipping,
+            packaging_total=packaging,
+            total=subtotal + packaging + shipping,
             shipping_address=data.address(),
             idempotency_key=data.request_key,
             items=items,
+            bundle_plans=plans,
         )
         self._attribute(uow, order, user_id, data.seller_slug)
         uow.add(order)
@@ -197,20 +270,109 @@ class CheckoutService:
         audit.record(uow, user_id, "order.created", "order", order.id)
         return order
 
-    def _reserve(
-        self, uow: UnitOfWork, variant: ProductVariant, quantity: int, country: str
-    ) -> SupplierOffer | None:
-        def preference(offer: SupplierOffer) -> tuple[bool, int, Decimal, int]:
-            supplier = uow.get(Supplier, offer.supplier_product.supplier_id)
-            priority = supplier.routing_priority if supplier else 0
-            return (not offer.is_preferred, priority, offer.cost, offer.id)
+    @staticmethod
+    def _check_bundle(uow: UnitOfWork, line: CartBundle, country: str) -> _Entry:
+        """A physical bundle that can no longer be assembled is refused, never sent in parts."""
 
-        for candidate in sorted(uow.catalog.active_offers(variant.id), key=preference):
-            if country not in candidate.destination_countries:
-                continue
+        bundle = uow.get(Bundle, line.bundle_id)
+        if bundle and bundle.status is BundleStatus.ACTIVE and not gaps(uow, bundle):
+            lines = chosen_lines(uow, bundle, line.variant_ids)
+            packaging = chosen_packaging(bundle, line.packaging_ids)
+            if lines and packaging is not None and country in bundle.destination_countries:
+                return _Entry(line, bundle, lines, packaging, {})
+        raise ApplicationError(
+            "bundle_unavailable",
+            "A bundle can no longer be prepared as configured.",
+            status_code=409,
+        )
+
+    @staticmethod
+    def _item(
+        variant: ProductVariant,
+        offer: SupplierOffer,
+        quantity: int,
+        price: Decimal,
+        plan: BundleFulfillmentPlan | None = None,
+    ) -> OrderItem:
+        return OrderItem(
+            variant_id=variant.id,
+            offer_id=offer.id,
+            sku=variant.sku,
+            title=f"{variant.product.title} ({variant.name})",
+            quantity=quantity,
+            unit_price=price,
+            unit_cost=offer.cost,
+            cost_currency=offer.currency,
+            bundle_plan=plan,
+        )
+
+    def _plan(
+        self, uow: UnitOfWork, entry: _Entry, currency: str
+    ) -> tuple[BundleFulfillmentPlan, list[OrderItem]]:
+        """The preparation snapshot, and the components priced so that they add up exactly."""
+
+        bundle, quantity = entry.bundle, entry.cart_line.quantity
+        offers = [entry.offers[position] for position in range(len(entry.lines))]
+        units = [part.units * quantity for part in entry.lines]
+        parcels: dict[int, list[dict[str, object]]] = {}
+        for part, offer, count in zip(entry.lines, offers, units, strict=True):
+            parcels.setdefault(offer.supplier_product.supplier_id, []).append(
+                {
+                    "sku": part.variant.sku,
+                    "quantity": count,
+                    "supplier_shipping": str(offer.shipping_cost * count),
+                    "currency": offer.currency,
+                }
+            )
+        if not packers(entry.packaging) <= set(parcels):
+            raise ApplicationError(
+                "bundle_unavailable",
+                "The chosen packaging cannot be applied to this order.",
+                status_code=409,
+            )
+        rate = require_rate(uow, bundle.currency, currency)
+        packaging = [
+            _packaging_snapshot(row.option, row.label, convert(row.price, rate))
+            for row in entry.packaging
+        ]
+        if kitting := assembly_option(uow, bundle):
+            packaging.append(_packaging_snapshot(kitting, "Assemblage", Decimal("0.00")))
+        price = bundle_price(uow, bundle, entry.lines, currency)
+        plan = BundleFulfillmentPlan(
+            bundle_id=bundle.id,
+            cart_bundle_id=entry.cart_line.id,
+            title=bundle.title,
+            quantity=quantity,
+            unit_price=price,
+            packaging_price=packaging_price(uow, bundle, entry.packaging, currency),
+            assembly_supplier_id=bundle.assembly_supplier_id,
+            physical=bundle.assembly_supplier_id is not None,
+            parcels=[
+                {"supplier_id": supplier_id, "lines": lines}
+                for supplier_id, lines in parcels.items()
+            ],
+            packaging=packaging,
+            gift_message=entry.cart_line.gift_message,
+        )
+        shares = allocate(
+            price * quantity,
+            list(zip(worth(uow, entry.lines, currency), units, strict=True)),
+        )
+        return plan, [
+            self._item(part.variant, offer, count, unit_price, plan)
+            for part, offer, split in zip(entry.lines, offers, shares, strict=True)
+            for count, unit_price in split
+        ]
+
+    @staticmethod
+    def _reserve(uow: UnitOfWork, need: _Need, country: str) -> SupplierOffer | None:
+        for candidate in ranked_offers(
+            uow, need.variant.id, country, need.supplier_id, need.prefer
+        ):
             offer = uow.lock(SupplierOffer, candidate.id)
-            if offer and offer.stock_quantity >= quantity:
-                offer.stock_quantity -= quantity
+            if offer and offer.stock_quantity >= need.units:
+                offer.stock_quantity -= need.units
+                uow.flush()  # the same offer may be locked, hence re-read, for a bundle
                 return offer
         return None
 
@@ -358,11 +520,34 @@ class CheckoutService:
 
     @staticmethod
     def _empty_cart(uow: UnitOfWork, order: Order) -> None:
-        bought = {item.variant_id: item.quantity for item in order.items}
+        bought = {
+            item.variant_id: item.quantity for item in order.items if item.bundle_plan_id is None
+        }
+        bundles = {plan.cart_bundle_id: plan.quantity for plan in order.bundle_plans}
         for cart in uow.find(Cart, customer_id=order.customer_id):
+            for entry in list(cart.bundles):
+                rest = entry.quantity - bundles.get(entry.id, 0)
+                if rest <= 0:
+                    cart.bundles.remove(entry)
+                else:
+                    entry.quantity = rest
             for line in list(cart.items):
                 left = line.quantity - bought.get(line.variant_id, 0)
                 if left <= 0:
                     cart.items.remove(line)
                 else:
                     line.quantity = left
+
+
+def _packaging_snapshot(
+    option: SupplierPackagingOption, label: str, price: Decimal
+) -> dict[str, object]:
+    return {
+        "supplier_id": option.supplier_id,
+        "capability": option.capability.value,
+        "label": label,
+        "price": str(price),
+        "cost": str(option.unit_price or Decimal("0.00")),
+        "cost_currency": option.currency,
+        "instructions": option.instructions,
+    }

@@ -6,6 +6,7 @@ from sqlalchemy import JSON, CheckConstraint, DateTime, Index, Integer, String, 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.value_objects.statuses import (
+    PackageState,
     ReturnReason,
     ReturnResolution,
     ReturnStatus,
@@ -97,6 +98,10 @@ class ReturnRequest(IdMixin, TimestampMixin, Base):
     reason: Mapped[ReturnReason] = mapped_column(enum_type(ReturnReason, "return_reason"))
     description: Mapped[str] = mapped_column(String(1000), default="")
     evidence_urls: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Cosmetics only: declared condition of the item (hygiene seal).
+    package_state: Mapped[PackageState | None] = mapped_column(
+        enum_type(PackageState, "package_state"), nullable=True
+    )
     status: Mapped[ReturnStatus] = mapped_column(
         enum_type(ReturnStatus, "return_status"), default=ReturnStatus.REQUESTED
     )

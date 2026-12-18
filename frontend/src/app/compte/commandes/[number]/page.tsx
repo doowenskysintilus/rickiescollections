@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { DeliveryNote } from "@/components/bundles/delivery-note";
 import { PageHeader } from "@/components/layout/page-header";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -18,8 +19,21 @@ interface CustomerOrder {
   status: string;
   currency: string;
   total: string;
+  shipping_total: string;
+  packaging_total: string;
+  bundles: {
+    id: number;
+    title: string;
+    quantity: number;
+    unit_price: string;
+    physical: boolean;
+    parcels: number;
+    packaging: string[];
+    gift_message: string;
+  }[];
   items: {
     id: number;
+    bundle_id: number | null;
     title: string;
     quantity: number;
     unit_price: string;
@@ -73,6 +87,31 @@ export default async function OrderPage({
       </PageHeader>
       <Notice code={m} />
 
+      {order.bundles.map((bundle) => (
+        <section key={bundle.id} className="card mb-6 p-5 text-sm">
+          <h2 className="titre-section">
+            {bundle.quantity} × {bundle.title}
+          </h2>
+          <p className="mt-1 text-muted">{formatMoney(bundle.unit_price, order.currency)} chacun</p>
+          <ul className="mt-2 list-disc pl-5">
+            {order.items
+              .filter((item) => item.bundle_id === bundle.id)
+              .map((item) => (
+                <li key={item.id}>
+                  {item.quantity} × {item.title}
+                </li>
+              ))}
+          </ul>
+          {bundle.packaging.length > 0 && (
+            <p className="mt-2">Emballage : {bundle.packaging.join(", ")}</p>
+          )}
+          {bundle.gift_message && (
+            <p className="mt-1 break-words">Carte : « {bundle.gift_message} »</p>
+          )}
+          <DeliveryNote physical={bundle.physical} maxParcels={bundle.parcels} className="mt-3" />
+        </section>
+      ))}
+
       <h2 className="titre-section mb-3">Colis</h2>
       {order.shipments.length === 0 && (
         <p className="card p-5 text-sm text-muted">Aucun colis expédié pour le moment.</p>
@@ -104,6 +143,10 @@ export default async function OrderPage({
             <p className="font-semibold">
               {item.quantity} × {item.title}
             </p>
+            <p className="text-muted">
+              {formatMoney(item.unit_price, order.currency)} l’unité
+              {item.bundle_id && " (part du prix de l’ensemble)"}
+            </p>
             {item.return_status ? (
               <p className="badge mt-2">{RETURN[item.return_status]}</p>
             ) : (
@@ -120,6 +163,19 @@ export default async function OrderPage({
                       <option value="WRONG_ITEM">Mauvais article</option>
                       <option value="LOST">Colis jamais reçu</option>
                       <option value="CHANGE_OF_MIND">J’ai changé d’avis</option>
+                      <option value="WRONG_SHADE">Mauvaise teinte (maquillage)</option>
+                      <option value="ADVERSE_REACTION">Réaction cutanée (maquillage)</option>
+                      <option value="EXPIRED">Produit périmé</option>
+                      <option value="DEFECTIVE_PACKAGING">Emballage défectueux</option>
+                    </select>
+                  </label>
+                  <label className="block font-semibold">
+                    État de l’emballage (cosmétiques)
+                    <select name="package_state" className="input mt-1">
+                      <option value="">Non concerné</option>
+                      <option value="UNOPENED">Jamais ouvert</option>
+                      <option value="SEAL_BROKEN">Opercule retiré</option>
+                      <option value="OPENED">Ouvert ou utilisé</option>
                     </select>
                   </label>
                   <label className="block font-semibold">

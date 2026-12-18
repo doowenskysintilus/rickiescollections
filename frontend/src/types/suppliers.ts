@@ -4,6 +4,16 @@ export interface SupplierCard {
   code: string;
   is_active: boolean;
   integration: "IMPLEMENTED" | "WAITING_FOR_SUPPLIER_ACCESS" | "MANUAL_ONLY";
+  state:
+    | "WAITING_FOR_ACCESS"
+    | "WAITING_FOR_DOCUMENTATION"
+    | "CONFIGURED"
+    | "CONNECTED"
+    | "TESTED"
+    | "ACTIVE"
+    | "MANUAL_MODE"
+    | "DISABLED";
+  cosmetics: boolean;
   mode: "AUTOMATIC" | "MANUAL_MODE";
   capabilities: string[];
   credentials: "CONFIGURED" | "MISSING" | "NOT_APPLICABLE";
@@ -42,4 +52,38 @@ export interface SupplierItem {
   status: "PENDING_VERIFICATION" | "DOCUMENTATION_RECEIVED" | "VERIFIED" | "REJECTED";
   missing_evidence: string[];
   documents: { kind: string; reference: string }[];
+}
+
+export type MarketCode = "US" | "CA" | "EU";
+
+export interface CosmeticProfile {
+  inci: string;
+  manufacturer: string;
+  country_of_manufacture: string;
+  batch_number: string;
+  expires_on: string | null;
+  period_after_opening_months: number | null;
+  responsible_person: string;
+  labeling: string;
+  claims: string;
+  restricted_shipping: boolean;
+  handling_notes: string;
+}
+
+export interface CosmeticItem {
+  id: number;
+  sku: string;
+  title: string;
+  profile: CosmeticProfile | null;
+  gaps: string[];
+  documents: { kind: string; reference: string; issued_on: string | null }[];
+  markets: Record<MarketCode, { status: "PENDING_REVIEW" | "APPROVED" | "REJECTED"; notes: string; missing: string[] }>;
+  eligibility: string[];
+}
+
+export interface SupplierShipping {
+  published: boolean;
+  destinations: string[];
+  CA: boolean | null;
+  US: boolean | null;
 }

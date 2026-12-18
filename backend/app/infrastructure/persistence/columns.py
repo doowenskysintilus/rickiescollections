@@ -34,8 +34,15 @@ def enum_type(enum_class: type[StrEnum], name: str) -> Enum:
     )
 
 
-def currency_check(column: str = "currency") -> CheckConstraint:
-    return CheckConstraint(f"{column} IN ('CAD', 'USD')", name=f"{column}_supported")
+def currency_check(
+    column: str = "currency", allowed: tuple[str, ...] = ("CAD", "USD")
+) -> CheckConstraint:
+    listed = ", ".join(f"'{code}'" for code in allowed)
+    return CheckConstraint(f"{column} IN ({listed})", name=f"{column}_supported")
+
+
+# Suppliers may bill in EUR; customers still pay in CAD or USD.
+SUPPLIER_CURRENCIES = ("CAD", "USD", "EUR")
 
 
 def fk(

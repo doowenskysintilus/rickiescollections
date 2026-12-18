@@ -26,6 +26,7 @@ class Capability(StrEnum):
     FIND_ORDER = "find_order_by_reference"
     CANCEL_ORDER = "cancel_order"
     WEBHOOK = "handle_webhook"
+    SHIPPING_RATES = "get_shipping_rates"
 
 
 class SupplierError(Exception):
@@ -66,6 +67,16 @@ class CatalogItem:
     description: str = ""
     image_urls: Sequence[str] = ()
     specifications: Mapping[str, str] = field(default_factory=dict)
+    # Units the supplier reports; None when it only says in stock or not.
+    stock_quantity: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ShippingQuote:
+    country: str
+    fee: Decimal
+    currency: str
+    parcels: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +117,7 @@ class OrderState:
     cancelled: bool = False
     parcels: Sequence[Parcel] = ()
     fully_shipped: bool = False
+    note: str | None = None  # shown to operators, e.g. why the supplier holds the order
 
 
 class SupplierAdapter:
@@ -115,6 +127,8 @@ class SupplierAdapter:
     capabilities: frozenset[Capability] = frozenset()
     credential_names: tuple[str, ...] = ()
     unsupported_reason = "The supplier does not document this operation."
+    # For an adapter without capabilities: what is still missing from the supplier.
+    waiting_for = "WAITING_FOR_ACCESS"
 
     def _unsupported(self, capability: Capability) -> UnsupportedOperation:
         return UnsupportedOperation(f"{self.key}: {capability} — {self.unsupported_reason}")
@@ -171,3 +185,11 @@ class SupplierAdapter:
 
     def handle_webhook(self, headers: Mapping[str, str], payload: bytes) -> None:
         raise self._unsupported(Capability.WEBHOOK)
+
+    def shipping_destinations(self) -> set[str]:
+        """ISO country codes the supplier says it ships to."""
+
+        raise self._unsupported(Capability.SHIPPING_RATES)
+
+    def quote_shipping(self, country: str, quantity: int) -> ShippingQuote:
+        raise self._unsupported(Capability.SHIPPING_RATES)

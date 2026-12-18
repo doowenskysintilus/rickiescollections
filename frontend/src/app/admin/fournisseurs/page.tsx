@@ -23,7 +23,7 @@ export default async function SuppliersPage() {
       {items.length === 0 ? (
         <EmptyState
           title="Aucun fournisseur"
-          detail="Lancez la commande « flask seed-jewelry » pour ajouter les fournisseurs de bijoux."
+          detail="Lancez la commande « flask seed-jewelry » (bijoux) ou « flask seed-makeup » (maquillage) pour ajouter les fournisseurs."
         />
       ) : (
         <ul className="cascade space-y-4">

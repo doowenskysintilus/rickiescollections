@@ -13,6 +13,7 @@ class BranvasAdapter(SupplierAdapter):
 
     key = "branvas"
     unsupported_reason = "Waiting for Branvas's official API documentation and account access."
+    waiting_for = "WAITING_FOR_DOCUMENTATION"
 
 
 class MerryshineAdapter(SupplierAdapter):
@@ -21,3 +22,14 @@ class MerryshineAdapter(SupplierAdapter):
 
     key = "merryshine"
     unsupported_reason = "Waiting for Merryshine's partnership approval and API manual."
+
+
+class BeautyDropshippingAdapter(SupplierAdapter):
+    """https://beauty-dropshipping.com/ advertises an API (product data, order submission) for
+    approved accounts, with a 100 EUR minimum aggregate order and European warehouses. As of
+    2026-12-18 it publishes no base URL, endpoint, authentication scheme, shipping country list
+    or return policy: an account and the documentation must be requested through its form."""
+
+    key = "beautydropshipping"
+    unsupported_reason = "Waiting for Beauty Dropshipping's account approval and API documentation."
+    waiting_for = "WAITING_FOR_DOCUMENTATION"

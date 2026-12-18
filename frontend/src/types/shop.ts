@@ -18,10 +18,27 @@ export interface CartLine {
   available: boolean;
 }
 
+export interface CartBundle {
+  id: number;
+  title: string;
+  slug: string;
+  image_url: string | null;
+  physical: boolean;
+  quantity: number;
+  contents: string[];
+  packaging: string[];
+  gift_message: string;
+  unit_price: string;
+  packaging_price: string;
+  line_total: string;
+  available: boolean;
+}
+
 export interface Cart {
   token: string | null;
   currency: string;
   items: CartLine[];
+  bundles: CartBundle[];
   subtotal: string;
   count: number;
 }

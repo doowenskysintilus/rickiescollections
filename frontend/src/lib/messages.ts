@@ -18,7 +18,9 @@ const MESSAGES: Record<string, string> = {
   supplier_error: "Le fournisseur n’a pas répondu correctement. Consultez le journal.",
   supplier_disabled: "Activez d’abord le fournisseur.",
   already_imported: "Ce modèle est déjà dans le catalogue.",
-  evidence_missing: "Il manque une preuve pour marquer cet article vérifié.",
+  evidence_missing: "Il manque une preuve pour valider cet article (voir les éléments manquants).",
+  destination_not_served: "Le fournisseur ne livre pas l’un des pays cochés.",
+  no_shipping_rates: "Ce fournisseur ne publie pas de frais de port.",
   payment_not_confirmed: "Aucun paiement confirmé pour cette commande.",
   invalid_status: "Action impossible dans l’état actuel de la commande.",
   manual_reconciliation: "Vérifiez cette commande directement auprès du fournisseur.",
@@ -38,6 +40,13 @@ const MESSAGES: Record<string, string> = {
   payment_cancelled: "Paiement interrompu. Votre panier est conservé.",
   checkout_in_progress: "Un paiement est déjà en préparation. Réessayez dans deux minutes.",
   empty_cart: "Votre panier est vide.",
+  bundle_incomplete: "Cet ensemble ne peut pas encore être vendu : voir les points à régler.",
+  bundle_unavailable:
+    "Un ensemble de votre panier ne peut plus être préparé comme prévu. Retirez-le ou modifiez-le.",
+  invalid_bundle_choice: "Choisissez un article pour chaque emplacement.",
+  card_required: "Ajoutez une carte pour y écrire un message.",
+  invalid_packaging:
+    "Vérifiez l’emballage : preuve écrite pour « Confirmé », page du fournisseur pour « Annoncé », date passée.",
   ok: "Enregistré.",
 };
 

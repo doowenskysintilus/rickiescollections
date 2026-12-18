@@ -24,3 +24,28 @@ export async function setQuantity(form: FormData) {
   });
   redirect(result.ok ? "/panier" : `/panier?m=${result.code}`);
 }
+
+export async function addBundleToCart(form: FormData) {
+  const result = await api<Cart>("/cart/bundles", {
+    method: "POST",
+    body: {
+      bundle_id: Number(form.get("bundle_id")),
+      variant_ids: form.getAll("variant_ids").map(Number),
+      packaging_ids: form.getAll("packaging_ids").map(Number),
+      gift_message: String(form.get("gift_message") ?? "").trim(),
+    },
+  });
+  if (!result.ok) {
+    redirect(`/ensembles/${encodeURIComponent(String(form.get("slug")))}?m=${result.code}`);
+  }
+  if (result.data.token) (await cookies()).set(CART, result.data.token, LONG_OPTIONS);
+  redirect("/panier");
+}
+
+export async function setBundleQuantity(form: FormData) {
+  const result = await api(`/cart/bundles/${Number(form.get("line_id"))}`, {
+    method: "PUT",
+    body: { quantity: Number(form.get("quantity")) },
+  });
+  redirect(result.ok ? "/panier" : `/panier?m=${result.code}`);
+}

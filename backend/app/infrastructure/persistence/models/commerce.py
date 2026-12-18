@@ -38,6 +38,9 @@ class Cart(IdMixin, TimestampMixin, Base):
     session_token: Mapped[str] = mapped_column(String(64), unique=True)
     currency: Mapped[str] = mapped_column(String(3), default="CAD")
     items: Mapped[list["CartItem"]] = relationship(cascade="all, delete-orphan")
+    bundles: Mapped[list["CartBundle"]] = relationship(
+        cascade="all, delete-orphan", order_by="CartBundle.id"
+    )
 
 
 class CartItem(IdMixin, TimestampMixin, Base):
@@ -50,6 +53,20 @@ class CartItem(IdMixin, TimestampMixin, Base):
     cart_id: Mapped[int] = fk("carts.id", ondelete="CASCADE")
     variant_id: Mapped[int] = fk("product_variants.id", ondelete="CASCADE")
     quantity: Mapped[int] = mapped_column(Integer)
+
+
+class CartBundle(IdMixin, TimestampMixin, Base):
+    """One configured bundle. Its price and availability are recomputed on every read."""
+
+    __tablename__ = "cart_bundles"
+    __table_args__ = (CheckConstraint("quantity > 0", name="quantity_positive"),)
+
+    cart_id: Mapped[int] = fk("carts.id", ondelete="CASCADE")
+    bundle_id: Mapped[int] = fk("bundles.id", ondelete="CASCADE")
+    quantity: Mapped[int] = mapped_column(Integer)
+    variant_ids: Mapped[list[int]] = mapped_column(JSON, default=list)  # one per bundle item
+    packaging_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    gift_message: Mapped[str] = mapped_column(String(300), default="")
 
 
 class Promotion(IdMixin, TimestampMixin, Base):
@@ -88,6 +105,7 @@ class Order(IdMixin, TimestampMixin, Base):
     subtotal: Mapped[Decimal] = money()
     discount_total: Mapped[Decimal] = money(default=Decimal("0.00"))
     shipping_total: Mapped[Decimal] = money(default=Decimal("0.00"))
+    packaging_total: Mapped[Decimal] = money(default=Decimal("0.00"))
     tax_total: Mapped[Decimal] = money(default=Decimal("0.00"))
     total: Mapped[Decimal] = money()
     shipping_address: Mapped[dict[str, str]] = mapped_column(JSON)
@@ -99,6 +117,9 @@ class Order(IdMixin, TimestampMixin, Base):
     commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     commission_amount: Mapped[Decimal | None] = money(nullable=True)
     items: Mapped[list["OrderItem"]] = relationship(cascade="all, delete-orphan")
+    bundle_plans: Mapped[list["BundleFulfillmentPlan"]] = relationship(
+        cascade="all, delete-orphan", order_by="BundleFulfillmentPlan.id"
+    )
 
 
 class OrderItem(IdMixin, Base):
@@ -115,6 +136,34 @@ class OrderItem(IdMixin, Base):
     # Cost snapshot, in the supplier's currency, for margin reporting.
     unit_cost: Mapped[Decimal] = money()
     cost_currency: Mapped[str] = mapped_column(String(3))
+    # A bundle component: unit_price is its exact share of the bundle price.
+    bundle_plan_id: Mapped[int | None] = fk(
+        "bundle_fulfillment_plans.id", ondelete="SET NULL", nullable=True
+    )
+    bundle_plan: Mapped["BundleFulfillmentPlan | None"] = relationship()
+
+
+class BundleFulfillmentPlan(IdMixin, Base):
+    """How one purchased bundle must be prepared: a snapshot taken at checkout."""
+
+    __tablename__ = "bundle_fulfillment_plans"
+    __table_args__ = (CheckConstraint("quantity > 0", name="quantity_positive"),)
+
+    order_id: Mapped[int] = fk("orders.id", ondelete="CASCADE")
+    bundle_id: Mapped[int | None] = fk("bundles.id", ondelete="SET NULL", nullable=True)
+    cart_bundle_id: Mapped[int] = mapped_column(Integer)  # cart line to clear once paid
+    title: Mapped[str] = mapped_column(String(200))
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_price: Mapped[Decimal] = money()
+    packaging_price: Mapped[Decimal] = money(default=Decimal("0.00"))  # per bundle
+    # Set only when one supplier assembles everything into one parcel.
+    assembly_supplier_id: Mapped[int | None] = fk(
+        "suppliers.id", ondelete="SET NULL", nullable=True
+    )
+    physical: Mapped[bool] = mapped_column(Boolean)
+    parcels: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
+    packaging: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
+    gift_message: Mapped[str] = mapped_column(String(300), default="")
 
 
 class ExchangeRate(IdMixin, Base):

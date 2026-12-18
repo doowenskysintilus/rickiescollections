@@ -1,19 +1,23 @@
 """Supplier dashboard, quality review, supplier orders, returns and customer orders."""
 
-from flask import Blueprint
+from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
 from flask_jwt_extended import jwt_required
 
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.suppliers import (
     CatalogImport,
+    CosmeticDocumentInput,
+    CosmeticProfileInput,
     ManualProducts,
     ManualSubmission,
+    MarketReviewInput,
     QualityDocumentInput,
     QualityReview,
     ReturnInput,
     ReturnPolicyInput,
     ReturnReview,
+    ShippingQuoteQuery,
     TrackingInput,
 )
 
@@ -102,6 +106,54 @@ def review_quality(supplier_product_id: int) -> ResponseReturnValue:
         supplier_product_id, body(QualityReview), current_user_id()
     )
     return {"withdrawn_product_ids": withdrawn}
+
+
+@supplier_ops_blueprint.get(f"{_SUPPLIER}/cosmetics")
+@require_permission("suppliers.manage")
+def list_cosmetics(supplier_id: int) -> ResponseReturnValue:
+    return {"items": container().cosmetic_service.items(supplier_id)}
+
+
+@supplier_ops_blueprint.put(f"{_ITEM}/cosmetic-profile")
+@require_permission("quality.verify")
+def save_cosmetic_profile(supplier_product_id: int) -> ResponseReturnValue:
+    withdrawn = container().cosmetic_service.save_profile(
+        supplier_product_id, body(CosmeticProfileInput), current_user_id()
+    )
+    return {"withdrawn_product_ids": withdrawn}
+
+
+@supplier_ops_blueprint.post(f"{_ITEM}/cosmetic-documents")
+@require_permission("quality.verify")
+def add_cosmetic_document(supplier_product_id: int) -> ResponseReturnValue:
+    container().cosmetic_service.add_document(
+        supplier_product_id, body(CosmeticDocumentInput), current_user_id()
+    )
+    return "", 204
+
+
+@supplier_ops_blueprint.put(f"{_ITEM}/market-review")
+@require_permission("quality.verify")
+def review_market(supplier_product_id: int) -> ResponseReturnValue:
+    withdrawn = container().cosmetic_service.review_market(
+        supplier_product_id, body(MarketReviewInput), current_user_id()
+    )
+    return {"withdrawn_product_ids": withdrawn}
+
+
+@supplier_ops_blueprint.get(f"{_SUPPLIER}/shipping")
+@require_permission("suppliers.manage")
+def shipping(supplier_id: int) -> ResponseReturnValue:
+    return container().supplier_sync_service.shipping(supplier_id)
+
+
+@supplier_ops_blueprint.get(f"{_SUPPLIER}/shipping/quote")
+@require_permission("suppliers.manage")
+def quote_shipping(supplier_id: int) -> ResponseReturnValue:
+    query = ShippingQuoteQuery.model_validate(request.args.to_dict())
+    return container().supplier_sync_service.quote_shipping(
+        supplier_id, query.country, query.quantity
+    )
 
 
 @supplier_ops_blueprint.get("/admin/supplier-orders")

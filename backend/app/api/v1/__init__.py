@@ -5,6 +5,7 @@ from flask import Blueprint
 from app.api.v1.admin import admin_blueprint
 from app.api.v1.admin_users import admin_users_blueprint
 from app.api.v1.auth import auth_blueprint
+from app.api.v1.bundles import bundles_blueprint
 from app.api.v1.catalog import catalog_blueprint
 from app.api.v1.checkout import checkout_blueprint
 from app.api.v1.health import health_blueprint
@@ -23,6 +24,7 @@ def create_api_blueprint() -> Blueprint:
         openapi_blueprint,
         auth_blueprint,
         catalog_blueprint,
+        bundles_blueprint,
         admin_blueprint,
         admin_users_blueprint,
         shop_blueprint,

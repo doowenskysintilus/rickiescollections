@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { CosmeticCompliance } from "@/components/admin/cosmetic-compliance";
+import { PackagingProfile } from "@/components/admin/packaging-profile";
 import { SupplierBadges } from "@/components/admin/supplier-badges";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Notice } from "@/components/ui/form";
@@ -22,7 +24,13 @@ import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { getBrands, getCategories } from "@/services/catalog";
 import { requirePermission } from "@/services/session";
-import type { SupplierDetail, SupplierItem } from "@/types/suppliers";
+import type { PackagingOption } from "@/types/bundles";
+import type {
+  CosmeticItem,
+  SupplierDetail,
+  SupplierItem,
+  SupplierShipping,
+} from "@/types/suppliers";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 
@@ -53,17 +61,29 @@ export default async function SupplierPage({
   const me = await requirePermission("suppliers.manage");
   const supplierId = Number((await params).id);
   if (!Number.isInteger(supplierId)) notFound();
-  const { m, q = "" } = await readParams(searchParams);
-  const [detail, products, brands, categories] = await Promise.all([
-    api<SupplierDetail>(`/admin/suppliers/${supplierId}/status`),
-    api<{ items: SupplierItem[] }>(`/admin/suppliers/${supplierId}/products`),
+  const { m, q = "", shipping, country, qty } = await readParams(searchParams);
+  const base = `/admin/suppliers/${supplierId}`;
+  // Shipping data is read live from the supplier (rate-limited), so only when asked.
+  const [detail, products, brands, categories, cosmetics, packaging, destinations, quote] =
+    await Promise.all([
+    api<SupplierDetail>(`${base}/status`),
+    api<{ items: SupplierItem[] }>(`${base}/products`),
     getBrands(),
     getCategories(),
+    api<{ items: CosmeticItem[] }>(`${base}/cosmetics`),
+    api<{ items: PackagingOption[] }>(`${base}/packaging`),
+    shipping ? api<SupplierShipping>(`${base}/shipping`) : null,
+    country
+      ? api<{ fee: string; currency: string; parcels: number }>(
+          `${base}/shipping/quote?${new URLSearchParams({ country, quantity: qty || "1" })}`,
+        )
+      : null,
   ]);
   if (detail.status === 404) notFound();
   if (!detail.ok || !products.ok) return <Notice code={detail.code || products.code} />;
 
   const s = detail.data;
+  const shipsRates = s.capabilities.includes("get_shipping_rates");
   const all = products.data.items;
   const needle = q.toLowerCase();
   const matches = all.filter((p) => `${p.sku} ${p.title}`.toLowerCase().includes(needle));
@@ -122,6 +142,89 @@ export default async function SupplierPage({
         </p>
       )}
 
+      {shipsRates && (
+        <section className="card mb-6 p-5 text-sm sm:p-6">
+          <h2 className="titre-section">Destinations et frais de port</h2>
+          <p className="mt-1 text-muted">
+            Lus en direct chez le fournisseur (60 requêtes par heure). Un pays absent de sa liste
+            bloque la création du produit pour ce pays.
+          </p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <form>
+              <input type="hidden" name="shipping" value="1" />
+              <button className="btn btn-secondary btn-sm">Vérifier les destinations</button>
+            </form>
+            <form className="flex flex-wrap items-end gap-3">
+              <label className="font-semibold">
+                Pays
+                <input
+                  name="country"
+                  defaultValue={country ?? "CA"}
+                  maxLength={2}
+                  pattern="[A-Z]{2}"
+                  required
+                  className="input mt-1.5 !w-20"
+                />
+              </label>
+              <label className="font-semibold">
+                Quantité
+                <input
+                  name="qty"
+                  type="number"
+                  min={1}
+                  max={500}
+                  defaultValue={qty ?? 1}
+                  className="input mt-1.5 !w-24"
+                />
+              </label>
+              <button className="btn btn-secondary btn-sm">Estimer le port</button>
+            </form>
+          </div>
+          {destinations &&
+            (destinations.ok ? (
+              <p className="mt-3">
+                Canada : {destinations.data.CA ? "livré" : "non listé"} · États-Unis :{" "}
+                {destinations.data.US ? "livré" : "non listé"}
+                <span className="block text-muted">
+                  {destinations.data.destinations.length} pays publiés :{" "}
+                  {destinations.data.destinations.join(", ") || "aucun"}
+                </span>
+              </p>
+            ) : (
+              <Notice code={destinations.code} />
+            ))}
+          {quote &&
+            (quote.ok ? (
+              <p className="mt-3">
+                Port fournisseur vers {country} : {quote.data.fee} {quote.data.currency} HT,{" "}
+                {quote.data.parcels} colis. Ce tarif n’engage pas un délai de livraison.
+              </p>
+            ) : (
+              <Notice code={quote.code} />
+            ))}
+        </section>
+      )}
+
+      {s.cosmetics && cosmetics.ok && cosmetics.data.items.length > 0 && (
+        <section aria-labelledby="conformite" className="mb-6">
+          <h2 id="conformite" className="titre-section mb-1">
+            Conformité cosmétique ({cosmetics.data.items.length})
+          </h2>
+          <p className="mb-3 text-sm text-muted">
+            Un marché n’est autorisé que sur preuves enregistrées. Une déclaration du fournisseur ou
+            une inscription FDA ne suffit pas seule. Sans autorisation pour un pays livré, le produit
+            ne peut pas être publié.
+          </p>
+          <CosmeticCompliance
+            items={cosmetics.data.items.slice(0, SHOWN)}
+            supplierId={s.id}
+            canReview={canVerify}
+          />
+        </section>
+      )}
+
+      {packaging.ok && <PackagingProfile supplierId={s.id} options={packaging.data.items} />}
+
       {s.credential_names.length > 0 && (
         <section className="card mb-6 p-5 sm:p-6">
           <h2 className="titre-section">Identifiants</h2>
@@ -170,6 +273,7 @@ export default async function SupplierPage({
               <select id="devise" name="currency" className="input">
                 <option>USD</option>
                 <option>CAD</option>
+                <option>EUR</option>
               </select>
             </div>
             <Field label="Matière annoncée" name="material_claim" />
@@ -222,6 +326,20 @@ export default async function SupplierPage({
                     {category.slug.replaceAll("-", " ")}
                   </option>
                 ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="type" className="label">
+                Type de produit
+              </label>
+              <select
+                id="type"
+                name="product_type"
+                defaultValue={s.cosmetics ? "MAKEUP" : "JEWELRY"}
+                className="input"
+              >
+                <option value="JEWELRY">Bijou</option>
+                <option value="MAKEUP">Maquillage</option>
               </select>
             </div>
             <Field label="Adresse web (slug)" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required />
@@ -290,8 +408,8 @@ export default async function SupplierPage({
                 </span>
               </p>
               <p className="mt-1 break-words text-sm text-muted">
-                {item.sku} · {item.cost} {item.currency} · {item.in_stock ? "en stock" : "épuisé"} ·
-                matière annoncée : {item.material_claim || "aucune"}
+                {item.sku} · {item.cost} {item.currency} · {item.in_stock ? "en stock" : "épuisé"}
+                {!s.cosmetics && ` · matière annoncée : ${item.material_claim || "aucune"}`}
               </p>
               {item.documents.length > 0 && (
                 <ul className="mt-2 text-sm">
@@ -302,7 +420,8 @@ export default async function SupplierPage({
                   ))}
                 </ul>
               )}
-              {canVerify && (
+              {/* Cosmetics are reviewed in the compliance section, not as jewelry materials. */}
+              {canVerify && !s.cosmetics && (
                 <details className="mt-3">
                   <summary className="lien cursor-pointer text-sm">Examiner</summary>
                   <form action={addDocument} className="mt-3 flex flex-wrap items-end gap-3">

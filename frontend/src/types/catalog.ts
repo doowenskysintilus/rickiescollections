@@ -7,6 +7,8 @@ export interface Variant {
   texture: string | null;
   length_inches: number | null;
   color: string | null;
+  // Makeup options, only as the manufacturer declares them.
+  attributes: Partial<Record<"shade" | "finish" | "size" | "formulation" | "skin_tone", string>>;
   price: string;
   compare_at_price: string | null;
   currency: Currency;
@@ -25,6 +27,12 @@ export interface Product {
   images: { url: string; alt_text: string }[];
   videos: { url: string; alt_text: string }[];
   variants: Variant[];
+  cosmetic: {
+    ingredients: string | null;
+    country_of_manufacture: string | null;
+    period_after_opening_months: number | null;
+    approved_markets: string[];
+  } | null;
 }
 
 export interface ProductPage {

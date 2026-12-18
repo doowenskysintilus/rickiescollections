@@ -299,7 +299,9 @@ def test_sync_failure_is_recorded(jewelry, mynsu):
 # -- fulfillment ------------------------------------------------------------------
 
 
-def make_order(jewelry, *product_ids: int, paid: bool = True, number: str = "RC-1") -> int:
+def make_order(
+    jewelry, *product_ids: int, paid: bool = True, number: str = "RC-1", address=ADDRESS
+) -> int:
     register = {"email": f"{number.lower()}@example.com", "password": PASSWORD}
     names = {"first_name": "Test", "last_name": "Client"}
     register |= names
@@ -330,7 +332,7 @@ def make_order(jewelry, *product_ids: int, paid: bool = True, number: str = "RC-
             currency="CAD",
             subtotal=total,
             total=total,
-            shipping_address=ADDRESS,
+            shipping_address=address,
             idempotency_key=number,
             items=items,
         )
@@ -412,7 +414,8 @@ def test_multi_supplier_order_tracking_and_return(jewelry, mynsu):
                 "trackingNumber": "TRK1",
                 "trackingUrl": "https://track.test/1",
                 "company": "USPS",
-                "deliveredAt": "2026-12-10T12:00:00Z",
+                # Relative to today: the 3-day claim window must still be open.
+                "deliveredAt": f"{(utcnow() - timedelta(days=1)).isoformat()}+00:00",
             }
         ],
     }

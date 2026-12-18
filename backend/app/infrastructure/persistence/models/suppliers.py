@@ -18,9 +18,16 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.domain.value_objects.statuses import QualityDocumentKind, QualityStatus
+from app.domain.value_objects.statuses import (
+    CosmeticDocumentKind,
+    Market,
+    MarketReviewStatus,
+    QualityDocumentKind,
+    QualityStatus,
+)
 from app.infrastructure.persistence.base import Base
 from app.infrastructure.persistence.columns import (
+    SUPPLIER_CURRENCIES,
     IdMixin,
     SoftDeleteMixin,
     TimestampMixin,
@@ -99,7 +106,7 @@ class SupplierOffer(IdMixin, TimestampMixin, Base):
     __tablename__ = "supplier_offers"
     __table_args__ = (
         UniqueConstraint("variant_id", "supplier_product_id"),
-        currency_check(),
+        currency_check(allowed=SUPPLIER_CURRENCIES),
         CheckConstraint("cost >= 0", name="cost_non_negative"),
         CheckConstraint("shipping_cost >= 0", name="shipping_cost_non_negative"),
         CheckConstraint("stock_quantity >= 0", name="stock_non_negative"),
@@ -167,6 +174,56 @@ class QualityVerification(IdMixin, TimestampMixin, Base):
     notes: Mapped[str] = mapped_column(String(500), default="")
     reviewed_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
     verified_on: Mapped[date | None] = mapped_column(Date)
+
+
+class CosmeticProfile(IdMixin, TimestampMixin, Base):
+    """What is documented about one supplier cosmetic item. Empty means not documented."""
+
+    __tablename__ = "cosmetic_profiles"
+    __table_args__ = (UniqueConstraint("supplier_product_id"),)
+
+    supplier_product_id: Mapped[int] = fk("supplier_products.id", ondelete="CASCADE", index=False)
+    inci: Mapped[str] = mapped_column(Text, default="")  # full ingredient list, as labelled
+    manufacturer: Mapped[str] = mapped_column(String(200), default="")
+    country_of_manufacture: Mapped[str] = mapped_column(String(2), default="")
+    batch_number: Mapped[str] = mapped_column(String(100), default="")
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    period_after_opening_months: Mapped[int | None] = mapped_column(Integer)
+    responsible_person: Mapped[str] = mapped_column(String(300), default="")  # EU RP / importer
+    labeling: Mapped[str] = mapped_column(Text, default="")
+    claims: Mapped[str] = mapped_column(Text, default="")  # marketing claims, as provided
+    restricted_shipping: Mapped[bool] = mapped_column(Boolean, default=False)
+    handling_notes: Mapped[str] = mapped_column(String(500), default="")
+
+
+class CosmeticDocument(IdMixin, Base):
+    __tablename__ = "cosmetic_documents"
+
+    supplier_product_id: Mapped[int] = fk("supplier_products.id", ondelete="CASCADE")
+    kind: Mapped[CosmeticDocumentKind] = mapped_column(
+        enum_type(CosmeticDocumentKind, "cosmetic_document_kind")
+    )
+    reference: Mapped[str] = mapped_column(String(500))
+    issued_on: Mapped[date | None] = mapped_column(Date)
+    added_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CosmeticMarketReview(IdMixin, TimestampMixin, Base):
+    """A person's decision that an item may be sold in one market."""
+
+    __tablename__ = "cosmetic_market_reviews"
+    __table_args__ = (UniqueConstraint("supplier_product_id", "market"),)
+
+    supplier_product_id: Mapped[int] = fk("supplier_products.id", ondelete="CASCADE", index=False)
+    market: Mapped[Market] = mapped_column(enum_type(Market, "cosmetic_market"))
+    status: Mapped[MarketReviewStatus] = mapped_column(
+        enum_type(MarketReviewStatus, "market_review_status"),
+        default=MarketReviewStatus.PENDING_REVIEW,
+    )
+    notes: Mapped[str] = mapped_column(String(500), default="")
+    reviewed_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
+    reviewed_on: Mapped[date | None] = mapped_column(Date)
 
 
 class SupplierReturnPolicy(IdMixin, TimestampMixin, Base):

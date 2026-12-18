@@ -1,3 +1,4 @@
+import type { PublicBundle } from "@/types/bundles";
 import type { Brand, Category, Product, ProductPage } from "@/types/catalog";
 
 import { API_URL } from "@/lib/env";
@@ -17,6 +18,14 @@ export async function searchProducts(params: Record<string, string>): Promise<Pr
 
 export function getProduct(slug: string, currency: string): Promise<Product | null> {
   return get<Product>(`/products/${encodeURIComponent(slug)}?currency=${currency}`);
+}
+
+export async function getBundles(currency: string): Promise<PublicBundle[]> {
+  return (await get<{ items: PublicBundle[] }>(`/bundles?currency=${currency}`))?.items ?? [];
+}
+
+export function getBundle(slug: string, currency: string): Promise<PublicBundle | null> {
+  return get<PublicBundle>(`/bundles/${encodeURIComponent(slug)}?currency=${currency}`);
 }
 
 export async function getBrands(): Promise<Brand[]> {

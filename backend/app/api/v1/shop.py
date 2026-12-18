@@ -5,6 +5,7 @@ from flask.typing import ResponseReturnValue
 from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_request
 
 from app.api.v1.support import body, container, current_user_id
+from app.application.dto.bundles import BundleCartInput
 from app.application.dto.catalog import ProductQuery
 from app.application.dto.commerce import (
     CartItemInput,
@@ -68,3 +69,16 @@ def set_item(variant_id: int) -> ResponseReturnValue:
     token, user_id, currency = _cart_context()
     quantity = body(CartQuantityInput).quantity
     return container().cart_service.set_quantity(token, user_id, variant_id, quantity, currency)
+
+
+@shop_blueprint.post("/cart/bundles")
+def add_bundle() -> ResponseReturnValue:
+    token, user_id, currency = _cart_context()
+    return container().cart_service.add_bundle(token, user_id, body(BundleCartInput), currency)
+
+
+@shop_blueprint.put("/cart/bundles/<int:line_id>")
+def set_bundle(line_id: int) -> ResponseReturnValue:
+    token, user_id, currency = _cart_context()
+    quantity = body(CartQuantityInput).quantity
+    return container().cart_service.set_bundle_quantity(token, user_id, line_id, quantity, currency)

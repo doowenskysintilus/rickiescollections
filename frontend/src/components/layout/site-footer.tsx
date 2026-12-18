@@ -7,6 +7,7 @@ const COLUMNS = [
     title: "Boutique",
     links: [
       ["/produits", "Tous les produits"],
+      ["/ensembles", "Ensembles"],
       ["/produits?on_sale=true", "Promotions"],
       ["/marques", "Marques"],
     ],

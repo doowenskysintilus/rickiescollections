@@ -137,6 +137,9 @@ class SqlCatalogRepository:
             variant_conditions.append(ProductVariant.texture == filters.texture)
         if filters.length_inches is not None:
             variant_conditions.append(ProductVariant.length_inches == filters.length_inches)
+        if filters.color:
+            # Partial match: shoppers type "rouge" for "Rouge cerise".
+            variant_conditions.append(ProductVariant.color.contains(filters.color, autoescape=True))
         if filters.price_bounds:
             variant_conditions.append(
                 or_(

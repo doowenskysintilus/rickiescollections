@@ -10,7 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.value_objects.statuses import AuthorizationStatus, BrandType, ProductType
 
 Currency = Literal["CAD", "USD"]
+# What a supplier may bill in. Selling prices stay in Currency.
+SupplierCurrency = Literal["CAD", "USD", "EUR"]
 Country = Literal["CA", "US"]
+# Variant options for makeup; values are only what the manufacturer declares.
+VariantAttribute = Literal["shade", "finish", "size", "formulation", "skin_tone"]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=140)]
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 HttpUrl = Annotated[str, Field(pattern=r"^https?://\S+$", max_length=500)]
@@ -58,6 +62,9 @@ class VariantInput(Input):
     texture: str | None = Field(default=None, max_length=60)
     length_inches: int | None = Field(default=None, ge=1, le=60)
     color: str | None = Field(default=None, max_length=60)
+    attributes: dict[VariantAttribute, Annotated[str, Field(min_length=1, max_length=100)]] = Field(
+        default_factory=dict
+    )
 
 
 class ImageInput(Input):
@@ -113,7 +120,7 @@ class OfferInput(Input):
     supplier_sku: str = Field(min_length=1, max_length=100)
     cost: Amount
     shipping_cost: Amount = Decimal("0.00")
-    currency: Currency
+    currency: SupplierCurrency
     stock_quantity: int = Field(default=0, ge=0)
     destination_countries: list[Country] = Field(min_length=1)
     ships_from_country: str | None = Field(default=None, min_length=2, max_length=2)
@@ -123,7 +130,7 @@ class OfferInput(Input):
 
 
 class ExchangeRateInput(Input):
-    base_currency: Currency
+    base_currency: SupplierCurrency
     quote_currency: Currency
     rate: Decimal = Field(gt=0, max_digits=18, decimal_places=8)
     source: str = Field(min_length=1, max_length=80)
@@ -132,7 +139,7 @@ class ExchangeRateInput(Input):
 class PriceQuoteInput(Input):
     supplier_cost: Amount
     supplier_shipping: Amount = Decimal("0.00")
-    supplier_currency: Currency
+    supplier_currency: SupplierCurrency
     selling_currency: Currency
     list_price: Amount | None = None
     target_margin_rate: Decimal = Field(default=Decimal("0.30"), ge=0, lt=1)
@@ -158,6 +165,7 @@ class ProductQuery(BaseModel):
     type: ProductType | None = None
     texture: str | None = Field(default=None, max_length=60)
     length: int | None = None
+    color: str | None = Field(default=None, max_length=60)  # also a makeup shade family
     currency: Currency = "CAD"
     min_price: Amount | None = None
     max_price: Amount | None = None
@@ -178,3 +186,4 @@ class ProductFilters:
     page: int
     page_size: int
     on_sale: bool = False
+    color: str | None = None
