@@ -37,6 +37,9 @@ rate first. See `docs/suppliers/COSMETIC_WHOLESALE.md`.
 
 ## Photos et vidéos
 
+- Recherche par photo : après `alembic upgrade head` (0009), lancez `flask index-photos` jusqu'à « 0 »,
+  ou laissez la tâche horaire `index-photos` préparer les photos existantes. Le modèle ajoute environ
+  130 Mo de mémoire par processus.
 - `MEDIA_ROOT` (défaut `data/media`) doit être un volume persistant, sauvegardé avec la base de données.
 - Un proxy placé devant le site doit accepter des requêtes de 55 Mo (`client_max_body_size 55m` avec Nginx).
 - Avec plusieurs serveurs API, ce dossier doit être partagé.

@@ -16,11 +16,12 @@ from app.infrastructure.persistence.models.suppliers import (
     SupplierOffer,
 )
 from app.infrastructure.storage.media_store import MediaStore
+from app.infrastructure.vision.encoder import ImageEncoder
 
 IMAGE_LIMIT = 8 * 1024 * 1024
 VIDEO_LIMIT = 50 * 1024 * 1024
 MAX_PER_PRODUCT = 20
-_URL_PREFIX = "/media/"
+MEDIA_URL_PREFIX = "/media/"
 # Suppliers whose catalog synchronisation writes the stock: a typed value would be overwritten.
 SYNCED_ADAPTERS = frozenset({"mynsu", "cosmeticwholesale"})
 
@@ -56,9 +57,12 @@ def supplier_of(uow: UnitOfWork, offer: SupplierOffer) -> Supplier:
 
 
 class MediaService:
-    def __init__(self, uow_factory: UnitOfWorkFactory, store: MediaStore) -> None:
+    def __init__(
+        self, uow_factory: UnitOfWorkFactory, store: MediaStore, encoder: ImageEncoder
+    ) -> None:
         self._uow = uow_factory
         self.store = store
+        self._encoder = encoder
 
     def add(self, product_id: int, content: bytes, alt_text: str, actor_id: int) -> int:
         found = sniff(content[:16])
@@ -70,6 +74,7 @@ class MediaService:
         if len(content) > (IMAGE_LIMIT if kind == "IMAGE" else VIDEO_LIMIT):
             raise ApplicationError("file_too_large", "The file is too large.", status_code=413)
         name = f"{secrets.token_hex(16)}.{extension}"
+        vector = (self._encoder.embed(content) or b"") if kind == "IMAGE" else None
         with self._uow() as uow:
             product = self._require(uow, product_id)
             if len(product.images) >= MAX_PER_PRODUCT:
@@ -77,9 +82,10 @@ class MediaService:
                     "too_many_media", "A product holds 20 files at most.", status_code=409
                 )
             media = ProductImage(
-                url=_URL_PREFIX + name,
+                url=MEDIA_URL_PREFIX + name,
                 kind=kind,
                 alt_text=alt_text.strip()[:200],
+                vector=vector,
                 position=max((i.position for i in product.images), default=-1) + 1,
             )
             product.images.append(media)
@@ -97,7 +103,7 @@ class MediaService:
             product.images.remove(media)
             audit.record(uow, actor_id, "product.media_removed", "product", product_id)
             withdrawn = withdraw_non_compliant(uow, uow.catalog.all_published(), actor_id)
-        if url.startswith(_URL_PREFIX):
+        if url.startswith(MEDIA_URL_PREFIX):
             self.store.delete(Path(url).name)
         return withdrawn
 

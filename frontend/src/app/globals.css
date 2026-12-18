@@ -358,6 +358,10 @@
     opacity: 0;
     transform: scale(0.96);
   }
+  .recherche {
+    margin-top: 5.5rem; /* under the menu, clear of the phone keyboard */
+    width: min(34rem, calc(100vw - 2rem));
+  }
   .modale[open] {
     opacity: 1;
     transform: scale(1);
@@ -487,7 +491,7 @@ html:not([data-defile]) body:has(.bandeau) .entete {
   backdrop-filter: none;
   :is(a, button):not(dialog *),
   a span:not(.badge),
-  a svg:not(dialog *) {
+  :is(a, button) svg:not(dialog *) {
     color: white !important; /* the icons would inherit the !text-ink utility */
   }
   /* The pill that slides under the current page. */

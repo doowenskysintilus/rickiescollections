@@ -13,3 +13,6 @@ celery==5.5.3
 boto3==1.40.35
 structlog==25.4.0
 gunicorn==23.0.0
+numpy==2.5.5
+onnxruntime==1.32.0
+pillow==13.0.0

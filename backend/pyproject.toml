@@ -43,7 +43,7 @@ exclude = ["migrations/versions"]
 
 # Third-party packages that ship no type information.
 [[tool.mypy.overrides]]
-module = ["celery", "celery.*", "kombu", "flask_cors", "boto3", "botocore.*"]
+module = ["celery", "celery.*", "kombu", "flask_cors", "boto3", "botocore.*", "onnxruntime"]
 ignore_missing_imports = true
 disallow_untyped_decorators = false
 

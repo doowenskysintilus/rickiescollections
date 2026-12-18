@@ -19,6 +19,10 @@ export default function PrivacyPage() {
             <li>Compte : prénom, nom, courriel et mot de passe (conservé sous forme chiffrée, jamais en clair).</li>
             <li>Commandes : adresse de livraison, téléphone s’il est donné, articles et montants.</li>
             <li>Demandes de retour : le motif et vos précisions.</li>
+            <li>
+              Recherche par photo : l’image sert à comparer les articles, sur notre serveur. Elle
+              n’est ni conservée ni partagée.
+            </li>
             <li>Vendeurs : le nom affiché et l’adresse du lien choisis.</li>
           </ul>,
         ],

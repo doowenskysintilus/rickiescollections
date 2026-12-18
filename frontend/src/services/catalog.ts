@@ -20,8 +20,9 @@ export function getProduct(slug: string, currency: string): Promise<Product | nu
   return get<Product>(`/products/${encodeURIComponent(slug)}?currency=${currency}`);
 }
 
-export async function getBundles(currency: string): Promise<PublicBundle[]> {
-  return (await get<{ items: PublicBundle[] }>(`/bundles?currency=${currency}`))?.items ?? [];
+export async function getBundles(currency: string, q = ""): Promise<PublicBundle[]> {
+  const query = new URLSearchParams({ currency, ...(q ? { q } : {}) });
+  return (await get<{ items: PublicBundle[] }>(`/bundles?${query}`))?.items ?? [];
 }
 
 export function getBundle(slug: string, currency: string): Promise<PublicBundle | null> {

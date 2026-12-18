@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.application.dto.catalog import ProductFilters
 from app.application.interfaces.unit_of_work import (
@@ -19,6 +19,7 @@ from app.application.interfaces.unit_of_work import (
     UserRepository,
 )
 from app.core.database.database import Database
+from app.domain.services.text_search import matches, terms
 from app.domain.value_objects.statuses import ProductStatus
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
@@ -26,6 +27,7 @@ from app.infrastructure.persistence.models.catalog import (
     BrandAuthorization,
     Category,
     Product,
+    ProductImage,
     ProductVariant,
 )
 from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate
@@ -118,9 +120,10 @@ class SqlCatalogRepository:
 
     def search_published(self, filters: ProductFilters) -> tuple[list[Product], int]:
         query = self._published()
+        in_title: list[int] = []
         if filters.query:
-            term = filters.query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            query = query.where(Product.title.ilike(f"%{term}%", escape="\\"))
+            found, in_title = self._text_matches(filters.query)
+            query = query.where(Product.id.in_(found))
         if filters.brand:
             query = query.where(Product.brand.has(Brand.slug == filters.brand))
         if filters.category:
@@ -159,9 +162,94 @@ class SqlCatalogRepository:
             )
 
         total = self._session.scalar(select(func.count()).select_from(query.subquery())) or 0
+        if filters.sort in ("price_asc", "price_desc"):
+            # The price shown on the product card: that of its first model.
+            rate = case(
+                *((ProductVariant.currency == code, value) for code, value in filters.rates),
+                else_=1,
+            )
+            price = (
+                select(effective * rate)
+                .where(
+                    ProductVariant.product_id == Product.id,
+                    ProductVariant.is_active,
+                    ProductVariant.deleted_at.is_(None),
+                )
+                .order_by(ProductVariant.id)
+                .limit(1)
+                .scalar_subquery()
+            )
+            query = query.order_by(price.asc() if filters.sort == "price_asc" else price.desc())
+        elif in_title and filters.sort is None:
+            query = query.order_by(case((Product.id.in_(in_title), 0), else_=1))
         page = query.order_by(Product.published_at.desc(), Product.id.desc())
         page = page.offset((filters.page - 1) * filters.page_size).limit(filters.page_size)
         return list(self._session.scalars(page)), total
+
+    def _text_matches(self, query: str) -> tuple[list[int], list[int]]:
+        """Products matching every word, and those whose title alone does."""
+
+        # shortcut: reads the text of every published product, use a full-text index beyond ~5,000
+        wanted = terms(query)
+        models: dict[int, list[str]] = {}
+        for product_id, *texts in self._session.execute(
+            select(
+                ProductVariant.product_id,
+                ProductVariant.name,
+                ProductVariant.texture,
+                ProductVariant.color,
+            ).where(ProductVariant.is_active, ProductVariant.deleted_at.is_(None))
+        ):
+            models.setdefault(product_id, []).extend(t for t in texts if t)
+        # A necklace filed under Jewelry > Steel > Necklaces answers to the three names.
+        parent, grandparent = aliased(Category), aliased(Category)
+        rows = self._session.execute(
+            select(
+                Product.id,
+                Product.title,
+                Product.description,
+                Brand.name,
+                Category.name,
+                parent.name,
+                grandparent.name,
+            )
+            .join(Brand, Product.brand_id == Brand.id)
+            .join(Category, Product.category_id == Category.id)
+            .outerjoin(parent, Category.parent_id == parent.id)
+            .outerjoin(grandparent, parent.parent_id == grandparent.id)
+            .where(Product.status == ProductStatus.PUBLISHED, Product.deleted_at.is_(None))
+        )
+        found, in_title = [], []
+        for product_id, title, *texts in rows:
+            if matches(wanted, title):
+                in_title.append(product_id)
+                found.append(product_id)
+            elif matches(wanted, title, *texts, *models.get(product_id, [])):
+                found.append(product_id)
+        return found, in_title
+
+    def published_by_ids(self, ids: list[int]) -> list[Product]:
+        return list(self._session.scalars(self._published().where(Product.id.in_(ids))))
+
+    def published_image_vectors(self) -> list[tuple[int, bytes]]:
+        rows = self._session.execute(
+            select(ProductImage.product_id, ProductImage.vector)
+            .join(Product, ProductImage.product_id == Product.id)
+            .where(
+                Product.status == ProductStatus.PUBLISHED,
+                Product.deleted_at.is_(None),
+                ProductImage.vector.is_not(None),
+            )
+        )
+        return [(product_id, vector) for product_id, vector in rows if vector]
+
+    def images_without_vector(self) -> list[tuple[int, str]]:
+        rows = self._session.execute(
+            select(ProductImage.id, ProductImage.url)
+            .where(ProductImage.kind == "IMAGE", ProductImage.vector.is_(None))
+            .order_by(ProductImage.id)
+        )
+        return [(image_id, url) for image_id, url in rows]
 
     def active_offers(self, variant_id: int) -> list[SupplierOffer]:
         query = (

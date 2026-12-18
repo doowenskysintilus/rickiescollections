@@ -290,6 +290,7 @@ def main() -> None:
     if fresh:
         seed(app)
         write_images()
+    app.extensions["container"].photo_search_service.index_missing()
     app.run(host="127.0.0.1", port=5077)
 
 

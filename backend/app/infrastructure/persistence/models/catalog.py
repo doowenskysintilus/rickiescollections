@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -95,7 +96,7 @@ class Product(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     brand: Mapped[Brand] = relationship()
     category: Mapped[Category] = relationship()
     variants: Mapped[list["ProductVariant"]] = relationship(
-        back_populates="product", cascade="all, delete-orphan"
+        back_populates="product", cascade="all, delete-orphan", order_by="ProductVariant.id"
     )
     images: Mapped[list["ProductImage"]] = relationship(
         cascade="all, delete-orphan", order_by="ProductImage.position"
@@ -138,3 +139,5 @@ class ProductImage(IdMixin, Base):
     kind: Mapped[str] = mapped_column(String(10), default="IMAGE", server_default="IMAGE")
     alt_text: Mapped[str] = mapped_column(String(200), default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # For the search by photo. None: not computed yet; empty: the picture is unreadable.
+    vector: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)

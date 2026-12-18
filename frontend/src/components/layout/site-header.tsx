@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { DesktopNav, MobileNav, type NavLink } from "@/components/layout/main-nav";
 import { ScrollFlag } from "@/components/layout/scroll-flag";
+import { SearchDialog } from "@/components/layout/search-dialog";
 import { BagIcon, UserIcon } from "@/components/ui/icons";
 
 const SHOP_LINKS: NavLink[] = [
@@ -33,7 +34,7 @@ export function SiteHeader({
         <Link
           href="/"
           translate="no"
-          className="mr-auto whitespace-nowrap font-display text-xl font-bold tracking-tight text-ebene md:mr-0 lg:mr-4"
+          className="mr-auto whitespace-nowrap font-display text-lg font-bold sm:text-xl tracking-tight text-ebene md:mr-0 lg:mr-4"
         >
           Rickie <span className="font-medium text-or-fonce">Collection</span>
         </Link>
@@ -44,18 +45,20 @@ export function SiteHeader({
         <div className="flex items-center gap-1 md:ml-auto">
           {staff.map((link) => (
             <Link key={link.href} href={link.href} className="btn btn-ghost btn-sm hidden md:inline-flex">
-              {link.label}
+              Admin
             </Link>
           ))}
+          <SearchDialog />
           <Link
             href={account.href}
             aria-label={account.label}
-            className="btn btn-ghost btn-sm !text-ink"
+            // On phones the menu already holds this link, and the bar has no room for it.
+            className="btn btn-ghost btn-sm !hidden !text-ink sm:!inline-flex"
           >
             <UserIcon />
-            <span className="hidden lg:inline">{account.label}</span>
+            <span className="hidden whitespace-nowrap lg:inline">{account.label}</span>
           </Link>
-          <Link href="/panier" className="btn btn-ghost btn-sm !text-ink">
+          <Link href="/panier" className="btn btn-ghost btn-sm !text-ink md:max-lg:!px-2">
             <BagIcon />
             <span className="sr-only">Panier ({cartCount})</span>
             <span aria-hidden="true" className="hidden sm:inline md:hidden lg:inline">

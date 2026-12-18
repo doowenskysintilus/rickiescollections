@@ -1,0 +1,81 @@
+"""Finds products that look like a shopper's photo. The photo itself is never stored."""
+
+import logging
+import time
+from pathlib import Path
+
+from app.application.interfaces.unit_of_work import UnitOfWorkFactory
+from app.application.services.catalog_service import product_view
+from app.application.services.media_service import IMAGE_LIMIT, MEDIA_URL_PREFIX, sniff
+from app.core.exceptions.errors import ApplicationError
+from app.infrastructure.persistence.models.catalog import ProductImage
+from app.infrastructure.storage.media_store import MediaStore
+from app.infrastructure.vision.encoder import ImageEncoder, similarities
+from app.infrastructure.vision.remote_image import fetch_image
+
+logger = logging.getLogger(__name__)
+
+# Measured on the demo catalog: a poor photo of a product scores 0.63 or more, pictures with
+# nothing in common 0.26 or less.
+MINIMUM_SIMILARITY = 0.30
+# Next to a clear match, distant look-alikes are only noise.
+SHARE_OF_BEST = 0.55
+MAX_RESULTS = 12
+# The scheduled job answers over HTTP: stop well before the server's 90 second limit.
+INDEX_SECONDS = 50
+
+
+class PhotoSearchService:
+    def __init__(
+        self, uow_factory: UnitOfWorkFactory, store: MediaStore, encoder: ImageEncoder
+    ) -> None:
+        self._uow = uow_factory
+        self._store = store
+        self._encoder = encoder
+
+    def search(self, content: bytes, currency: str) -> dict[str, object]:
+        found = sniff(content[:16])
+        vector = self._encoder.embed(content) if found and found[0] == "IMAGE" else None
+        if vector is None:
+            raise ApplicationError(
+                "unsupported_photo", "Use a JPEG, PNG or WebP photo.", status_code=415
+            )
+        with self._uow() as uow:
+            # shortcut: compares every published photo, use a vector index beyond ~50,000 photos
+            rows = uow.catalog.published_image_vectors()
+            scores = similarities(vector, [v for _, v in rows])
+            floor = max(MINIMUM_SIMILARITY, SHARE_OF_BEST * max(scores, default=0.0))
+            best: dict[int, float] = {}
+            for (product_id, _), score in zip(rows, scores, strict=True):
+                if score >= floor:
+                    best[product_id] = max(score, best.get(product_id, 0.0))
+            ranked = sorted(best, key=lambda i: best[i], reverse=True)[:MAX_RESULTS]
+            products = {p.id: p for p in uow.catalog.published_by_ids(ranked)}
+            return {"items": [product_view(uow, products[i], currency) for i in ranked]}
+
+    def index_missing(self) -> int:
+        """Prepare photos added before this feature, or imported from a supplier."""
+
+        deadline = time.monotonic() + INDEX_SECONDS
+        with self._uow() as uow:
+            waiting = uow.catalog.images_without_vector()
+        done = 0
+        for image_id, url in waiting:
+            if time.monotonic() > deadline:
+                break
+            try:
+                content = (
+                    self._store.read(Path(url).name)
+                    if url.startswith(MEDIA_URL_PREFIX)
+                    else fetch_image(url, IMAGE_LIMIT)
+                )
+            except Exception as exc:  # storage or network trouble: the next run tries again
+                logger.warning("photo %s not indexed: %s", image_id, type(exc).__name__)
+                continue
+            vector = self._encoder.embed(content) if content else None
+            with self._uow() as uow:
+                image = uow.get(ProductImage, image_id)
+                if image is not None:
+                    image.vector = vector or b""  # empty: unreadable, do not try again
+                    done += 1
+        return done

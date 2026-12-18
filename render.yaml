@@ -8,10 +8,11 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    # One process: the photo search model needs about 130 MB each, and the plan has 512 MB.
     # Applies the migrations, then starts the server. Render's free plan has no pre-deploy step.
     dockerCommand: >-
       sh -c "python -m alembic upgrade head &&
-      exec gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 2 --timeout 90
+      exec gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 90
       --access-logfile - --error-logfile - 'app.main:create_app()'"
     healthCheckPath: /api/v1/health/live
     envVars:

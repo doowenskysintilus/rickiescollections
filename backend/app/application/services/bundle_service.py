@@ -25,6 +25,7 @@ from app.application.services.pricing_service import FeeSchedule
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS, KITTING
 from app.domain.services.pricing import CostInputs, analyze
+from app.domain.services.text_search import matches, terms
 from app.domain.value_objects.statuses import BundlePricing, BundleStatus, PackagingCapability
 from app.infrastructure.persistence.models.bundles import (
     Bundle,
@@ -213,13 +214,13 @@ class BundleService:
 
     # -- storefront -------------------------------------------------------------
 
-    def storefront(self, currency: str) -> list[dict[str, object]]:
+    def storefront(self, currency: str, search: str | None = None) -> list[dict[str, object]]:
         # shortcut: rules are recomputed for each bundle, cache them beyond ~100 active bundles
         with self._uow() as uow:
             return [
                 _public(uow, b, currency)
                 for b in uow.find(Bundle, status=BundleStatus.ACTIVE)
-                if not gaps(uow, b)
+                if (not search or _mentions(uow, b, search)) and not gaps(uow, b)
             ]
 
     def by_slug(self, slug: str, currency: str) -> dict[str, object]:
@@ -385,6 +386,18 @@ def _option_view(option: SupplierPackagingOption) -> dict[str, object]:
     return {name: _plain(getattr(option, name)) for name in names} | {
         "verified_on": option.verified_on.isoformat()
     }
+
+
+def _mentions(uow: UnitOfWork, bundle: Bundle, search: str) -> bool:
+    texts = [bundle.title, bundle.description]
+    for item in bundle.items:
+        texts.append(item.label)
+        for row in item.variants:
+            variant = sellable_variant(uow, row.variant_id)
+            if variant:
+                product = variant.product
+                texts += [product.title, product.brand.name, product.category.name]
+    return matches(terms(search), *texts)
 
 
 def _public(uow: UnitOfWork, bundle: Bundle, currency: str) -> dict[str, object]:

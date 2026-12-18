@@ -19,18 +19,19 @@ class _MarginQuery(BaseModel):
     tax_rate: Decimal = Field(default=Decimal("0"), ge=0, lt=1)
 
 
-def _currency() -> str:
-    return ProductQuery.model_validate(request.args.to_dict()).currency
+def _query() -> ProductQuery:
+    return ProductQuery.model_validate(request.args.to_dict())
 
 
 @bundles_blueprint.get("/bundles")
 def list_bundles() -> ResponseReturnValue:
-    return {"items": container().bundle_service.storefront(_currency())}
+    query = _query()
+    return {"items": container().bundle_service.storefront(query.currency, query.q)}
 
 
 @bundles_blueprint.get("/bundles/<slug>")
 def get_bundle(slug: str) -> ResponseReturnValue:
-    return container().bundle_service.by_slug(slug, _currency())
+    return container().bundle_service.by_slug(slug, _query().currency)
 
 
 @bundles_blueprint.get("/admin/bundles")

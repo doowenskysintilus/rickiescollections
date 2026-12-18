@@ -15,6 +15,8 @@ _TYPES = {
 class MediaStore(Protocol):
     def save(self, name: str, content: bytes) -> None: ...
 
+    def read(self, name: str) -> bytes: ...
+
     def delete(self, name: str) -> None: ...
 
     def public_url(self, name: str) -> str | None:
@@ -31,6 +33,9 @@ class LocalMediaStore:
     def save(self, name: str, content: bytes) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         (self.root / name).write_bytes(content)
+
+    def read(self, name: str) -> bytes:
+        return (self.root / Path(name).name).read_bytes()
 
     def delete(self, name: str) -> None:
         (self.root / Path(name).name).unlink(missing_ok=True)
@@ -70,6 +75,11 @@ class R2MediaStore:
             ContentType=_TYPES.get(name.rsplit(".", 1)[-1], "application/octet-stream"),
             CacheControl="public, max-age=31536000, immutable",
         )
+
+    def read(self, name: str) -> bytes:
+        stored = self._client.get_object(Bucket=self._bucket, Key=Path(name).name)
+        content: bytes = stored["Body"].read()
+        return content
 
     def delete(self, name: str) -> None:
         self._client.delete_object(Bucket=self._bucket, Key=Path(name).name)

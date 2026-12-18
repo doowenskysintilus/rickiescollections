@@ -285,6 +285,11 @@ def seed_packaging(session: Session) -> None:
 
 
 def register_commands(app: Flask) -> None:
+    @app.cli.command("index-photos")
+    def index_photos_command() -> None:
+        count = app.extensions["container"].photo_search_service.index_missing()
+        click.echo(f"{count} photos prepared for the search by photo. Run again until 0.")
+
     @app.cli.command("seed-packaging")
     def seed_packaging_command() -> None:
         with app.extensions["container"].database.session() as session:

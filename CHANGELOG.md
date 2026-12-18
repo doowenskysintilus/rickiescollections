@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0
+
+- Recherche dans le menu de toutes les pages, et champ toujours visible dans la boutique.
+- Les mots sont cherchés dans le titre, la marque, la catégorie, la description, la texture et la
+  couleur, dans n'importe quel ordre, sans tenir compte des accents ni des pluriels.
+- Les ensembles apparaissent dans les résultats. Tri par pertinence, nouveautés ou prix.
+- Recherche par photo (appareil photo ou image) avec le modèle DINOv2 small, sur le serveur : la photo
+  n'est ni conservée ni envoyée à un tiers.
+- Mise à jour : `alembic upgrade head` (migration 0009), puis `flask index-photos` jusqu'à « 0 ». La
+  tâche `index-photos` s'en charge aussi chaque heure. Render passe à un seul processus (mémoire).
+
 ## 0.10.0
 
 - Ensembles d'articles : lots virtuels, coffrets physiques, ensembles au choix et cadeaux, à prix fixe

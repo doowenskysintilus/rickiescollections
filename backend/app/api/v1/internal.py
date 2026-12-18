@@ -41,6 +41,7 @@ JOBS: dict[str, Callable[[Container], object]] = {
     "sync-tracking": lambda c: c.fulfillment_service.sync_tracking(),
     "revalidate-publications": lambda c: c.catalog_service.revalidate_published(),
     "sync-catalogs": _sync_catalogs,
+    "index-photos": lambda c: c.photo_search_service.index_missing(),
 }
 
 

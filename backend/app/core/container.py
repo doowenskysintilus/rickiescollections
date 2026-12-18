@@ -18,6 +18,7 @@ from app.application.services.fulfillment_service import FulfillmentService
 from app.application.services.health_service import HealthService
 from app.application.services.media_service import MediaService
 from app.application.services.order_service import OrderService
+from app.application.services.photo_search_service import PhotoSearchService
 from app.application.services.pricing_service import FeeSchedule, PricingService
 from app.application.services.quality_service import QualityService
 from app.application.services.sale_service import SaleService
@@ -35,6 +36,7 @@ from app.infrastructure.repositories.sqlalchemy_repositories import unit_of_work
 from app.infrastructure.security.credential_cipher import CredentialCipher
 from app.infrastructure.storage.media_store import LocalMediaStore, MediaStore, R2MediaStore
 from app.infrastructure.suppliers.registry import AdapterRegistry
+from app.infrastructure.vision.encoder import ImageEncoder
 
 
 @dataclass(slots=True)
@@ -59,6 +61,7 @@ class Container:
     order_service: OrderService
     adapters: AdapterRegistry
     media_service: MediaService
+    photo_search_service: PhotoSearchService
     checkout_service: CheckoutService
 
 
@@ -89,6 +92,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         )
         probes += (RedisReadinessProbe(redis_client),)
     uow = unit_of_work_factory(database)
+    media_store, encoder = build_media_store(settings), ImageEncoder()
     adapters = AdapterRegistry(settings)
     access = SupplierAccess(CredentialCipher(settings), adapters)
     cart_service = CartService(uow)
@@ -129,7 +133,8 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         fulfillment_service=FulfillmentService(uow, access),
         order_service=OrderService(uow),
         adapters=adapters,
-        media_service=MediaService(uow, build_media_store(settings)),
+        media_service=MediaService(uow, media_store, encoder),
+        photo_search_service=PhotoSearchService(uow, media_store, encoder),
         pricing_service=PricingService(uow, fees),
         bundle_service=BundleService(uow, fees),
     )

@@ -1,23 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { BundleCard } from "@/components/bundles/bundle-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { FilterPanel } from "@/components/catalog/filter-panel";
 import { ProductCard } from "@/components/catalog/ProductCard";
+import { SortSelect } from "@/components/catalog/sort-select";
 import { TEXTURES } from "@/components/catalog/strand";
 import { Reveal } from "@/components/motion/reveal";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CloseIcon } from "@/components/ui/icons";
+import { CameraIcon, CloseIcon, SearchIcon } from "@/components/ui/icons";
 import { Pagination } from "@/components/ui/pagination";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { categoryPath } from "@/lib/categories";
 import { formatMoney } from "@/lib/format";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
-import { getBrands, getCategories, searchProducts } from "@/services/catalog";
+import { getBrands, getBundles, getCategories, searchProducts } from "@/services/catalog";
 
 export const metadata: Metadata = { title: "Boutique" };
 
 const PAGE_SIZE = 24;
+const FORM = "filtres-boutique";
+const SORTS = ["recent", "price_asc", "price_desc"];
 const FILTERS = [
   "q",
   "category",
@@ -61,8 +65,13 @@ function Select({
 export default async function CatalogPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await readParams(searchParams);
   const currency = toCurrency(params.currency);
-  const [{ items, total }, brands, categories] = await Promise.all([
-    searchProducts({ ...params, currency }),
+  const sort = SORTS.includes(params.sort) ? params.sort : "";
+  const active = FILTERS.filter((key) => params[key]);
+  // The other filters describe single products: bundles only answer a search by words.
+  const wordsOnly = active.length === 1 && active[0] === "q" && (Number(params.page) || 1) === 1;
+  const [{ items, total }, bundles, brands, categories] = await Promise.all([
+    searchProducts({ ...params, sort, currency }),
+    wordsOnly ? getBundles(currency, params.q) : [],
     getBrands(),
     getCategories(),
   ]);
@@ -71,7 +80,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     .map((category) => ({ ...category, path: categoryPath(category, categories) }))
     .sort((a, b) => a.path.localeCompare(b.path, "fr"));
 
-  const active = FILTERS.filter((key) => params[key]);
   const labelFor = (key: (typeof FILTERS)[number]) => {
     const value = params[key];
     if (key === "category") return options.find((c) => c.slug === value)?.path ?? value;
@@ -97,26 +105,48 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         count={total}
       />
 
+      {/* Outside the panel, so the search stays visible on phones; same form as the filters. */}
+      <div role="search" className="mb-6 flex gap-2">
+        <label htmlFor="filtre-q" className="sr-only">
+          Rechercher
+        </label>
+        <input
+          id="filtre-q"
+          form={FORM}
+          name="q"
+          type="search"
+          maxLength={100}
+          autoComplete="off"
+          enterKeyHint="search"
+          defaultValue={params.q}
+          key={params.q}
+          placeholder="Produit, marque, couleur…"
+          className="input min-w-0 flex-1"
+        />
+        <button
+          type="submit"
+          form={FORM}
+          className="btn btn-primary shrink-0 !px-4"
+          aria-label="Rechercher"
+        >
+          <SearchIcon />
+          <span className="hidden sm:inline">Rechercher</span>
+        </button>
+        <Link
+          href={`/recherche-photo?currency=${currency}`}
+          className="btn btn-secondary shrink-0 !px-4"
+          aria-label="Chercher avec une photo"
+        >
+          <CameraIcon />
+          <span className="hidden sm:inline">Photo</span>
+        </Link>
+      </div>
+
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_1fr] lg:gap-8">
         <aside aria-label="Filtres" className="lg:sticky lg:top-24">
           <FilterPanel count={active.length}>
             {/* A plain GET form: the URL carries the filters and can be shared. */}
-            <form action="/produits" className="card space-y-4 p-5">
-              <div>
-                <label htmlFor="filtre-q" className="label">
-                  Rechercher
-                </label>
-                <input
-                  id="filtre-q"
-                  name="q"
-                  type="search"
-                  autoComplete="off"
-                  defaultValue={params.q}
-                  key={params.q}
-                  placeholder="Perruque, huile…"
-                  className="input"
-                />
-              </div>
+            <form id={FORM} action="/produits" className="card space-y-4 p-5">
               <Select label="Catégorie" name="category" value={params.category}>
                 <option value="">Toutes les catégories</option>
                 {options.map((category) => (
@@ -202,6 +232,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         </aside>
 
         <section aria-label="Résultats" className="min-w-0">
+          <div className="mb-5 flex justify-end">
+            <SortSelect form={FORM} value={sort} searching={Boolean(params.q)} />
+          </div>
           {active.length > 0 && (
             <ul className="mb-5 flex flex-wrap items-center gap-2" aria-label="Filtres actifs">
               {active.map((key) => (
@@ -221,7 +254,23 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
             </ul>
           )}
 
-          {items.length === 0 ? (
+          {bundles.length > 0 && (
+            <section aria-labelledby="ensembles-trouves" className="mb-8">
+              <h2 id="ensembles-trouves" className="titre-section mb-4">
+                Ensembles
+              </h2>
+              <ul className="grid gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+                {bundles.map((bundle) => (
+                  <li key={bundle.id}>
+                    <BundleCard bundle={bundle} currency={currency} />
+                  </li>
+                ))}
+              </ul>
+              {items.length > 0 && <h2 className="titre-section mt-8">Articles</h2>}
+            </section>
+          )}
+
+          {items.length === 0 && bundles.length > 0 ? null : items.length === 0 ? (
             <EmptyState
               title="Aucun produit ne correspond à ces filtres"
               detail="Retirez un filtre ou élargissez votre recherche."

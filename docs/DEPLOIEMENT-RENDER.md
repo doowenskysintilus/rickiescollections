@@ -15,6 +15,7 @@ Cloudflare Worker (minuterie) ──────────► Render (tâches 
 | Sujet | Conséquence |
 | --- | --- |
 | Render gratuit | L'API s'endort après 15 min sans visite : la première requête attend environ une minute. |
+| Render gratuit | 512 Mo de mémoire : l'API tourne dans un seul processus, car la recherche par photo en demande environ 130 Mo. |
 | Pas de Redis ni de worker | Les limites de débit sont comptées en mémoire. Les tâches planifiées passent par le Worker Cloudflare (étape 5). |
 | Vercel « Hobby » | L'offre gratuite est réservée à un usage **non commercial**. Une boutique qui vend relève de l'offre payante : vérifiez les conditions de Vercel. |
 | Vercel : taille des envois | Les fonctions Vercel refusent les requêtes de plus de 4,5 Mo. Les photos sont réduites dans le navigateur (quelques centaines de Ko) et passent ; **les vidéos de produit (jusqu'à 50 Mo) ne passeront pas** par l'administration hébergée sur Vercel. |

@@ -48,6 +48,19 @@ export const SearchIcon = (p: Props) => (
     <path d="m16 16 4 4" />
   </Icon>
 );
+export const CameraIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 8h3l1.5-2.5h7L17 8h3v11H4V8Z" />
+    <circle cx="12" cy="13" r="3.25" />
+  </Icon>
+);
+export const ImageIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 5h16v14H4V5Z" />
+    <circle cx="9" cy="10" r="1.5" />
+    <path d="m5 18 5-4 3 2 3-3 4 4" />
+  </Icon>
+);
 export const SlidersIcon = (p: Props) => (
   <Icon {...p}>
     <path d="M4 8h10M18 8h2M4 16h2M10 16h10" />

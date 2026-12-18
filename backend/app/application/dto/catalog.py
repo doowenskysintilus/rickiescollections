@@ -170,6 +170,8 @@ class ProductQuery(BaseModel):
     min_price: Amount | None = None
     max_price: Amount | None = None
     on_sale: bool = False
+    # Default: best matches first for a text search, newest first otherwise.
+    sort: Literal["recent", "price_asc", "price_desc"] | None = None
     page: int = Field(default=1, ge=1, le=10000)
     page_size: int = Field(default=24, ge=1, le=100)
 
@@ -187,3 +189,5 @@ class ProductFilters:
     page_size: int
     on_sale: bool = False
     color: str | None = None
+    sort: str | None = None
+    rates: tuple[tuple[str, Decimal], ...] = ()  # into the currency prices are sorted in

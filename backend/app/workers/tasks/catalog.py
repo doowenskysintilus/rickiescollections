@@ -5,6 +5,15 @@ from app.core.container import build_container
 from app.workers.celery_app import celery_app
 
 
+@celery_app.task(name="app.workers.tasks.catalog.index_photos")
+def index_photos() -> int:
+    container = build_container(get_settings())
+    try:
+        return container.photo_search_service.index_missing()
+    finally:
+        container.database.dispose()
+
+
 @celery_app.task(name="app.workers.tasks.catalog.revalidate_publications")
 def revalidate_publications() -> list[int]:
     container = build_container(get_settings())
