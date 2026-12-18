@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from app.application.interfaces.supplier_adapter import SupplierAdapter
 from app.core.config.settings import Settings
 from app.infrastructure.suppliers.cosmeticwholesale import CosmeticWholesaleAdapter
+from app.infrastructure.suppliers.dropfragrance import DropFragranceAdapter
 from app.infrastructure.suppliers.mynsu import MynsuAdapter, Transport, urllib_transport
 from app.infrastructure.suppliers.pending import (
     BeautyDropshippingAdapter,
@@ -26,6 +27,7 @@ class AdapterRegistry:
         values = {
             "mynsu": {"cid": settings.mynsu_cid, "tok": settings.mynsu_token},
             "cosmeticwholesale": {"token": settings.cosmetic_wholesale_token},
+            "dropfragrance": {"api_key": settings.dropfragrance_api_key},
         }.get(adapter_key, {})
         return {k: v.get_secret_value() for k, v in values.items() if v.get_secret_value()}
 
@@ -38,6 +40,10 @@ class AdapterRegistry:
         if adapter_key == "cosmeticwholesale":
             return CosmeticWholesaleAdapter(
                 credentials, self._settings.cosmetic_wholesale_api_base_url, self.transport
+            )
+        if adapter_key == "dropfragrance":
+            return DropFragranceAdapter(
+                credentials, self._settings.dropfragrance_api_base_url, self.transport
             )
         pending: dict[str, type[SupplierAdapter]] = {
             "branvas": BranvasAdapter,

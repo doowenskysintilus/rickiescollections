@@ -6,7 +6,7 @@ d'API réel. Informations relevées le 2026-12-18.
 
 | Fournisseur | Ce qui est publié | À demander |
 | --- | --- | --- |
-| [DropFragrance](https://www.dropfragrance.com/) | Dropshipping avec livraison directe au client ; API REST, webhooks, export CSV ou Excel quotidien ([documentation](https://www.dropfragrance.com/fr/docs)) ; deux formules affichées, 49 € et 499 € + 19 € | Livraison au Canada, retours, autorisation de revente des marques |
+| [DropFragrance](DROPFRAGRANCE.md) | Dropshipping avec livraison directe au client ; API documentée pour le catalogue et l'envoi de commande ; webhooks et export CSV annoncés, mais absents de la [documentation](https://www.dropfragrance.com/fr/docs) ; deux formules affichées, 49 € et 499 € + 19 € | Livraison au Canada, retours, autorisation de revente des marques |
 | [FragranceX](https://www.fragrancex.com/) | Site non lu, il refuse la lecture automatique. API et dropshipping connus seulement par Flxpoint et Order Desk | Tout, dont la livraison au Canada |
 | [South Beach Perfumes](https://www.southbeachperfumes.com/) | Vente au détail, stock en Floride, préparation annoncée en 1 à 2 jours ouvrés | Existence d'un programme de dropshipping (aucun trouvé, ni API) |
 | [The Perfume Haus](https://www.theperfumehaus.com/) | Prix en livres sterling ; le Canada est absent de sa liste de régions | Existence d'un programme de dropshipping (aucun trouvé, ni API) |

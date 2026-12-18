@@ -4,7 +4,15 @@ from collections import defaultdict
 from collections.abc import Sequence
 from decimal import Decimal
 
-from app.application.dto.suppliers import CatalogImport, ManualProducts, ReturnPolicyInput
+from pydantic import TypeAdapter, ValidationError
+
+from app.application.dto.catalog import Gtin
+from app.application.dto.suppliers import (
+    CatalogImport,
+    ManualProducts,
+    PriceFileInput,
+    ReturnPolicyInput,
+)
 from app.application.interfaces.supplier_adapter import (
     Capability,
     CatalogItem,
@@ -20,10 +28,12 @@ from app.application.services.publication_service import withdraw_non_compliant
 from app.application.services.supplier_access import SupplierAccess, profile_of
 from app.application.services.supplier_profile_service import profile_view
 from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.services.price_file import PriceRow, RowError, UnreadableFile, read_price_file
 from app.domain.services.pricing import CostInputs, minimum_selling_price
 from app.domain.services.text_search import fold
 from app.domain.value_objects.statuses import (
     COSMETIC_TYPES,
+    AuthorizationStatus,
     IntegrationState,
     ProductStatus,
     ProductType,
@@ -33,6 +43,7 @@ from app.domain.value_objects.statuses import (
 )
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
+    BrandAuthorization,
     Category,
     Product,
     ProductImage,
@@ -99,6 +110,8 @@ class SupplierSyncService:
                     "supplier_disabled", "Enable the supplier first.", status_code=409
                 )
             adapter = self._access.adapter(uow, supplier)
+            if adapter is not None:
+                adapter.brands = self._brands(uow, supplier_id)
         try:
             if adapter is None:
                 raise SupplierError("This supplier has no API integration: manual mode.")
@@ -120,6 +133,63 @@ class SupplierSyncService:
                 uow, actor_id, "supplier.catalog_synced", "supplier", supplier_id, items=len(items)
             )
         return {"items": len(items), "offers_updated": changed, "withdrawn_product_ids": withdrawn}
+
+    @staticmethod
+    def _brands(uow: UnitOfWork, supplier_id: int) -> list[str]:
+        refused = (AuthorizationStatus.REJECTED, AuthorizationStatus.SUSPENDED)
+        rows = uow.find(BrandAuthorization, supplier_id=supplier_id)
+        return sorted({a.brand.name for a in rows if a.status not in refused})
+
+    def import_file(
+        self, supplier_id: int, raw: bytes, data: PriceFileInput, actor_id: int
+    ) -> dict[str, object]:
+        """The supplier's own price list. One wrong line and nothing is saved."""
+
+        try:
+            rows, errors = read_price_file(raw, data.currency)
+        except UnreadableFile as exc:
+            raise ApplicationError(
+                str(exc), "The price file cannot be read.", status_code=422
+            ) from exc
+        with self._uow() as uow:
+            self._access.require(uow, supplier_id)
+            known = {p.supplier_sku: p for p in uow.find(SupplierProduct, supplier_id=supplier_id)}
+            items: list[CatalogItem] = []
+            if not errors:
+                for row in rows:
+                    item = _file_item(row, known.get(row.sku))
+                    if isinstance(item, RowError):
+                        errors.append(item)
+                    else:
+                        items.append(item)
+            if errors:
+                self._log(uow, supplier_id, "file_import", f"{len(errors)} lignes refusées", 0)
+                return {
+                    "items": 0,
+                    "error_count": len(errors),
+                    "errors": [
+                        {"line": e.line, "code": e.code, "value": e.value} for e in errors[:50]
+                    ],
+                }
+            changed, withdrawn = self._store(uow, supplier_id, items, complete=data.complete)
+            self._log(uow, supplier_id, "file_import", "", len(items))
+            audit.record(
+                uow,
+                actor_id,
+                "supplier.file_imported",
+                "supplier",
+                supplier_id,
+                items=len(items),
+                complete=data.complete,
+            )
+            return {
+                "items": len(items),
+                "created": sum(row.sku not in known for row in rows),
+                "error_count": 0,
+                "errors": [],
+                "offers_updated": changed,
+                "withdrawn_product_ids": withdrawn,
+            }
 
     def add_manual_products(
         self, supplier_id: int, data: ManualProducts, actor_id: int
@@ -251,6 +321,7 @@ class SupplierSyncService:
                     sku=f"{supplier.code}-{row.supplier_sku}".upper()[:80],
                     name=(row.option_label or "Taille unique")[:150],
                     attributes={"finish": row.finish} if row.finish else {},
+                    gtin=_barcode(row),
                     price=price,
                     currency=data.price_currency,
                 )
@@ -489,6 +560,53 @@ class SupplierSyncService:
                 item_count=count,
             )
         )
+
+
+def _file_item(row: PriceRow, known: SupplierProduct | None) -> CatalogItem | RowError:
+    """A line of the file over what is already stored: a stock file keeps titles and costs."""
+
+    cost, currency = row.cost, row.currency
+    if cost is None and known is not None:
+        cost, currency = known.cost, known.currency or ""
+    in_stock, quantity = row.in_stock, row.quantity
+    old = dict((known.specifications if known else None) or {})
+    reported = old.pop(REPORTED_STOCK, None)
+    old.pop(ASSUMED_STOCK, None)  # _store carries it over
+    if in_stock is None and known is not None:
+        in_stock, quantity = known.in_stock, int(reported) if reported is not None else None
+    title = row.texts.get("title") or (known.title if known else "")
+    for missing, code in ((not title, "missing_title"), (cost is None, "missing_cost")):
+        if missing:
+            return RowError(row.line, code, row.sku)
+    if in_stock is None or cost is None:
+        return RowError(row.line, "missing_stock", row.sku)
+
+    def kept(name: str, stored: str | None) -> str:
+        return row.texts.get(name) or stored or ""
+
+    return CatalogItem(
+        sku=row.sku,
+        product_id=kept("product_id", known.external_id if known else None) or row.sku,
+        title=title,
+        option_label=kept("option_label", known.option_label if known else None),
+        cost=cost,
+        currency=currency,
+        in_stock=in_stock,
+        stock_quantity=quantity,
+        material_claim=kept("material_claim", known.material_claim if known else None),
+        finish=kept("finish", known.finish if known else None),
+        description=row.texts.get("description", "")[:20_000],
+        image_urls=row.images[:10],
+        specifications=old
+        | {k: row.texts[k][:300] for k in ("ean", "brand", "category") if k in row.texts},
+    )
+
+
+def _barcode(row: SupplierProduct) -> str | None:
+    try:
+        return TypeAdapter(Gtin).validate_python((row.specifications or {}).get("ean"))
+    except ValidationError:
+        return None  # unknown or mistyped: entered by hand on the product's page
 
 
 def integration_state(

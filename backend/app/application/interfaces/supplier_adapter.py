@@ -129,6 +129,8 @@ class SupplierAdapter:
     unsupported_reason = "The supplier does not document this operation."
     # For an adapter without capabilities: what is still missing from the supplier.
     waiting_for = "WAITING_FOR_ACCESS"
+    # Brands linked to the supplier, for a catalog too large to be read whole.
+    brands: Sequence[str] = ()
 
     def _unsupported(self, capability: Capability) -> UnsupportedOperation:
         return UnsupportedOperation(f"{self.key}: {capability} — {self.unsupported_reason}")

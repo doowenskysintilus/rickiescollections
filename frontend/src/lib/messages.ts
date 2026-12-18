@@ -43,6 +43,15 @@ const MESSAGES: Record<string, string> = {
   file_too_large: "Fichier trop lourd : 8 Mo par photo, 50 Mo par vidéo.",
   too_many_media: "Un produit accepte 20 fichiers au maximum.",
   no_file: "Choisissez au moins un fichier.",
+  price_file_too_large: "Fichier trop lourd : 5 Mo au plus.",
+  file_empty: "Ce fichier ne contient aucun article.",
+  file_too_long: "Ce fichier dépasse 20 000 lignes : découpez-le.",
+  file_unreadable:
+    "Fichier illisible. Depuis Excel, choisissez « Enregistrer sous » puis « CSV UTF-8 ».",
+  columns_missing:
+    "Colonnes non reconnues : il faut une référence (sku ou ean), puis un coût, un stock ou les deux.",
+  file_refused:
+    "Rien n’a été enregistré : corrigez les lignes ci-dessous, puis renvoyez le fichier.",
   publication_blocked: "Il manque des éléments avant la mise en vente.",
   invalid_variant:
     "Modèle non enregistré. Le code-barres compte 8, 12, 13 ou 14 chiffres et le dernier doit être exact ; le volume est en ml, le poids en grammes, les dimensions en millimètres entiers.",

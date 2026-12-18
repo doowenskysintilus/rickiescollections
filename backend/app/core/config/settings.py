@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     # Production. Staging (separate token): https://cosmeticwholesale1.bookgurusapi.com/api/v1
     cosmetic_wholesale_api_base_url: str = "https://cosmeticwholesale.eu/api/v1"
     cosmetic_wholesale_token: SecretStr = SecretStr("")
+    dropfragrance_api_base_url: str = "https://www.dropfragrance.com/api/v1"
+    dropfragrance_api_key: SecretStr = SecretStr("")
 
     # Extra QualityDocumentKind values (comma separated) required for every jewelry item.
     jewelry_required_documents: str = ""

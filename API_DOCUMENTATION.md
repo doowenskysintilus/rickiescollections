@@ -78,6 +78,7 @@ import, and editing existing products, brands and categories.
 | `GET /admin/supplier-dashboard`, `GET /admin/suppliers/{id}/status` | suppliers.manage |
 | `POST /admin/suppliers/{id}/test-connection`, `/sync` | suppliers.manage |
 | `GET, POST /admin/suppliers/{id}/products` (POST: manual items) | suppliers.manage |
+| `POST /admin/suppliers/{id}/file` (multipart: `file`, `currency`, `complete`) | suppliers.manage |
 | `PUT /admin/suppliers/{id}/return-policy` | suppliers.manage |
 | `PUT /admin/suppliers/{id}/profile` (replaces what the supplier states) | suppliers.manage |
 | `PUT /admin/suppliers/{id}/review` (`status, evidence`; an approval needs evidence) | suppliers.manage |
@@ -89,6 +90,11 @@ import, and editing existing products, brands and categories.
 | `POST /admin/supplier-orders/{id}/retry, reconcile, submission, tracking, cancel` | orders.manage |
 | `GET /admin/returns`; `PATCH /admin/returns/{id}` | orders.manage |
 | `GET /account/orders/{number}`; `POST /account/orders/{number}/returns` | signed-in owner |
+
+The price file is CSV or JSON, 5 MB and 20,000 rows at most. The answer is 200 with `items`, `created`,
+`offers_updated` and `withdrawn_product_ids`, or with `error_count` and `errors` (`line, code, value`, the
+first 50): one refused line and nothing is saved. A file that cannot be read at all answers 422 with
+`file_empty`, `file_too_long`, `file_unreadable` or `columns_missing`.
 
 ## Produits et médias
 

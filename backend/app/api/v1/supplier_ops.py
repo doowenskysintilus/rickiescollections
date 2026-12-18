@@ -3,6 +3,7 @@
 from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
 from flask_jwt_extended import jwt_required
+from werkzeug.exceptions import BadRequest
 
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.suppliers import (
@@ -12,6 +13,7 @@ from app.application.dto.suppliers import (
     ManualProducts,
     ManualSubmission,
     MarketReviewInput,
+    PriceFileInput,
     QualityDocumentInput,
     QualityReview,
     ReturnInput,
@@ -26,6 +28,7 @@ from app.application.dto.suppliers import (
 supplier_ops_blueprint = Blueprint("supplier_ops", __name__)
 
 _SUPPLIER = "/admin/suppliers/<int:supplier_id>"
+PRICE_FILE_LIMIT = 5 * 1024 * 1024
 _ITEM = "/admin/supplier-products/<int:supplier_product_id>"
 _PART = "/admin/supplier-orders/<int:supplier_order_id>"
 
@@ -77,6 +80,21 @@ def sync_catalog(supplier_id: int) -> ResponseReturnValue:
 def add_products(supplier_id: int) -> ResponseReturnValue:
     service = container().supplier_sync_service
     return service.add_manual_products(supplier_id, body(ManualProducts), current_user_id())
+
+
+@supplier_ops_blueprint.post(f"{_SUPPLIER}/file")
+@require_permission("suppliers.manage")
+def import_file(supplier_id: int) -> ResponseReturnValue:
+    request.max_content_length = PRICE_FILE_LIMIT
+    upload = request.files.get("file")
+    if upload is None:
+        raise BadRequest("A file is required.")
+    return container().supplier_sync_service.import_file(
+        supplier_id,
+        upload.read(),
+        PriceFileInput.model_validate(request.form.to_dict()),
+        current_user_id(),
+    )
 
 
 @supplier_ops_blueprint.get(f"{_SUPPLIER}/products")

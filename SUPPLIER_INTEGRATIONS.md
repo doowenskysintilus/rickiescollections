@@ -17,6 +17,16 @@ does not declare raises `UnsupportedOperation`.
 
 None is verified or connected. Published facts and questions: [Parfums](docs/suppliers/PARFUMS.md).
 
+| Supplier | State | Details |
+| --- | --- | --- |
+| DropFragrance | Read-only adapter (catalog, prices, stock), tested with mocks; needs a key | [DropFragrance](docs/suppliers/DROPFRAGRANCE.md) |
+| Others | No adapter: price file import and manual orders | [Parfums](docs/suppliers/PARFUMS.md) |
+
+## Price files
+
+Every supplier, with or without an API, accepts a CSV or JSON price list on its page. The recognised
+column names are in `backend/app/domain/services/price_file.py`. XML is not read: no supplier offers it.
+
 ## Haircare suppliers
 
 None is integrated; offers are entered by hand and their orders are handled in manual mode.

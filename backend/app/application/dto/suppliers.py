@@ -95,6 +95,13 @@ class ManualProducts(Input):
     items: list[ManualProduct] = Field(min_length=1, max_length=500)
 
 
+class PriceFileInput(Input):
+    """Sent with the file itself (multipart form)."""
+
+    currency: SupplierCurrency  # when the file has no currency column
+    complete: bool = False  # the file lists everything: what is missing is out of stock
+
+
 class CatalogImport(Input):
     """Turns the variants of one supplier product into a draft catalog product."""
 

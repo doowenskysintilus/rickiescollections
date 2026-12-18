@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { CosmeticCompliance } from "@/components/admin/cosmetic-compliance";
 import { PackagingProfile } from "@/components/admin/packaging-profile";
+import { PriceFileForm } from "@/components/admin/price-file-form";
 import { SupplierProfileSection } from "@/components/admin/supplier-profile";
 import { SupplierBadges } from "@/components/admin/supplier-badges";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -259,6 +260,8 @@ export default async function SupplierPage({
           </form>
         </section>
       )}
+
+      <PriceFileForm supplierId={s.id} synced={api_ && s.is_active} />
 
       {!api_ && (
         <details className="card mb-6 p-5 sm:p-6">

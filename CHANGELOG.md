@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.16.0
+
+- Parfums, troisième étape (connecteurs). Import d'un fichier CSV ou JSON de prix et de stock pour tout
+  fournisseur, sur sa fiche. Séparateur, encodage et noms de colonnes français ou anglais sont reconnus.
+  Une valeur ambiguë (« 1,234 ») est refusée avec son numéro de ligne, et une seule ligne refusée
+  annule tout le fichier. API : `POST /admin/suppliers/<id>/file`.
+- Un fichier de stock garde les noms et les coûts ; un fichier de prix garde le stock. Les articles absents
+  ne passent en rupture que si le fichier est déclaré complet.
+- Connecteur DropFragrance, en lecture seule : catalogue, prix et stock des marques reliées au
+  fournisseur. Écrit d'après la documentation officielle et testé avec des réponses simulées ; jamais
+  essayé avec un vrai compte. Les commandes se passent à la main (`docs/suppliers/DROPFRAGRANCE.md`).
+- Le code-barres fourni par le fournisseur est repris sur le produit créé, s'il est valide.
+- Nouvelles variables, facultatives : `DROPFRAGRANCE_API_KEY`, `DROPFRAGRANCE_API_BASE_URL`. Aucune
+  migration.
+
 ## 0.15.0
 
 - Parfums, deuxième étape (marques et fournisseurs). Fiche de chaque fournisseur, de tout type de

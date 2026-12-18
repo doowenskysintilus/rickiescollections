@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { slugify } from "@/lib/slug";
@@ -136,6 +137,36 @@ export async function revokeCredentials(form: FormData) {
     method: "DELETE",
   });
   back(supplierPage(form), result);
+}
+
+export interface FileReport {
+  code: string;
+  items?: number;
+  created?: number;
+  error_count?: number;
+  errors?: { line: number; code: string; value: string }[];
+}
+
+/** Returns the report so that each refused line can be shown next to the form. */
+export async function importPriceFile(
+  _previous: FileReport | null,
+  form: FormData,
+): Promise<FileReport> {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { code: "no_file" };
+  if (file.size > 5 * 1024 * 1024) return { code: "price_file_too_large" };
+  const body = new FormData();
+  body.set("file", file);
+  body.set("currency", text(form, "currency"));
+  body.set("complete", String(form.get("complete") === "on"));
+  const supplier = id(form, "supplier_id");
+  const result = await api<FileReport>(`/admin/suppliers/${supplier}/file`, {
+    method: "POST",
+    body,
+  });
+  if (!result.ok) return { code: result.code || "unknown" };
+  revalidatePath(`/admin/fournisseurs/${supplier}`);
+  return { ...result.data, code: result.data.error_count ? "file_refused" : "ok" };
 }
 
 export async function addProduct(form: FormData) {

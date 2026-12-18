@@ -257,6 +257,8 @@ FRAGRANCE_SUPPLIERS: dict[str, tuple[str, dict[str, object]]] = {
             "dropshipping_policy": "Dropshipping annoncé, livraison directe chez le client.",
             "access_fees": "Deux formules affichées : 49 € et 499 € + 19 €.",
             "api_docs_url": "https://www.dropfragrance.com/fr/docs",
+            "api_authentication": "En-tête X-API-Key, formule PRO ou BOUTIQUE",
+            "api_limits": "PRO : 1 000 requêtes par heure. BOUTIQUE : illimité.",
             "notes": "Annonce une API REST, des webhooks et un export CSV ou Excel quotidien. "
             "Livraison au Canada, retours et autorisation de revente des marques : non précisés.",
         },
