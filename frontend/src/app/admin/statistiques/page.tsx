@@ -1,0 +1,309 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { PageHeader } from "@/components/layout/page-header";
+import { MissingRates, PeriodForm, StatTiles, type Tile } from "@/components/stats/period";
+import { RevenueChart } from "@/components/stats/revenue-chart";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/form";
+import { formatMoney } from "@/lib/format";
+import { readParams, toCurrency, type SearchParams } from "@/lib/params";
+import { api } from "@/services/api";
+import { requirePermission } from "@/services/session";
+import { PRODUCT_TYPES } from "@/types/catalog";
+
+export const metadata: Metadata = { title: "Statistiques" };
+
+type Summary = Record<
+  | "revenue"
+  | "average_order"
+  | "goods_revenue"
+  | "supplier_cost"
+  | "commissions"
+  | "refunds"
+  | "gross_margin",
+  string
+> &
+  Record<"orders" | "items_sold" | "new_customers", number>;
+
+interface Line {
+  label: string;
+  orders: number;
+  revenue: string;
+  quantity?: number;
+  cost?: string;
+  margin?: string;
+  email?: string;
+  commission?: string;
+  last_order?: string;
+}
+
+const VIEWS = {
+  products: "Produits",
+  families: "Familles",
+  categories: "Catégories",
+  types: "Types de produit",
+  brands: "Marques",
+  suppliers: "Fournisseurs",
+  sellers: "Vendeurs",
+  customers: "Clients",
+} as const;
+type View = keyof typeof VIEWS;
+
+type Report = {
+  start: string;
+  end: string;
+  currency: string;
+  missing_rates: string[];
+  summary: Summary;
+  previous: Summary;
+  series: { period: string; revenue: string }[];
+} & Record<View, Line[]>;
+
+const ROWS = 100;
+
+export default async function StatsPage({ searchParams }: { searchParams: SearchParams }) {
+  await requirePermission("orders.manage");
+  const params = await readParams(searchParams);
+  const currency = toCurrency(params.currency);
+  const view: View = params.vue in VIEWS ? (params.vue as View) : "products";
+  const query = new URLSearchParams({
+    currency,
+    ...(params.start ? { start: params.start } : {}),
+    ...(params.end ? { end: params.end } : {}),
+  });
+  const result = await api<Report>(`/admin/stats?${query}`);
+  if (!result.ok) {
+    return (
+      <>
+        <PageHeader title="Statistiques" />
+        <Notice code={result.status === 422 ? "invalid_period" : result.code} />
+        <Link href="/admin/statistiques" className="btn btn-secondary">
+          Revenir aux 30 derniers jours
+        </Link>
+      </>
+    );
+  }
+  const report = result.data;
+  const { summary, previous } = report;
+  const money = (value: string) => formatMoney(value, report.currency);
+  const href = (changes: Record<string, string>) =>
+    `/admin/statistiques?${new URLSearchParams({ ...params, ...changes })}`;
+
+  const tiles: Tile[] = [
+    {
+      label: "Chiffre d’affaires",
+      value: money(summary.revenue),
+      now: +summary.revenue,
+      before: +previous.revenue,
+      hint: "Commandes payées, livraison comprise",
+    },
+    {
+      label: "Commandes",
+      value: String(summary.orders),
+      now: summary.orders,
+      before: previous.orders,
+    },
+    {
+      label: "Panier moyen",
+      value: money(summary.average_order),
+      now: +summary.average_order,
+      before: +previous.average_order,
+    },
+    {
+      label: "Articles vendus",
+      value: String(summary.items_sold),
+      now: summary.items_sold,
+      before: previous.items_sold,
+    },
+    {
+      label: "Marge brute estimée",
+      value: money(summary.gross_margin),
+      now: +summary.gross_margin,
+      before: +previous.gross_margin,
+      hint: "Articles − coût fournisseurs − commissions − remboursements",
+    },
+    {
+      label: "Coût fournisseurs",
+      value: money(summary.supplier_cost),
+      now: +summary.supplier_cost,
+      before: +previous.supplier_cost,
+    },
+    {
+      label: "Commissions vendeurs",
+      value: money(summary.commissions),
+      now: +summary.commissions,
+      before: +previous.commissions,
+    },
+    {
+      label: "Remboursements",
+      value: money(summary.refunds),
+      now: +summary.refunds,
+      before: +previous.refunds,
+    },
+    {
+      label: "Nouveaux clients",
+      value: String(summary.new_customers),
+      now: summary.new_customers,
+      before: previous.new_customers,
+    },
+  ];
+
+  const lines = report[view];
+  const people = view === "sellers" || view === "customers";
+  const total = lines.reduce((sum, line) => sum + Number(line.revenue), 0);
+  const name = (line: Line) =>
+    view === "types"
+      ? (PRODUCT_TYPES[line.label as keyof typeof PRODUCT_TYPES] ?? line.label)
+      : line.label;
+
+  return (
+    <>
+      <PageHeader title="Statistiques" />
+
+      <PeriodForm
+        path="/admin/statistiques"
+        params={{ ...params, vue: view }}
+        start={report.start}
+        end={report.end}
+        currency={currency}
+      />
+      <MissingRates rates={report.missing_rates} currency={report.currency}>
+        Ajoutez le taux dans Promos.
+      </MissingRates>
+      <StatTiles tiles={tiles} />
+
+      <div className="mb-8">
+        <RevenueChart series={report.series} currency={report.currency} />
+      </div>
+
+      <nav aria-label="Détail par" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
+        {(Object.keys(VIEWS) as View[]).map((key) => (
+          <Link
+            key={key}
+            href={href({ vue: key })}
+            aria-current={key === view ? "page" : undefined}
+            scroll={false}
+            className="-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:border-prune aria-[current=page]:text-prune"
+          >
+            {VIEWS[key]}
+            <span className="ml-1.5 tabular-nums text-muted">{report[key].length}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {lines.length === 0 ? (
+        <EmptyState
+          title={`Aucune vente pour « ${VIEWS[view]} » sur cette période`}
+          detail="Choisissez une période plus longue."
+        />
+      ) : (
+        <div className="card overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <caption className="sr-only">
+              {VIEWS[view]} du {report.start} au {report.end}, en {report.currency}
+            </caption>
+            <thead className="border-b border-line text-left text-muted">
+              <tr>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  {VIEWS[view].replace(/s$/, "")}
+                </th>
+                <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  Commandes
+                </th>
+                {!people && (
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">
+                    Quantité
+                  </th>
+                )}
+                <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  Chiffre d’affaires
+                </th>
+                {people ? (
+                  view === "sellers" ? (
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Commission
+                    </th>
+                  ) : (
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Dernier achat
+                    </th>
+                  )
+                ) : (
+                  <>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Coût
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Marge
+                    </th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {lines.slice(0, ROWS).map((line, i) => {
+                const share = total > 0 ? (Number(line.revenue) / total) * 100 : 0;
+                return (
+                  <tr key={`${line.label}-${i}`} className="hover:bg-canvas">
+                    <th scope="row" className="max-w-72 px-4 py-3 text-left font-semibold">
+                      <span className="block truncate">{name(line)}</span>
+                      {line.email && (
+                        <span className="block truncate font-normal text-muted">{line.email}</span>
+                      )}
+                      <span className="mt-1.5 block h-1 rounded-full bg-line" aria-hidden="true">
+                        <span
+                          className="block h-1 rounded-full bg-prune"
+                          style={{ width: `${share}%` }}
+                        />
+                      </span>
+                    </th>
+                    <td className="px-4 py-3 text-right tabular-nums">{line.orders}</td>
+                    {!people && (
+                      <td className="px-4 py-3 text-right tabular-nums">{line.quantity}</td>
+                    )}
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                      {money(line.revenue)}
+                      <span className="block text-xs font-normal text-muted">
+                        {share.toFixed(0)} %
+                      </span>
+                    </td>
+                    {people ? (
+                      <td className="px-4 py-3 text-right tabular-nums">
+                        {view === "sellers"
+                          ? money(line.commission ?? "0")
+                          : line.last_order
+                            ? new Date(line.last_order).toLocaleDateString("fr-CA")
+                            : "—"}
+                      </td>
+                    ) : (
+                      <>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          {money(line.cost ?? "0")}
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-right font-semibold tabular-nums ${Number(line.margin) < 0 ? "text-danger" : ""}`}
+                        >
+                          {money(line.margin ?? "0")}
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {lines.length > ROWS && (
+            <p className="border-t border-line px-4 py-3 text-sm text-muted">
+              Les {ROWS} premiers sur {lines.length}, classés par chiffre d’affaires.
+            </p>
+          )}
+        </div>
+      )}
+      <p className="mt-4 text-xs text-muted">
+        Commandes payées entre le {report.start} et le {report.end} (heure UTC). La marge ne compte
+        ni les frais de paiement, ni le port payé aux fournisseurs, ni les taxes.
+      </p>
+    </>
+  );
+}

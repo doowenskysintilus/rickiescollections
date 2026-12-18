@@ -1,11 +1,16 @@
 """Seller sign-up, public seller lookup and the seller back office."""
 
-from flask import Blueprint
+from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
 from flask_jwt_extended import jwt_required
 
 from app.api.v1.support import body, container, current_user_id, require_permission
-from app.application.dto.commerce import CommissionInput, SellerRegistration, SellerUpdate
+from app.application.dto.commerce import (
+    CommissionInput,
+    SellerRegistration,
+    SellerUpdate,
+    StatsQuery,
+)
 
 sellers_blueprint = Blueprint("sellers", __name__)
 
@@ -23,9 +28,27 @@ def become_seller() -> ResponseReturnValue:
     return container().seller_service.register(current_user_id(), data), 201
 
 
+@sellers_blueprint.get("/account/seller/stats")
+@jwt_required()
+def my_seller_stats() -> ResponseReturnValue:
+    query = StatsQuery.model_validate(request.args.to_dict())
+    assert query.start is not None and query.end is not None  # set by the validator
+    return container().stats_service.seller_report(
+        current_user_id(), query.start, query.end, query.currency
+    )
+
+
 @sellers_blueprint.get("/sellers/<slug>")
 def public_seller(slug: str) -> ResponseReturnValue:
     return container().seller_service.public(slug)
+
+
+@sellers_blueprint.get("/admin/stats")
+@require_permission("orders.manage")
+def stats() -> ResponseReturnValue:
+    query = StatsQuery.model_validate(request.args.to_dict())
+    assert query.start is not None and query.end is not None  # set by the validator
+    return container().stats_service.report(query.start, query.end, query.currency)
 
 
 @sellers_blueprint.get("/admin/sellers")

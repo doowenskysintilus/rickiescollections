@@ -25,6 +25,8 @@ export function HeaderBackdrop() {
   const video = path === "/" || path === "/vendeur";
   const image = IMAGES.find(([prefix]) => path.startsWith(prefix))?.[1] ?? "extensions";
 
+  // The dashboard is a work screen: a plain title, no photo to download.
+  if (path.startsWith("/admin")) return null;
   return video ? (
     <Video />
   ) : (

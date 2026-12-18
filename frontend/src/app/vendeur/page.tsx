@@ -52,10 +52,7 @@ const FAQ = [
     "Est-ce que je dois acheter du stock ?",
     "Non. Vous ne vendez que les produits de la boutique, qui s’occupe de l’expédition.",
   ],
-  [
-    "Qui peut devenir vendeur ?",
-    "Toute personne qui a un compte. Un seul lien par compte.",
-  ],
+  ["Qui peut devenir vendeur ?", "Toute personne qui a un compte. Un seul lien par compte."],
   [
     "Puis-je changer le nom de mon lien ?",
     "Non, il est définitif : choisissez-le bien. La boutique garde certains noms réservés.",
@@ -66,7 +63,7 @@ const FAQ = [
   ],
   [
     "Où suivre mes gains ?",
-    "Sur cette page, une fois connecté : le nombre de ventes payées et le total de vos commissions par devise.",
+    "Dans « Mes ventes », une fois connecté : vos gains, vos ventes par produit et leur évolution sur la période de votre choix.",
   ],
   [
     "La commission peut-elle changer ?",
@@ -173,6 +170,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
               ))}
             </dl>
           )}
+          <Link href="/vendeur/ventes" className="btn btn-primary mt-5">
+            Voir mes ventes et mes gains
+          </Link>
         </section>
         <Guide />
       </div>

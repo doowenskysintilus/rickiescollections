@@ -1,6 +1,6 @@
 """Validated inputs for accounts, cart, sales and user administration."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
@@ -8,6 +8,25 @@ from pydantic import BaseModel, Field, SecretStr, field_validator, model_validat
 from app.application.dto.catalog import Country, Currency, Input
 
 MAX_LINE_QUANTITY = 20
+
+
+class StatsQuery(BaseModel):
+    """Dashboard period; both days included. Default: the last 30 days."""
+
+    start: date | None = None
+    end: date | None = None
+    currency: Currency = "CAD"
+
+    @model_validator(mode="after")
+    def ordered(self) -> "StatsQuery":
+        today = datetime.now(UTC).date()
+        self.end = min(self.end or today, today)
+        self.start = self.start or self.end - timedelta(days=29)
+        if self.start > self.end:
+            raise ValueError("start must be on or before end")
+        if (self.end - self.start).days > 3 * 366:
+            raise ValueError("the period is limited to three years")
+        return self
 
 
 class ProfileUpdate(Input):

@@ -11,7 +11,7 @@ from app.infrastructure.persistence.models.commerce import Order
 from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
 
 DEFAULT_COMMISSION = Decimal("10.00")
-_EARNED = (
+EARNED = (
     OrderStatus.PAID,
     OrderStatus.PROCESSING,
     OrderStatus.PARTIALLY_SHIPPED,
@@ -99,7 +99,7 @@ class SellerService:
 
         totals: dict[str, tuple[int, Decimal]] = {}
         for order in uow.find(Order, seller_id=seller.id):
-            if order.status in _EARNED:
+            if order.status in EARNED:
                 count, amount = totals.get(order.currency, (0, Decimal("0.00")))
                 totals[order.currency] = (count + 1, amount + (order.commission_amount or 0))
         return [

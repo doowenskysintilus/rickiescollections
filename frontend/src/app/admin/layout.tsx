@@ -4,6 +4,7 @@ import { requireUser } from "@/services/session";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireUser();
   const links = [
+    me.permissions.includes("orders.manage") && { href: "/admin/statistiques", label: "Statistiques" },
     me.permissions.includes("catalog.write") && { href: "/admin/produits", label: "Produits" },
     me.permissions.includes("catalog.write") && { href: "/admin/ensembles", label: "Ensembles" },
     me.permissions.includes("users.manage") && {

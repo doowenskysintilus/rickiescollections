@@ -53,3 +53,13 @@ export interface Category {
   name: string;
   slug: string;
 }
+
+export const PRODUCT_TYPES = {
+  HUMAN_HAIR: "Cheveux naturels",
+  SYNTHETIC_HAIR: "Cheveux synthétiques",
+  HAIRCARE: "Soins capillaires",
+  ACCESSORY: "Accessoires",
+  STYLING_TOOL: "Appareils de coiffure",
+  JEWELRY: "Bijoux",
+  MAKEUP: "Maquillage",
+} as const;

@@ -23,6 +23,7 @@ from app.application.services.pricing_service import FeeSchedule, PricingService
 from app.application.services.quality_service import QualityService
 from app.application.services.sale_service import SaleService
 from app.application.services.seller_service import SellerService
+from app.application.services.stats_service import StatsService
 from app.application.services.supplier_access import SupplierAccess
 from app.application.services.supplier_service import SupplierService
 from app.application.services.supplier_sync_service import SupplierSyncService
@@ -63,6 +64,7 @@ class Container:
     media_service: MediaService
     photo_search_service: PhotoSearchService
     checkout_service: CheckoutService
+    stats_service: StatsService
 
 
 def build_media_store(settings: Settings) -> MediaStore:
@@ -137,4 +139,5 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         photo_search_service=PhotoSearchService(uow, media_store, encoder),
         pricing_service=PricingService(uow, fees),
         bundle_service=BundleService(uow, fees),
+        stats_service=StatsService(uow),
     )

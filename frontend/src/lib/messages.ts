@@ -3,6 +3,7 @@ const MESSAGES: Record<string, string> = {
   invalid_credentials: "Courriel ou mot de passe incorrect.",
   email_taken: "Ce courriel est déjà utilisé.",
   validation_error: "Vérifiez les champs (mot de passe : 12 caractères minimum).",
+  invalid_period: "Période invalide : la date de début doit précéder la date de fin, sur trois ans au plus.",
   wrong_password: "Le mot de passe actuel est incorrect.",
   insufficient_stock: "La quantité demandée n'est pas disponible.",
   resource_not_found: "Cet article n'est plus disponible.",

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0
+
+- Tableau de bord : menu à gauche qui reste visible au défilement, titre sans bandeau photo.
+- Page Statistiques (`/admin/statistiques`, droit `orders.manage`) : chiffre d'affaires, commandes,
+  panier moyen, articles vendus, coût fournisseurs, commissions, remboursements, marge brute estimée
+  et nouveaux clients, comparés à la période précédente ; courbe par jour ou par mois ; détail par
+  produit, famille, catégorie, type, marque, fournisseur, vendeur et client. API : `GET /admin/stats`.
+- Page « Mes ventes » pour chaque vendeur (`/vendeur/ventes`) : gains, ventes, montant vendu, articles,
+  gain moyen et gains depuis le début ; courbe des gains ; ventes et gains par produit ; dix
+  dernières ventes. Ni coût fournisseur, ni marge, ni nom de client. API : `GET /account/seller/stats`.
+
 ## 0.11.0
 
 - Recherche dans le menu de toutes les pages, et champ toujours visible dans la boutique.

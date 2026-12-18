@@ -1,6 +1,7 @@
 import { Field } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { savePackaging } from "@/features/admin/bundle-actions";
+import { PRODUCT_TYPES } from "@/types/catalog";
 import {
   CAPABILITIES,
   PACKAGING_STATUS,
@@ -8,15 +9,7 @@ import {
   type PackagingOption,
 } from "@/types/bundles";
 
-const TYPES = {
-  HUMAN_HAIR: "Cheveux naturels",
-  SYNTHETIC_HAIR: "Cheveux synthétiques",
-  HAIRCARE: "Soins capillaires",
-  ACCESSORY: "Accessoires",
-  STYLING_TOOL: "Appareils de coiffure",
-  JEWELRY: "Bijoux",
-  MAKEUP: "Maquillage",
-};
+const TYPES = PRODUCT_TYPES;
 const BADGE = { CONFIRMED: "badge-succes", ADVERTISED: "badge-alerte", NOT_OFFERED: "badge-danger" };
 const QUESTIONS = [
   "Assemblez-vous plusieurs produits dans un même colis ou coffret ?",
