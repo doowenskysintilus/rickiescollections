@@ -12,7 +12,7 @@ from app.application.services.currency_service import convert, require_rate
 from app.application.services.price_view import price_in
 from app.application.services.shipping_compliance import destinations
 from app.domain.services.bundles import KITTING, structure_gaps
-from app.domain.value_objects.statuses import BundlePricing, PackagingStatus
+from app.domain.value_objects.statuses import BundlePricing, PackagingStatus, ProductType
 from app.infrastructure.persistence.models.bundles import (
     Bundle,
     BundlePackaging,
@@ -82,6 +82,17 @@ def _assembly_gaps(
         found.append(f"Assemblage non confirmé vers : {', '.join(sorted(refused))}.")
     if option.unit_price is None:
         found.append("Le coût d'assemblage est inconnu (saisir 0 s'il est gratuit).")
+    # Perfume sets: the minimum and the lead time must be stated, not assumed.
+    if ProductType.FRAGRANCE.value in types:
+        if option.minimum_quantity is None:
+            found.append("Quantité minimale d'assemblage inconnue (saisir 1 s'il n'y en a pas).")
+        elif option.minimum_quantity > 1:
+            found.append(
+                f"L'assembleur exige {option.minimum_quantity} coffrets par commande : "
+                "vente à l'unité impossible."
+            )
+        if option.production_days is None:
+            found.append("Délai de préparation de l'assemblage inconnu.")
     return found
 
 

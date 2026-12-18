@@ -40,6 +40,16 @@ réponse écrite du fournisseur.
   bouchon, étiquette, boîte, carte, stockage) se confirment sur la fiche du fournisseur : voir
   [PACKAGING.md](PACKAGING.md).
 
+## Coffrets
+
+Les coffrets se créent dans *Admin > Ensembles*, comme les autres lots.
+
+- Coffret assemblé : le fournisseur assembleur doit avoir confirmé par écrit l'assemblage pour les
+  parfums (*Emballage* sur sa fiche), avec son coût, sa quantité minimale (1 s'il n'y en a pas) et son
+  délai de préparation. Le transport de chaque parfum doit être approuvé chez cet assembleur.
+- Lot virtuel : chaque article part de son propre fournisseur, en colis séparés. Le client en est
+  averti ; ce n'est jamais présenté comme un coffret assemblé.
+
 ## Questions à envoyer
 
 - Êtes-vous distributeur autorisé de ces marques ? Pouvez-vous fournir une preuve d'origine par lot ?
@@ -47,4 +57,6 @@ réponse écrite du fournisseur.
 - Livrez-vous des parfums au Canada et aux États-Unis ? Avec quel transporteur, et à quel tarif ?
 - Fournissez-vous la fiche de sécurité, la liste INCI et la classification pour le transport ?
 - Quelles sont vos conditions pour un flacon cassé, une erreur, un colis perdu ou un retour ?
+- Assemblez-vous plusieurs articles dans un même colis ? Pour quels produits, à quel coût, avec
+  quelle quantité minimale et quel délai ?
 - Votre API a-t-elle un mode de test ? Une référence évite-t-elle les commandes en double ?

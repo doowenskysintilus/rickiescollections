@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.19.0
+
+- Parfums, sixième étape (coffrets). Les coffrets de parfums utilisent les lots existants (*Admin >
+  Ensembles*) : coffret assemblé par un fournisseur, ou lot virtuel livré en plusieurs colis avec un
+  suivi par colis et l'avertissement au client.
+- Chaque parfum d'un coffret suit son approbation de transport : pays et provinces approuvés pour son
+  fournisseur (ou l'assembleur), paiement refusé ailleurs.
+- Un coffret physique qui contient un parfum exige en plus de l'assembleur une quantité minimale saisie
+  (1 pour la vente à l'unité ; au-delà, le coffret reste bloqué) et un délai de préparation. Les
+  coffrets sans parfum ne changent pas.
+
 ## 0.18.0
 
 - Parfums, cinquième étape (transport). Sur la fiche d'un parfum, section *Transport* : une décision par
