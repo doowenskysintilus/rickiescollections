@@ -8,8 +8,8 @@ from app.domain.services.bundles import KITTING
 from app.domain.services.cosmetics import return_guidance
 from app.domain.services.jewelry import within_claim_window
 from app.domain.value_objects.statuses import (
+    COSMETIC_TYPES,
     OrderStatus,
-    ProductType,
     ReturnReason,
     ReturnStatus,
 )
@@ -161,7 +161,7 @@ class OrderService:
                         "package_state": claim.package_state.value if claim.package_state else None,
                         "supplier_policy": self._policy_text(uow, claim.order_item_id),
                         "guidance": return_guidance(claim.reason, claim.package_state)
-                        if self._is_makeup(uow, item)
+                        if self._is_cosmetic(uow, item)
                         else [],
                     }
                 )
@@ -218,9 +218,9 @@ class OrderService:
         return " ".join(t for t in texts if t)
 
     @staticmethod
-    def _is_makeup(uow: UnitOfWork, item: OrderItem | None) -> bool:
+    def _is_cosmetic(uow: UnitOfWork, item: OrderItem | None) -> bool:
         variant = uow.get(ProductVariant, item.variant_id) if item else None
-        return variant is not None and variant.product.product_type is ProductType.MAKEUP
+        return variant is not None and variant.product.product_type in COSMETIC_TYPES
 
     @staticmethod
     def _part(uow: UnitOfWork, item_id: int) -> SupplierOrder | None:

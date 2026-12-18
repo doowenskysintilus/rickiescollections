@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Strand } from "@/components/catalog/strand";
+import { FragranceFacts } from "@/components/product/fragrance-facts";
 import { Gallery } from "@/components/product/gallery";
 import { Price } from "@/components/product/Price";
 import { BagIcon, ChevronIcon } from "@/components/ui/icons";
@@ -79,6 +80,8 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
           </Link>
           <p className="mt-2 max-w-prose whitespace-pre-line leading-relaxed text-muted">{product.description}</p>
 
+          {product.fragrance && <FragranceFacts fragrance={product.fragrance} />}
+
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
             <h2 className="titre-section">Options</h2>
             <div
@@ -108,7 +111,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                   <div className="min-w-0">
                     <p className="font-semibold">{variant.name}</p>
                     <p className="mt-1 text-sm text-muted">
-                      {[variant.color, variant.texture && `Texture ${variant.texture}`]
+                      {[variant.color, variant.texture && `Texture ${variant.texture}`, variant.volume_ml && `${variant.volume_ml.replace(".", ",")} ml`]
                         .filter(Boolean)
                         .join(", ")}
                     </p>

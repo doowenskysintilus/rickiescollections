@@ -346,6 +346,7 @@ export default async function SupplierPage({
               >
                 <option value="JEWELRY">Bijou</option>
                 <option value="MAKEUP">Maquillage</option>
+                <option value="FRAGRANCE">Parfum</option>
               </select>
             </div>
             <p className="text-sm text-muted sm:col-span-2">

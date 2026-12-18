@@ -18,6 +18,11 @@ const REASONS: [string, string][] = [
   ["destination countries", "Indiquez les pays de livraison."],
   ["Jewelry quality", "La qualité du bijou doit être vérifiée sur la page du fournisseur."],
   ["brand authorization", "La marque exige une autorisation vérifiée pour ce fournisseur."],
+  ["transport of this perfume", "Le transport de ce parfum n’est pas encore approuvé."],
+  [
+    "osmetic",
+    "La conformité cosmétique doit être complète et approuvée pour chaque pays de livraison.",
+  ],
 ];
 
 export const reasons = (violations: string[]) => [

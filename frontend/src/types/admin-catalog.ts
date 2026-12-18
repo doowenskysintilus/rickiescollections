@@ -1,3 +1,5 @@
+import type { Fragrance } from "@/types/fragrance";
+
 export interface AdminProductRow {
   id: number;
   title: string;
@@ -15,6 +17,7 @@ export interface AdminProduct {
   product_type: string;
   status: string;
   publication_violations: string[];
+  fragrance: Fragrance | null;
   media: { id: number; url: string; kind: "IMAGE" | "VIDEO"; alt_text: string }[];
   stored_variants: {
     id: number;
@@ -22,6 +25,12 @@ export interface AdminProduct {
     name: string;
     price: string;
     currency: string;
+    volume_ml: string | null;
+    gtin: string | null;
+    weight_g: number | null;
+    length_mm: number | null;
+    width_mm: number | null;
+    height_mm: number | null;
     offers: { id: number; supplier: string; stock: number; editable: boolean }[];
   }[];
 }

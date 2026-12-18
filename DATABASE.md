@@ -101,6 +101,14 @@ material, cost, availability, images and specifications. New tables: `supplier_s
 `supplier_capabilities` is unused: capabilities are declared by the adapter code. No webhook route
 exists because no supplier documents one.
 
+## Parfums (migration 0010)
+
+`fragrance_profiles` : une ligne au plus par produit, tous les faits facultatifs (`NULL` ou liste
+vide : non communiqué). `product_variants` gagne `volume_ml`, `gtin`, `weight_g`, `length_mm`,
+`width_mm` et `height_mm`, tous facultatifs ; poids et dimensions sont ceux du colis. `gtin` n'est pas
+unique. Le pays de fabrication et les ingrédients restent dans `cosmetic_profiles`. Revenir en arrière
+est refusé tant qu'un parfum existe.
+
 ## Médias (migration 0005)
 
 `product_images.kind` vaut `IMAGE` ou `VIDEO`. La base ne contient que l'adresse ; les fichiers sont dans

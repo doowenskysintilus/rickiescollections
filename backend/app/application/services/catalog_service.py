@@ -4,10 +4,12 @@ from decimal import Decimal
 
 from app.application.dto.catalog import (
     CategoryInput,
+    FragranceInput,
     PriceBound,
     ProductFilters,
     ProductInput,
     ProductQuery,
+    VariantMeasures,
 )
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
@@ -20,10 +22,11 @@ from app.application.services.publication_service import (
     withdraw_non_compliant,
 )
 from app.core.exceptions.errors import ApplicationError, NotFoundError
-from app.domain.value_objects.statuses import ProductStatus, ProductType
+from app.domain.value_objects.statuses import COSMETIC_TYPES, ProductStatus, ProductType
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
     Category,
+    FragranceProfile,
     Product,
     ProductImage,
     ProductVariant,
@@ -72,6 +75,19 @@ class CatalogService:
             audit.record(uow, actor_id, "product.created", "product", product.id)
             return product.id
 
+    def save_fragrance(self, product_id: int, data: FragranceInput, actor_id: int) -> None:
+        with self._uow() as uow:
+            product = self._require(uow, product_id)
+            if product.product_type is not ProductType.FRAGRANCE:
+                raise ApplicationError(
+                    "not_a_fragrance", "This product is not a perfume.", status_code=409
+                )
+            if product.fragrance is None:
+                product.fragrance = FragranceProfile()
+            for field, value in data.model_dump().items():
+                setattr(product.fragrance, field, value)
+            audit.record(uow, actor_id, "product.fragrance_saved", "product", product_id)
+
     def admin_view(self, product_id: int) -> dict[str, object]:
         with self._uow() as uow:
             product = self._require(uow, product_id)
@@ -86,6 +102,8 @@ class CatalogService:
                         "name": v.name,
                         "price": str(v.price),
                         "currency": v.currency,
+                        **{f: getattr(v, f) for f in VariantMeasures.model_fields},
+                        "volume_ml": _volume(v),
                         "offers": [
                             {
                                 "id": o.id,
@@ -222,6 +240,7 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
                 "length_inches": variant.length_inches,
                 "color": variant.color,
                 "attributes": dict(variant.attributes or {}),
+                "volume_ml": _volume(variant),
                 # Without a recorded rate the price stays in its own currency.
                 "price": str(shown(current_price(variant), rate)),
                 "compare_at_price": str(shown(variant.price, rate)) if on_sale(variant) else None,
@@ -247,13 +266,26 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
         "seo": {"title": product.seo_title, "description": product.seo_description},
         "variants": variants,
         "cosmetic": _cosmetic(uow, product),
+        "fragrance": _fragrance(product),
     }
+
+
+def _volume(variant: ProductVariant) -> str | None:
+    """ "50", "7.5": without a useless ".0"."""
+
+    return None if variant.volume_ml is None else f"{variant.volume_ml:f}".removesuffix(".0")
+
+
+def _fragrance(product: Product) -> dict[str, object] | None:
+    if product.product_type is not ProductType.FRAGRANCE or product.fragrance is None:
+        return None
+    return {field: getattr(product.fragrance, field) for field in FragranceInput.model_fields}
 
 
 def _cosmetic(uow: UnitOfWork, product: Product) -> dict[str, object] | None:
     """Documented facts of the supplier item behind the first sellable variant."""
 
-    if product.product_type is not ProductType.MAKEUP:
+    if product.product_type not in COSMETIC_TYPES:
         return None
     for variant in product.variants:
         if variant.is_active and variant.deleted_at is None:

@@ -23,6 +23,44 @@ class ProductType(StrEnum):
     STYLING_TOOL = "STYLING_TOOL"
     JEWELRY = "JEWELRY"
     MAKEUP = "MAKEUP"
+    FRAGRANCE = "FRAGRANCE"
+
+
+# Sold only with a cosmetic compliance record; opened items are never restocked.
+COSMETIC_TYPES = frozenset({ProductType.MAKEUP, ProductType.FRAGRANCE})
+
+
+class FragranceAudience(StrEnum):
+    WOMEN = "WOMEN"
+    MEN = "MEN"
+    UNISEX = "UNISEX"
+
+
+class FragranceConcentration(StrEnum):
+    EXTRAIT = "EXTRAIT"
+    EAU_DE_PARFUM = "EAU_DE_PARFUM"
+    EAU_DE_TOILETTE = "EAU_DE_TOILETTE"
+    EAU_DE_COLOGNE = "EAU_DE_COLOGNE"
+    BODY_MIST = "BODY_MIST"
+    HAIR_MIST = "HAIR_MIST"
+    SCENTED_SPRAY = "SCENTED_SPRAY"
+    SCENTED_DEODORANT = "SCENTED_DEODORANT"
+
+
+class FragranceFamily(StrEnum):
+    FLORAL = "FLORAL"
+    FRUITY = "FRUITY"
+    WOODY = "WOODY"
+    FRESH = "FRESH"
+    SPICY = "SPICY"
+    ORIENTAL = "ORIENTAL"
+    GOURMAND = "GOURMAND"
+
+
+class FragranceIntensity(StrEnum):
+    LIGHT = "LIGHT"
+    MODERATE = "MODERATE"
+    STRONG = "STRONG"
 
 
 class ProductStatus(StrEnum):

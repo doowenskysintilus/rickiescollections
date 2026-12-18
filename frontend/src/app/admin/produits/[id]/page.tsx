@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { FragranceForm } from "@/components/admin/fragrance-form";
 import { MediaInput } from "@/components/admin/media-input";
 import { ProductStatus, reasons } from "@/components/admin/product-status";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -27,6 +28,14 @@ import { requirePermission } from "@/services/session";
 import type { AdminProduct } from "@/types/admin-catalog";
 
 export const metadata: Metadata = { title: "Modifier le produit" };
+
+const PERFUME_VOLUMES = [10, 15, 30, 50, 75, 90, 100, 125, 150, 200];
+const MEASURES = [
+  ["weight_g", "Poids emballé (g)"],
+  ["length_mm", "Longueur (mm)"],
+  ["width_mm", "Largeur (mm)"],
+  ["height_mm", "Hauteur (mm)"],
+] as const;
 
 type Props = { params: Promise<{ id: string }>; searchParams: SearchParams };
 
@@ -175,6 +184,11 @@ export default async function EditProductPage({ params, searchParams }: Props) {
           <h2 id="modeles" className="titre-section">
             Prix et stock
           </h2>
+          <datalist id="volumes">
+            {PERFUME_VOLUMES.map((volume) => (
+              <option key={volume} value={volume} />
+            ))}
+          </datalist>
           {product.stored_variants.map((variant) => (
             <div key={variant.id} className="mt-4 border-t border-line pt-4">
               <form action={editVariant} className="grid gap-3 sm:grid-cols-2">
@@ -195,9 +209,50 @@ export default async function EditProductPage({ params, searchParams }: Props) {
                   required
                   defaultValue={variant.price}
                 />
+                <details
+                  className="sm:col-span-2"
+                  open={product.product_type === "FRAGRANCE" && !variant.volume_ml}
+                >
+                  <summary className="lien cursor-pointer py-1 text-sm font-semibold">
+                    Volume, code-barres et colis
+                  </summary>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <Field
+                      label="Volume (ml)"
+                      id={`volume-${variant.id}`}
+                      name="volume_ml"
+                      inputMode="decimal"
+                      list={product.product_type === "FRAGRANCE" ? "volumes" : undefined}
+                      defaultValue={variant.volume_ml ?? ""}
+                    />
+                    <Field
+                      label="Code-barres"
+                      id={`gtin-${variant.id}`}
+                      name="gtin"
+                      inputMode="numeric"
+                      maxLength={20}
+                      autoComplete="off"
+                      defaultValue={variant.gtin ?? ""}
+                    />
+                    {MEASURES.map(([name, label]) => (
+                      <Field
+                        key={name}
+                        label={label}
+                        id={`${name}-${variant.id}`}
+                        name={name}
+                        type="number"
+                        min={1}
+                        defaultValue={variant[name] ?? ""}
+                      />
+                    ))}
+                  </div>
+                  <p className="mt-2 text-sm text-muted">
+                    Laissez vide ce que le fournisseur n’indique pas.
+                  </p>
+                </details>
                 <div>
                   <SubmitButton className="btn btn-secondary btn-sm">
-                    Enregistrer le prix
+                    Enregistrer le modèle
                   </SubmitButton>
                 </div>
               </form>
@@ -352,6 +407,10 @@ export default async function EditProductPage({ params, searchParams }: Props) {
           </details>
         </section>
       </div>
+
+      {product.product_type === "FRAGRANCE" && (
+        <FragranceForm productId={product.id} fragrance={product.fragrance} />
+      )}
 
       {me.permissions.includes("catalog.publish") && (
         <section aria-labelledby="vente" className="card mt-6 p-5 sm:p-6">

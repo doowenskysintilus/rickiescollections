@@ -164,13 +164,13 @@ export default async function OrderPage({
                       <option value="LOST">Colis jamais reçu</option>
                       <option value="CHANGE_OF_MIND">J’ai changé d’avis</option>
                       <option value="WRONG_SHADE">Mauvaise teinte (maquillage)</option>
-                      <option value="ADVERSE_REACTION">Réaction cutanée (maquillage)</option>
+                      <option value="ADVERSE_REACTION">Réaction cutanée (maquillage, parfum)</option>
                       <option value="EXPIRED">Produit périmé</option>
                       <option value="DEFECTIVE_PACKAGING">Emballage défectueux</option>
                     </select>
                   </label>
                   <label className="block font-semibold">
-                    État de l’emballage (cosmétiques)
+                    État de l’emballage (maquillage, parfum)
                     <select name="package_state" className="input mt-1">
                       <option value="">Non concerné</option>
                       <option value="UNOPENED">Jamais ouvert</option>

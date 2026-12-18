@@ -33,6 +33,8 @@ REQUEST_BODIES: dict[str, type[BaseModel]] = {
     "admin.add_offer": dto.OfferInput,
     "admin.record_rate": dto.ExchangeRateInput,
     "admin.quote": dto.PriceQuoteInput,
+    "media.edit_variant": dto.VariantEdit,
+    "media.save_fragrance": dto.FragranceInput,
 }
 _PARAMETER = re.compile(r"<(?:(\w+):)?(\w+)>")
 

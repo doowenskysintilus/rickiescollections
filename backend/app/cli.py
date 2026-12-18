@@ -132,6 +132,77 @@ MAKEUP_SUPPLIERS = {
 }
 
 
+FRAGRANCE_CATEGORIES = {
+    "parfums-femme": (
+        "Parfums pour femmes",
+        {
+            "eau-de-parfum": "Eau de parfum",
+            "eau-de-toilette": "Eau de toilette",
+            "eau-de-cologne": "Eau de Cologne",
+            "extrait": "Extrait de parfum",
+            "floraux": "Parfums floraux",
+            "fruites": "Parfums fruités",
+            "orientaux": "Parfums orientaux",
+            "gourmands": "Parfums gourmands",
+            "boises": "Parfums boisés",
+        },
+    ),
+    "parfums-homme": (
+        "Parfums pour hommes",
+        {
+            "eau-de-parfum": "Eau de parfum",
+            "eau-de-toilette": "Eau de toilette",
+            "cologne": "Cologne",
+            "boises": "Parfums boisés",
+            "frais": "Parfums frais",
+            "epices": "Parfums épicés",
+            "orientaux": "Parfums orientaux",
+        },
+    ),
+    "parfums-unisexe": (
+        "Parfums unisexes",
+        {
+            "niche": "Parfums de niche",
+            "orientaux": "Parfums orientaux",
+            "artisanaux": "Parfums artisanaux",
+            "premium": "Collections premium",
+        },
+    ),
+    "brumes": (
+        "Brumes et produits parfumés",
+        {
+            "body-mist": "Body mist",
+            "hair-mist": "Hair mist",
+            "corporelles": "Brumes corporelles",
+            "sprays": "Sprays parfumés",
+            "deodorants": "Déodorants parfumés",
+        },
+    ),
+    "coffrets-parfum": (
+        "Coffrets parfumés",
+        {
+            "femme": "Coffrets femme",
+            "homme": "Coffrets homme",
+            "unisexe": "Coffrets unisexes",
+            "lotion": "Parfum et lotion corporelle",
+            "gel-douche": "Parfum et gel douche",
+            "miniature": "Parfum et miniature",
+            "decouverte": "Coffrets découverte",
+            "premium": "Cadeaux premium",
+        },
+    ),
+    "parfums-marque-propre": (
+        "Parfums de notre marque",
+        {
+            "flacons": "Flacons personnalisés",
+            "etiquettes": "Étiquettes personnalisées",
+            "emballages": "Emballages personnalisés",
+            "exclusives": "Collections exclusives",
+        },
+    ),
+}
+
+
 def _categories(session: Session) -> Callable[[str, str, Category | None], Category]:
     categories = {c.slug: c for c in session.scalars(select(Category))}
 
@@ -169,6 +240,17 @@ def seed_makeup(session: Session) -> None:
         for child, label in children.items():
             category(f"{slug}-{child}", label, family)
     _suppliers(session, MAKEUP_SUPPLIERS)
+
+
+def seed_fragrance(session: Session) -> None:
+    """Idempotent. Categories only: no brand, perfume or supplier is assumed."""
+
+    category = _categories(session)
+    root = category("parfums", "Parfums", None)
+    for slug, (name, children) in FRAGRANCE_CATEGORIES.items():
+        family = category(slug, name, root)
+        for child, label in children.items():
+            category(f"{slug}-{child}", label, family)
 
 
 def seed_jewelry(session: Session) -> None:
@@ -307,6 +389,12 @@ def register_commands(app: Flask) -> None:
         with app.extensions["container"].database.session() as session:
             seed_makeup(session)
         click.echo("Makeup categories and suppliers are up to date.")
+
+    @app.cli.command("seed-fragrance")
+    def seed_fragrance_command() -> None:
+        with app.extensions["container"].database.session() as session:
+            seed_fragrance(session)
+        click.echo("Perfume categories are up to date.")
 
     @app.cli.command("seed-rbac")
     def seed_command() -> None:

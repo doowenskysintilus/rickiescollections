@@ -1,3 +1,5 @@
+import type { Fragrance } from "@/types/fragrance";
+
 export type Currency = "CAD" | "USD";
 
 export interface Variant {
@@ -9,6 +11,7 @@ export interface Variant {
   color: string | null;
   // Makeup options, only as the manufacturer declares them.
   attributes: Partial<Record<"shade" | "finish" | "size" | "formulation" | "skin_tone", string>>;
+  volume_ml: string | null;
   price: string;
   compare_at_price: string | null;
   currency: Currency;
@@ -33,6 +36,7 @@ export interface Product {
     period_after_opening_months: number | null;
     approved_markets: string[];
   } | null;
+  fragrance: Fragrance | null;
 }
 
 export interface ProductPage {
@@ -62,4 +66,5 @@ export const PRODUCT_TYPES = {
   STYLING_TOOL: "Appareils de coiffure",
   JEWELRY: "Bijoux",
   MAKEUP: "Maquillage",
+  FRAGRANCE: "Parfums",
 } as const;

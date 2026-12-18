@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.0
+
+- Parfums, première étape (catalogue). Nouveau type de produit « Parfums », avec une famille et
+  ses catégories : femmes, hommes, unisexes, brumes, coffrets, marque propre (`flask seed-fragrance`,
+  catégories seulement : aucune marque, aucun parfum ni fournisseur n'est créé).
+- Fiche du parfum, sur la page du produit dans l'administration : concentration, famille olfactive,
+  public, intensité, notes de tête, de cœur et de fond, occasions, saisons. Tout est facultatif ; un
+  champ vide n'apparaît pas dans la boutique. API : `PUT /admin/products/<id>/fragrance`.
+- Chaque modèle, de tout type de produit, accepte un volume, un code-barres (chiffre de contrôle
+  vérifié), un poids et des dimensions de colis. Seul le volume est montré aux clients.
+- Les parfums suivent les mêmes règles de conformité cosmétique et de retour que le maquillage.
+- Aucun parfum ne peut être mis en vente pour l'instant : l'approbation du transport (étape 5)
+  n'existe pas encore.
+- Mise à jour : `alembic upgrade head` (migration 0010).
+
 ## 0.13.0
 
 - Nouveau produit : coller l'adresse de la page du produit chez le fournisseur remplit le nom, la

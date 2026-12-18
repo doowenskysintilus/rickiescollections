@@ -3,7 +3,13 @@
 import secrets
 from pathlib import Path
 
-from app.application.dto.catalog import ProductEdit, StockEdit, VariantEdit, VariantInput
+from app.application.dto.catalog import (
+    ProductEdit,
+    StockEdit,
+    VariantEdit,
+    VariantInput,
+    VariantMeasures,
+)
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.publication_service import withdraw_non_compliant
@@ -139,6 +145,8 @@ class MediaService:
                 if variant.sale_price is None:
                     variant.sale_starts_at = variant.sale_ends_at = None
             variant.name, variant.price = data.name, data.price
+            for field in data.model_fields_set & VariantMeasures.model_fields.keys():
+                setattr(variant, field, getattr(data, field))
             audit.record(
                 uow, actor_id, "variant.edited", "variant", variant_id, price=str(data.price)
             )

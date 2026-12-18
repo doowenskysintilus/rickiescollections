@@ -44,6 +44,9 @@ const MESSAGES: Record<string, string> = {
   too_many_media: "Un produit accepte 20 fichiers au maximum.",
   no_file: "Choisissez au moins un fichier.",
   publication_blocked: "Il manque des éléments avant la mise en vente.",
+  invalid_variant:
+    "Modèle non enregistré. Le code-barres compte 8, 12, 13 ou 14 chiffres et le dernier doit être exact ; le volume est en ml, le poids en grammes, les dimensions en millimètres entiers.",
+  not_a_fragrance: "Cet article n’est pas un parfum.",
   last_variant: "Un article garde au moins un modèle.",
   synced_stock: "Ce stock vient du fournisseur et ne peut pas être modifié ici.",
   payment_unavailable: "Le paiement n’est pas encore configuré.",

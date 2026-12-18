@@ -5,9 +5,17 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from app.domain.value_objects.statuses import AuthorizationStatus, BrandType, ProductType
+from app.domain.value_objects.statuses import (
+    AuthorizationStatus,
+    BrandType,
+    FragranceAudience,
+    FragranceConcentration,
+    FragranceFamily,
+    FragranceIntensity,
+    ProductType,
+)
 
 Currency = Literal["CAD", "USD"]
 # What a supplier may bill in. Selling prices stay in Currency.
@@ -18,6 +26,21 @@ VariantAttribute = Literal["shade", "finish", "size", "formulation", "skin_tone"
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=140)]
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 HttpUrl = Annotated[str, Field(pattern=r"^https?://\S+$", max_length=500)]
+
+
+def _check_digit(code: str) -> str:
+    """The last digit of a GTIN confirms the others: it catches typing errors."""
+
+    weighted = (int(d) * (3 if i % 2 else 1) for i, d in enumerate(reversed(code)))
+    if sum(weighted) % 10:
+        raise ValueError("the check digit of this barcode is wrong")
+    return code
+
+
+# EAN-8, UPC-A, EAN-13 or GTIN-14.
+Gtin = Annotated[
+    str, Field(pattern=r"^([0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$"), AfterValidator(_check_digit)
+]
 
 
 class Input(BaseModel):
@@ -54,7 +77,18 @@ class CategoryInput(Input):
     parent_id: int | None = None
 
 
-class VariantInput(Input):
+class VariantMeasures(Input):
+    """Facts printed on the packaging or given by the supplier. None: unknown."""
+
+    volume_ml: Decimal | None = Field(default=None, gt=0, le=5000, decimal_places=1)
+    gtin: Gtin | None = None
+    weight_g: int | None = Field(default=None, ge=1, le=100_000)
+    length_mm: int | None = Field(default=None, ge=1, le=5000)
+    width_mm: int | None = Field(default=None, ge=1, le=5000)
+    height_mm: int | None = Field(default=None, ge=1, le=5000)
+
+
+class VariantInput(VariantMeasures):
     sku: str = Field(min_length=1, max_length=80)
     name: str = Field(min_length=1, max_length=150)
     price: Amount
@@ -96,7 +130,30 @@ class ProductEdit(Input):
     description: str = Field(default="", max_length=20000)
 
 
-class VariantEdit(Input):
+Note = Annotated[str, Field(min_length=1, max_length=60)]
+
+
+class FragranceInput(Input):
+    """Only what the brand or the supplier states. Leave a field empty rather than guessing it."""
+
+    audience: FragranceAudience | None = None
+    concentration: FragranceConcentration | None = None
+    family: FragranceFamily | None = None
+    intensity: FragranceIntensity | None = None
+    top_notes: list[Note] = Field(default_factory=list, max_length=20)
+    heart_notes: list[Note] = Field(default_factory=list, max_length=20)
+    base_notes: list[Note] = Field(default_factory=list, max_length=20)
+    occasions: list[Literal["DAILY", "WORK", "EVENING", "SPECIAL"]] = Field(
+        default_factory=list, max_length=4
+    )
+    seasons: list[Literal["SPRING", "SUMMER", "AUTUMN", "WINTER"]] = Field(
+        default_factory=list, max_length=4
+    )
+
+
+class VariantEdit(VariantMeasures):
+    """A measure left out of the request keeps its value; null erases it."""
+
     name: str = Field(min_length=1, max_length=150)
     price: Amount
 

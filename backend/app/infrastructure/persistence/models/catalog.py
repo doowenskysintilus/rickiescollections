@@ -9,9 +9,11 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    ForeignKey,
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -21,11 +23,16 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.domain.value_objects.statuses import (
     AuthorizationStatus,
     BrandType,
+    FragranceAudience,
+    FragranceConcentration,
+    FragranceFamily,
+    FragranceIntensity,
     ProductStatus,
     ProductType,
 )
 from app.infrastructure.persistence.base import Base
 from app.infrastructure.persistence.columns import (
+    BigIntId,
     IdMixin,
     SoftDeleteMixin,
     TimestampMixin,
@@ -101,6 +108,34 @@ class Product(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     images: Mapped[list["ProductImage"]] = relationship(
         cascade="all, delete-orphan", order_by="ProductImage.position"
     )
+    fragrance: Mapped["FragranceProfile | None"] = relationship(cascade="all, delete-orphan")
+
+
+class FragranceProfile(IdMixin, TimestampMixin, Base):
+    """What the brand or the supplier states about a perfume. Unknown stays empty."""
+
+    __tablename__ = "fragrance_profiles"
+
+    product_id: Mapped[int] = mapped_column(
+        BigIntId, ForeignKey("products.id", ondelete="CASCADE"), unique=True
+    )
+    audience: Mapped[FragranceAudience | None] = mapped_column(
+        enum_type(FragranceAudience, "fragrance_audience")
+    )
+    concentration: Mapped[FragranceConcentration | None] = mapped_column(
+        enum_type(FragranceConcentration, "fragrance_concentration")
+    )
+    family: Mapped[FragranceFamily | None] = mapped_column(
+        enum_type(FragranceFamily, "fragrance_family")
+    )
+    intensity: Mapped[FragranceIntensity | None] = mapped_column(
+        enum_type(FragranceIntensity, "fragrance_intensity")
+    )
+    top_notes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    heart_notes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    base_notes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    occasions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    seasons: Mapped[list[str]] = mapped_column(JSON, default=list)
 
 
 class ProductVariant(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
@@ -121,6 +156,13 @@ class ProductVariant(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     length_inches: Mapped[int | None] = mapped_column(Integer, index=True)
     color: Mapped[str | None] = mapped_column(String(60))
     attributes: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+    volume_ml: Mapped[Decimal | None] = mapped_column(Numeric(6, 1))
+    gtin: Mapped[str | None] = mapped_column(String(14))
+    # Of the packed item, as the supplier ships it.
+    weight_g: Mapped[int | None] = mapped_column(Integer)
+    length_mm: Mapped[int | None] = mapped_column(Integer)
+    width_mm: Mapped[int | None] = mapped_column(Integer)
+    height_mm: Mapped[int | None] = mapped_column(Integer)
     price: Mapped[Decimal] = money()
     sale_price: Mapped[Decimal | None] = money(nullable=True)
     sale_starts_at: Mapped[datetime | None] = mapped_column(DateTime)

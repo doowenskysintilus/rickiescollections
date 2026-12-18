@@ -5,7 +5,13 @@ from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import BadRequest, NotFound
 
 from app.api.v1.support import body, container, current_user_id, require_permission
-from app.application.dto.catalog import ProductEdit, StockEdit, VariantEdit, VariantInput
+from app.application.dto.catalog import (
+    FragranceInput,
+    ProductEdit,
+    StockEdit,
+    VariantEdit,
+    VariantInput,
+)
 from app.application.services.media_service import VIDEO_LIMIT
 from app.core.security.extensions import limiter
 from app.infrastructure.storage.media_store import LocalMediaStore
@@ -40,6 +46,13 @@ def list_products() -> ResponseReturnValue:
 @require_permission("catalog.write")
 def edit_product(product_id: int) -> ResponseReturnValue:
     container().media_service.edit_product(product_id, body(ProductEdit), current_user_id())
+    return "", 204
+
+
+@media_blueprint.put(f"{_PRODUCT}/fragrance")
+@require_permission("catalog.write")
+def save_fragrance(product_id: int) -> ResponseReturnValue:
+    container().catalog_service.save_fragrance(product_id, body(FragranceInput), current_user_id())
     return "", 204
 
 

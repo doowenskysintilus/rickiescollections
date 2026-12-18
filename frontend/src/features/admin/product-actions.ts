@@ -91,7 +91,41 @@ export async function editProduct(form: FormData) {
 export async function editVariant(form: FormData) {
   const result = await api(`/admin/variants/${id(form, "variant_id")}`, {
     method: "PATCH",
-    body: { name: text(form, "name"), price: decimal(form, "price") },
+    body: {
+      name: text(form, "name"),
+      price: decimal(form, "price"),
+      volume_ml: decimal(form, "volume_ml") || null,
+      gtin: text(form, "gtin").replace(/\s/g, "") || null,
+      // Sent as typed: the API refuses what is not a whole number instead of losing it.
+      weight_g: text(form, "weight_g") || null,
+      length_mm: text(form, "length_mm") || null,
+      width_mm: text(form, "width_mm") || null,
+      height_mm: text(form, "height_mm") || null,
+    },
+  });
+  if (result.code === "validation_error") redirect(`${productPage(form)}?m=invalid_variant`);
+  back(productPage(form), result);
+}
+
+export async function saveFragrance(form: FormData) {
+  const notes = (name: string) =>
+    text(form, name)
+      .split(",")
+      .map((note) => note.trim())
+      .filter(Boolean);
+  const result = await api(`/admin/products/${id(form, "product_id")}/fragrance`, {
+    method: "PUT",
+    body: {
+      audience: text(form, "audience") || null,
+      concentration: text(form, "concentration") || null,
+      family: text(form, "family") || null,
+      intensity: text(form, "intensity") || null,
+      top_notes: notes("top_notes"),
+      heart_notes: notes("heart_notes"),
+      base_notes: notes("base_notes"),
+      occasions: form.getAll("occasions").map(String),
+      seasons: form.getAll("seasons").map(String),
+    },
   });
   back(productPage(form), result);
 }

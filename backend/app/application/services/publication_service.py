@@ -12,6 +12,7 @@ from app.domain.services.publication import (
     publication_violations,
 )
 from app.domain.value_objects.statuses import (
+    COSMETIC_TYPES,
     Market,
     MarketReviewStatus,
     ProductStatus,
@@ -45,7 +46,20 @@ def violations_for(uow: UnitOfWork, product: Product) -> list[str]:
         ],
         unverified_items=_unverified(uow, product),
     )
-    return publication_violations(candidate, date.today()) + _cosmetic_gaps(uow, product)
+    return [
+        *publication_violations(candidate, date.today()),
+        *_cosmetic_gaps(uow, product),
+        *_transport_gaps(product),
+    ]
+
+
+def _transport_gaps(product: Product) -> list[str]:
+    """Perfume is flammable: none is sold until its transport can be reviewed."""
+
+    # shortcut: blocks every perfume, read the transport review once its table exists (phase 5)
+    if product.product_type is not ProductType.FRAGRANCE:
+        return []
+    return ["The transport of this perfume is not approved."]
 
 
 def facts_for(uow: UnitOfWork, supplier_product_id: int) -> CosmeticFacts | None:
@@ -71,9 +85,9 @@ def market_statuses(uow: UnitOfWork, supplier_product_id: int) -> dict[Market, M
 
 
 def _cosmetic_gaps(uow: UnitOfWork, product: Product) -> list[str]:
-    """Makeup: every item that could ship needs a complete record and an approved market."""
+    """Every cosmetic that could ship needs a complete record and an approved market."""
 
-    if product.product_type is not ProductType.MAKEUP:
+    if product.product_type not in COSMETIC_TYPES:
         return []
     gaps = medical_claims(product.title, product.description)
     found = [f"Unsupported medical claim in the product text: {word}." for word in gaps]

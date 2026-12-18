@@ -52,7 +52,13 @@ os.environ.update(
 from app.application.dto import catalog as dto  # noqa: E402
 from app.application.dto.commerce import SaleInput, SellerRegistration  # noqa: E402
 from app.application.dto.suppliers import ManualProducts  # noqa: E402
-from app.cli import create_admin_user, seed_jewelry, seed_makeup, seed_packaging  # noqa: E402
+from app.cli import (  # noqa: E402
+    create_admin_user,
+    seed_fragrance,
+    seed_jewelry,
+    seed_makeup,
+    seed_packaging,
+)
 from app.core.application import create_app  # noqa: E402
 from app.domain.value_objects.statuses import OrderStatus, PaymentStatus  # noqa: E402
 from app.infrastructure.persistence.models.commerce import Order, OrderItem  # noqa: E402
@@ -187,6 +193,7 @@ def seed(app) -> None:
     with services.database.session() as session:
         seed_packaging(session)
         seed_makeup(session)  # categories and suppliers only: no fictitious cosmetic is sold
+        seed_fragrance(session)
 
 
 def seed_jewelry_demo(services, actor: int) -> None:

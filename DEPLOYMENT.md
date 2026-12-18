@@ -35,6 +35,12 @@ three suppliers, all disabled). Set `COSMETIC_WHOLESALE_TOKEN` only once the acc
 subscribed and its wallet funded. Cosmetic Wholesale bills in EUR: record an EUR to CAD exchange
 rate first. See `docs/suppliers/COSMETIC_WHOLESALE.md`.
 
+## Parfums
+
+Après la mise à jour : `alembic upgrade head` (0010). `flask seed-fragrance` ajoute les catégories ;
+« Parfums » apparaît alors sur l'accueil : attendez d'avoir des parfums à vendre. Aucun parfum ne peut
+être publié tant que l'approbation du transport n'est pas disponible.
+
 ## Photos et vidéos
 
 - Recherche par photo : après `alembic upgrade head` (0009), lancez `flask index-photos` jusqu'à « 0 »,

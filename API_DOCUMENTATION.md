@@ -93,7 +93,11 @@ Permission `catalog.write`.
 
 - `GET /api/v1/admin/products` : liste.
 - `PATCH /api/v1/admin/products/{id}` : `title`, `description`.
-- `PATCH /api/v1/admin/variants/{id}` : `name`, `price`.
+- `PUT /api/v1/admin/products/{id}/fragrance` : remplace la fiche d'un parfum ; `audience`,
+  `concentration`, `family`, `intensity`, `top_notes`, `heart_notes`, `base_notes`, `occasions`,
+  `seasons`, tous facultatifs. 409 `not_a_fragrance` pour un autre type de produit.
+- `PATCH /api/v1/admin/variants/{id}` : `name`, `price`, et au choix `volume_ml`, `gtin`, `weight_g`,
+  `length_mm`, `width_mm`, `height_mm`. Absent : inchangé ; `null` : effacé.
 - `POST /api/v1/admin/products/{id}/media` : multipart, champs `file` et `alt_text`. Le type est lu dans le
   contenu : JPEG, PNG, WebP (8 Mo), MP4, WebM (50 Mo), 20 fichiers par produit.
 - `DELETE /api/v1/admin/products/{id}/media/{media_id}`
