@@ -209,6 +209,7 @@ class CatalogService:
                     "id": p.id,
                     "title": p.title,
                     "status": p.status.value,
+                    "product_type": p.product_type.value,
                     "brand": p.brand.name,
                     "image": next((i.url for i in p.images if i.kind == "IMAGE"), None),
                     "media_count": len(p.images),

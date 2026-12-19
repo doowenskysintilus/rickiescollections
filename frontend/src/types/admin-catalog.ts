@@ -1,3 +1,4 @@
+import type { PRODUCT_TYPES } from "@/types/catalog";
 import type { Fashion } from "@/types/fashion";
 import type { Fragrance } from "@/types/fragrance";
 
@@ -5,6 +6,7 @@ export interface AdminProductRow {
   id: number;
   title: string;
   status: string;
+  product_type: keyof typeof PRODUCT_TYPES;
   brand: string;
   image: string | null;
   media_count: number;

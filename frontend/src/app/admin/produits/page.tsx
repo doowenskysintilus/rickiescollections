@@ -12,6 +12,7 @@ import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requirePermission } from "@/services/session";
 import type { AdminProductRow } from "@/types/admin-catalog";
+import { PRODUCT_TYPES } from "@/types/catalog";
 
 export const metadata: Metadata = { title: "Produits" };
 
@@ -28,20 +29,24 @@ export default async function ProductsAdminPage({ searchParams }: { searchParams
   const params = await readParams(searchParams);
   const result = await api<{ items: AdminProductRow[] }>("/admin/products");
   if (!result.ok) return <Notice code={result.code} />;
-  const all = result.data.items;
+  // The menu's "Articles" links open the list on one category (?type=FRAGRANCE...).
+  const category = PRODUCT_TYPES[params.type as keyof typeof PRODUCT_TYPES];
+  const all = category
+    ? result.data.items.filter((p) => p.product_type === params.type)
+    : result.data.items;
   const kept = params.status ? all.filter((p) => p.status === params.status) : all;
   const { rows, total } = pageOf(kept, params, (p) => `${p.title} ${p.brand}`);
 
   return (
     <>
-      <PageHeader title="Produits">
+      <PageHeader title={category ?? "Tous les articles"}>
         <Link href="/admin/produits/nouveau" className="btn btn-or">
           Ajouter un produit
         </Link>
       </PageHeader>
       {all.length === 0 ? (
         <EmptyState
-          title="Aucun produit"
+          title={category ? `Aucun article dans ${category}` : "Aucun produit"}
           detail="Ajoutez votre premier article, puis ses photos et ses vidéos."
         />
       ) : (
