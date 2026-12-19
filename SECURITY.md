@@ -34,7 +34,8 @@ The API accepts tokens only in the `Authorization` header, so it is not exposed 
 - Storefront sessions in `httpOnly`, `SameSite=Lax` cookies; Next.js server actions check the
   request origin. Set `COOKIE_SECURE=true` on the storefront behind HTTPS.
 - Password change, password reset, account deactivation and any change of two-step sign-in end
-  existing sessions.
+  existing sessions. A password change also cancels a reset link not yet used. Turning off
+  two-step sign-in allows 5 tries a minute per account, whatever the address.
 - Lockout: 10 wrong passwords or codes in a row block the account for 15 minutes. A password
   reset unlocks it.
 - Password reset (1 hour) and address check (2 days) by e-mailed link: random, used once, only the

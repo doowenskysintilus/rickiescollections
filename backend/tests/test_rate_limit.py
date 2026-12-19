@@ -44,6 +44,22 @@ def test_a_forged_address_is_not_believed(limited):
     assert visit(limited, "not-an-address") == 429
 
 
+def test_turning_off_two_step_sign_in_is_limited_per_account(limited):
+    body = {"email": "jane@example.com", "password": "p" * 12, "first_name": "J", "last_name": "D"}
+    token = limited.post("/api/v1/auth/register", json=body).json["access_token"]
+    statuses = [
+        limited.post(
+            "/api/v1/auth/mfa/disable",
+            json={"password": "wrong", "code": "000000"},
+            # Another address each time: changing address does not buy more guesses.
+            headers={"Authorization": f"Bearer {token}", "X-Client-IP": f"203.0.113.{n}"}
+            | {"X-Storefront-Key": KEY},
+        ).status_code
+        for n in range(6)
+    ]
+    assert statuses == [409] * 5 + [429]
+
+
 def test_production_needs_the_storefront_key():
     with pytest.raises(ValueError, match="STOREFRONT_KEY"):
         Settings(

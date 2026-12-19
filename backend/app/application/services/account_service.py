@@ -6,7 +6,8 @@ from app.application.dto.commerce import PasswordChange, ProfileUpdate
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.core.exceptions.errors import ApplicationError, NotFoundError
-from app.infrastructure.persistence.models.identity import Customer, User
+from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.models.identity import AccountToken, Customer, User
 
 
 class AccountService:
@@ -37,6 +38,9 @@ class AccountService:
                 )
             user.password_hash = generate_password_hash(data.new_password.get_secret_value())
             user.auth_version += 1
+            # A reset link asked for before the change must not undo it.
+            for link in uow.find(AccountToken, user_id=user_id, purpose="reset", used_at=None):
+                link.used_at = utcnow()
             audit.record(uow, user_id, "auth.password_changed", "user", user_id)
 
     @staticmethod

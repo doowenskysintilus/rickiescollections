@@ -8,6 +8,7 @@ from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
     get_jwt,
+    get_jwt_identity,
     jwt_required,
 )
 from werkzeug.exceptions import Unauthorized
@@ -167,7 +168,7 @@ def enable_mfa() -> ResponseReturnValue:
 
 @auth_blueprint.post("/mfa/disable")
 @jwt_required()
-@limiter.limit("10 per minute")
+@limiter.limit("5 per minute", key_func=lambda: str(get_jwt_identity()))  # per account
 def disable_mfa() -> ResponseReturnValue:
     data = body(MfaDisableRequest)
     container().auth_service.disable_mfa(

@@ -113,6 +113,17 @@ def test_password_reset_link(app, client, mailbox):
     assert login(client, password=NEW_PASSWORD).status_code == 200
 
 
+def test_a_password_change_cancels_a_pending_reset_link(client, mailbox):
+    headers = register(client)
+    client.post("/api/v1/auth/password/forgot", json={"email": "jane@example.com"})
+    token = link_token(mailbox[-1])
+    change = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
+    assert client.post("/api/v1/account/password", json=change, headers=headers).status_code == 204
+    reset = {"token": token, "new_password": "an-attacker-passphrase"}
+    assert client.post("/api/v1/auth/password/reset", json=reset).json["code"] == "invalid_token"
+    assert login(client, password=NEW_PASSWORD).status_code == 200
+
+
 def test_a_new_link_replaces_the_previous_one_and_links_expire(app, client, mailbox):
     register(client)
     for _ in range(2):
