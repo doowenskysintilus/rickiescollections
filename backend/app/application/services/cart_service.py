@@ -40,15 +40,27 @@ class CartService:
         quantity: int,
         currency: str,
     ) -> dict[str, object]:
+        return self.add_many(token, user_id, [(variant_id, quantity)], currency)
+
+    def add_many(
+        self,
+        token: str | None,
+        user_id: int | None,
+        lines: list[tuple[int, int]],
+        currency: str,
+    ) -> dict[str, object]:
+        """(variant, quantity) lines in one transaction: one unavailable piece adds nothing."""
+
         with self._uow() as uow:
             cart = self.resolve(uow, token, user_id) or self._create(uow, user_id)
-            item = next((i for i in cart.items if i.variant_id == variant_id), None)
-            wanted = quantity + (item.quantity if item else 0)
-            self._check_available(uow, variant_id, wanted)
-            if item:
-                item.quantity = wanted
-            else:
-                cart.items.append(CartItem(variant_id=variant_id, quantity=wanted))
+            for variant_id, quantity in lines:
+                item = next((i for i in cart.items if i.variant_id == variant_id), None)
+                wanted = quantity + (item.quantity if item else 0)
+                self._check_available(uow, variant_id, wanted)
+                if item:
+                    item.quantity = wanted
+                else:
+                    cart.items.append(CartItem(variant_id=variant_id, quantity=wanted))
             uow.flush()
             return self._view(uow, cart, currency)
 

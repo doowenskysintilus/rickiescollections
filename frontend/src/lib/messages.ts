@@ -8,6 +8,9 @@ const MESSAGES: Record<string, string> = {
   wrong_password: "Le mot de passe actuel est incorrect.",
   insufficient_stock: "La quantité demandée n'est pas disponible.",
   resource_not_found: "Cet article n'est plus disponible.",
+  collection_empty:
+    "Publication impossible : aucun de ses articles n’est publié. Publiez au moins un article, puis réessayez.",
+  slug_taken: "Cette adresse web est déjà utilisée par une autre collection. Choisissez-en une autre.",
   invalid_sale_price:
     "Rabais invalide : saisissez un pourcentage entre 0 et 100, qui laisse un prix d’au moins 0,01.",
   sale_below_margin:

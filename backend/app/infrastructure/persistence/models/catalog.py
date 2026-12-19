@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.domain.value_objects.statuses import (
     AuthorizationStatus,
     BrandType,
+    CollectionKind,
     FashionAudience,
     FragranceAudience,
     FragranceConcentration,
@@ -183,6 +184,33 @@ class SizeGuide(IdMixin, TimestampMixin, Base):
     # [{"size": "M", "eu": "38", "chest_cm": "88"}]: only the columns the brand gives.
     rows: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
     notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class Collection(IdMixin, TimestampMixin, Base):
+    """A selection of products. A look is sold piece by piece, never as one parcel."""
+
+    __tablename__ = "collections"
+
+    kind: Mapped[CollectionKind] = mapped_column(enum_type(CollectionKind, "collection_kind"))
+    title: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(140), unique=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    image_url: Mapped[str | None] = mapped_column(String(500))
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False)
+    items: Mapped[list["CollectionItem"]] = relationship(
+        cascade="all, delete-orphan", order_by="CollectionItem.position"
+    )
+
+
+class CollectionItem(IdMixin, Base):
+    __tablename__ = "collection_items"
+    __table_args__ = (UniqueConstraint("collection_id", "product_id"),)
+
+    collection_id: Mapped[int] = fk("collections.id", ondelete="CASCADE", index=False)
+    product_id: Mapped[int] = fk("products.id", ondelete="CASCADE")
+    position: Mapped[int] = mapped_column(Integer)
+    label: Mapped[str] = mapped_column(String(60), default="")  # its part in a look: "Sac"
+    product: Mapped[Product] = relationship()
 
 
 class ProductVariant(IdMixin, TimestampMixin, SoftDeleteMixin, Base):

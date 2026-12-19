@@ -10,9 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from werkzeug.security import generate_password_hash
 
-from app.domain.value_objects.statuses import PackagingCapability, PackagingStatus
+from app.domain.value_objects.statuses import (
+    CollectionKind,
+    PackagingCapability,
+    PackagingStatus,
+)
 from app.infrastructure.persistence.models.bundles import SupplierPackagingOption
-from app.infrastructure.persistence.models.catalog import Category
+from app.infrastructure.persistence.models.catalog import Category, Collection
 from app.infrastructure.persistence.models.identity import Permission, Role, User
 from app.infrastructure.persistence.models.suppliers import (
     Supplier,
@@ -581,6 +585,25 @@ FASHION_SUPPLIERS: dict[str, tuple[str, dict[str, object]]] = {
 }
 
 
+FASHION_COLLECTIONS = {
+    "casual": "Casual",
+    "chic": "Chic",
+    "elegant": "Élégant",
+    "business": "Business",
+    "streetwear": "Streetwear",
+    "sport": "Sport",
+    "luxe": "Luxe",
+    "minimaliste": "Minimaliste",
+    "soiree": "Soirée",
+    "vacances": "Vacances",
+    "mariage": "Mariage",
+    "ete": "Été",
+    "hiver": "Hiver",
+    "printemps": "Printemps",
+    "automne": "Automne",
+}
+
+
 def seed_fashion(session: Session) -> None:
     """Idempotent. No brand or garment is assumed, and every supplier starts unverified."""
 
@@ -598,6 +621,12 @@ def seed_fashion(session: Session) -> None:
             session.add(
                 SupplierProfile(supplier_id=suppliers[code].id, read_on=FASHION_READ_ON, **facts)
             )
+
+    # Empty drafts: invisible in the shop until a published product is added and they are published.
+    slugs = set(session.scalars(select(Collection.slug)))
+    for slug, title in FASHION_COLLECTIONS.items():
+        if slug not in slugs:
+            session.add(Collection(kind=CollectionKind.COLLECTION, slug=slug, title=title))
 
 
 def seed_jewelry(session: Session) -> None:
@@ -747,7 +776,7 @@ def register_commands(app: Flask) -> None:
     def seed_fashion_command() -> None:
         with app.extensions["container"].database.session() as session:
             seed_fashion(session)
-        click.echo("Fashion categories are up to date.")
+        click.echo("Fashion categories, suppliers and collections are up to date.")
 
     @app.cli.command("seed-rbac")
     def seed_command() -> None:

@@ -17,6 +17,19 @@ export async function addToCart(form: FormData) {
   redirect("/panier");
 }
 
+/** The chosen pieces of a look, as separate lines: all are added or none. */
+export async function addLookToCart(form: FormData) {
+  const result = await api<Cart>("/cart/items/batch", {
+    method: "POST",
+    body: { variant_ids: form.getAll("variant_ids").map(Number) },
+  });
+  if (!result.ok) {
+    redirect(`/collections/${encodeURIComponent(String(form.get("slug")))}?m=${result.code}`);
+  }
+  if (result.data.token) (await cookies()).set(CART, result.data.token, LONG_OPTIONS);
+  redirect("/panier");
+}
+
 export async function setQuantity(form: FormData) {
   const result = await api(`/cart/items/${Number(form.get("variant_id"))}`, {
     method: "PUT",

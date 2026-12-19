@@ -9,6 +9,7 @@ import { BagIcon, UserIcon } from "@/components/ui/icons";
 const SHOP_LINKS: NavLink[] = [
   { href: "/produits", label: "Boutique" },
   { href: "/ensembles", label: "Ensembles" },
+  { href: "/collections", label: "Collections" },
   { href: "/marques", label: "Marques" },
   { href: "/produits?on_sale=true", label: "Promos" },
 ];

@@ -293,6 +293,11 @@ class ReturnResolution(StrEnum):
     REPLACEMENT = "REPLACEMENT"
 
 
+class CollectionKind(StrEnum):
+    COLLECTION = "COLLECTION"  # a theme or a season: Casual, Été...
+    LOOK = "LOOK"  # pieces worn together, each bought on its own
+
+
 class BundleType(StrEnum):
     SINGLE_SUPPLIER_PHYSICAL_BUNDLE = "SINGLE_SUPPLIER_PHYSICAL_BUNDLE"
     MULTI_SUPPLIER_VIRTUAL_BUNDLE = "MULTI_SUPPLIER_VIRTUAL_BUNDLE"

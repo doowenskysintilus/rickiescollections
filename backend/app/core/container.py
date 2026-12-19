@@ -13,6 +13,7 @@ from app.application.services.bundle_service import BundleService
 from app.application.services.cart_service import CartService
 from app.application.services.catalog_service import CatalogService
 from app.application.services.checkout_service import CheckoutService
+from app.application.services.collection_service import CollectionService
 from app.application.services.cosmetic_service import CosmeticService
 from app.application.services.fulfillment_service import FulfillmentService
 from app.application.services.health_service import HealthService
@@ -64,6 +65,7 @@ class Container:
     sale_service: SaleService
     cart_service: CartService
     bundle_service: BundleService
+    collection_service: CollectionService
     account_service: AccountService
     seller_service: SellerService
     supplier_sync_service: SupplierSyncService
@@ -167,6 +169,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         link_import_service=LinkImportService(uow, read_product_page),
         pricing_service=PricingService(uow, fees),
         bundle_service=BundleService(uow, fees),
+        collection_service=CollectionService(uow),
         stats_service=StatsService(uow, fees),
         shipping_review_service=ShippingReviewService(uow),
         favorite_service=FavoriteService(uow),

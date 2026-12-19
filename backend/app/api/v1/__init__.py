@@ -8,6 +8,7 @@ from app.api.v1.auth import auth_blueprint
 from app.api.v1.bundles import bundles_blueprint
 from app.api.v1.catalog import catalog_blueprint
 from app.api.v1.checkout import checkout_blueprint
+from app.api.v1.collections import collections_blueprint
 from app.api.v1.health import health_blueprint
 from app.api.v1.internal import internal_blueprint
 from app.api.v1.media import media_blueprint
@@ -25,6 +26,7 @@ def create_api_blueprint() -> Blueprint:
         auth_blueprint,
         catalog_blueprint,
         bundles_blueprint,
+        collections_blueprint,
         admin_blueprint,
         admin_users_blueprint,
         shop_blueprint,

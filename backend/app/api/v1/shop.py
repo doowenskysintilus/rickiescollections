@@ -8,6 +8,7 @@ from app.api.v1.support import body, container, current_user_id
 from app.application.dto.bundles import BundleCartInput
 from app.application.dto.catalog import ProductQuery, ReviewInput
 from app.application.dto.commerce import (
+    CartBatchInput,
     CartItemInput,
     CartQuantityInput,
     PasswordChange,
@@ -91,6 +92,13 @@ def add_item() -> ResponseReturnValue:
     token, user_id, currency = _cart_context()
     item = body(CartItemInput)
     return container().cart_service.add(token, user_id, item.variant_id, item.quantity, currency)
+
+
+@shop_blueprint.post("/cart/items/batch")
+def add_items() -> ResponseReturnValue:
+    token, user_id, currency = _cart_context()
+    lines = [(variant_id, 1) for variant_id in body(CartBatchInput).variant_ids]
+    return container().cart_service.add_many(token, user_id, lines, currency)
 
 
 @shop_blueprint.put("/cart/items/<int:variant_id>")

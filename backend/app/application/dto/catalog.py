@@ -10,6 +10,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 from app.domain.value_objects.statuses import (
     AuthorizationStatus,
     BrandType,
+    CollectionKind,
     FashionAudience,
     FashionMaterial,
     FragranceAudience,
@@ -243,6 +244,29 @@ class SizeGuideInput(Input):
         sizes = [row.size.lower() for row in self.rows]
         if len(set(sizes)) != len(sizes):
             raise ValueError("each size is listed once")
+        return self
+
+
+class CollectionItemInput(Input):
+    product_id: int = Field(ge=1)
+    label: str = Field(default="", max_length=60)
+
+
+class CollectionInput(Input):
+    kind: CollectionKind
+    title: str = Field(min_length=1, max_length=200)
+    slug: Slug
+    description: str = Field(default="", max_length=5000)
+    image_url: HttpUrl | None = None
+    items: list[CollectionItemInput] = Field(min_length=1, max_length=60)
+
+    @model_validator(mode="after")
+    def _distinct(self) -> "CollectionInput":
+        ids = [item.product_id for item in self.items]
+        if len(set(ids)) != len(ids):
+            raise ValueError("a product is listed once")
+        if self.kind is CollectionKind.LOOK and len(ids) > 12:
+            raise ValueError("a look holds at most 12 pieces")
         return self
 
 

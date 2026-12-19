@@ -51,7 +51,21 @@ Roles: `admin` (all), `catalog_manager` (catalog.write, catalog.publish, pricing
 | PUT `/products/{slug}/reviews/mine` | `rating (1-5), comment`; 403 `review_not_verified` without a delivered order |
 | GET `/cart?currency=` | Cart for the `X-Cart-Token` header or the signed-in customer |
 | POST `/cart/items` | `variant_id, quantity`; creates the cart and returns its `token` |
+| POST `/cart/items/batch` | `variant_ids` (12 at most, each once), one of each; all are added or none (a look) |
 | PUT `/cart/items/{variant_id}` | `quantity` (0 removes), 20 per line at most |
+
+## Collections and looks
+
+| Method and path | Purpose or permission |
+| --- | --- |
+| GET `/collections?kind=COLLECTION\|LOOK&currency=` | Published collections with at least one published product |
+| GET `/collections/{slug}?currency=` | Its published products, in order, each with its `label` (role in a look) |
+| GET, POST `/admin/collections`; GET, PUT, DELETE `/admin/collections/{id}` | catalog.write; body `kind, title, slug, description, image_url, items: [{product_id, label}]` (a look: 12 at most) |
+| PUT `/admin/collections/{id}/status` `{active}` | catalog.publish; 409 `collection_empty` without a published product |
+
+A look is a selection, not a bundle: each piece keeps its price, stock and supplier and goes
+through the cart and the multi-supplier checkout like any article. A discounted look is a virtual
+bundle (`/admin/bundles`).
 
 ## Admin: users and sales
 

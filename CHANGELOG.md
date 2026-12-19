@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.31.0
+
+- Mode, phase 5 : collections et looks (*Admin > Collections*, pages *Collections* de la
+  boutique). Une collection réunit des articles par style ou par saison ; un look réunit jusqu'à
+  12 pièces (vêtement, chaussures, sac, bijoux, accessoires), chacune avec son rôle. Seuls les
+  articles publiés sont montrés ; une collection sans article publié ne peut pas être publiée.
+- Page d'un look : le client garde les pièces voulues, choisit la taille et la couleur de chacune,
+  puis ajoute le look entier ou sa sélection au panier, en lignes séparées et au prix de chaque
+  fiche (`POST /api/v1/cart/items/batch` : tout ou rien). La page dit que les pièces peuvent arriver
+  en plusieurs colis ; la commande multi-fournisseurs existante s'applique. Un look à prix réduit
+  reste un ensemble virtuel.
+- `flask seed-fashion` crée les 15 collections du département (Casual, Chic, Élégant, Business,
+  Streetwear, Sport, Luxe, Minimaliste, Soirée, Vacances, Mariage, Été, Hiver, Printemps, Automne),
+  vides et en brouillon.
+- Mise à jour : `alembic upgrade head` (migration 0018), puis `flask seed-fashion`.
+
 ## 0.30.0
 
 - Mode, phase 4 : un article de fournisseur s'importe comme vêtement, chaussure, sac ou accessoire

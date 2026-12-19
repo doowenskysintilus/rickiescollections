@@ -73,6 +73,20 @@ Accessoires de mode crée un brouillon. Chaque variante reprend du fournisseur :
 
 La composition, le pays d'origine, l'entretien et le public ne sont jamais déduits d'un titre ou
 d'une photo : remplissez la fiche mode du brouillon avec la source où ils sont écrits.
+
+## Collections et looks
+
+*Admin > Collections* : une collection réunit des articles par style ou par saison, un look jusqu'à
+12 pièces portées ensemble, chacune avec son rôle (« Robe », « Sac »). Un look n'est pas un
+coffret : chaque pièce garde son prix, son stock et son fournisseur, et le client l'achète seule,
+avec d'autres, ou avec tout le look. Les pièces vont au panier en lignes séparées, puis la commande
+est répartie entre les fournisseurs comme toute commande : la page du look ne promet jamais un colis
+unique. Pour vendre un look à prix réduit, créez un ensemble virtuel dans *Admin > Ensembles*.
+
+Un article non publié reste dans la liste de l'admin mais n'apparaît pas en boutique ; une
+collection dont aucun article n'est publié ne peut pas être publiée et disparaît de la boutique si
+son dernier article est retiré.
+
 ## Recevoir les webhooks Syncee
 
 1. Dans *Settings > Developer > Webhooks* de Syncee, ajoutez l'adresse

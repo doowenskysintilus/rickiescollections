@@ -48,6 +48,18 @@ class CartItemInput(Input):
     quantity: int = Field(default=1, ge=1, le=MAX_LINE_QUANTITY)
 
 
+class CartBatchInput(Input):
+    """Several pieces at once, e.g. a look: all are added or none."""
+
+    variant_ids: list[int] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def _distinct(self) -> "CartBatchInput":
+        if len(set(self.variant_ids)) != len(self.variant_ids) or min(self.variant_ids) < 1:
+            raise ValueError("each variant is listed once")
+        return self
+
+
 class CartQuantityInput(Input):
     quantity: int = Field(ge=0, le=MAX_LINE_QUANTITY)
 

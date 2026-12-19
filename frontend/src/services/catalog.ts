@@ -1,5 +1,6 @@
 import type { PublicBundle } from "@/types/bundles";
 import type { Brand, Category, Product, ProductPage } from "@/types/catalog";
+import type { CollectionPage, PublicCollection } from "@/types/collections";
 
 import { API_URL } from "@/lib/env";
 import { visitorHeaders } from "@/lib/visitor";
@@ -31,6 +32,14 @@ export async function getBundles(currency: string, q = ""): Promise<PublicBundle
 
 export function getBundle(slug: string, currency: string): Promise<PublicBundle | null> {
   return get<PublicBundle>(`/bundles/${encodeURIComponent(slug)}?currency=${currency}`);
+}
+
+export async function getCollections(currency: string): Promise<PublicCollection[]> {
+  return (await get<{ items: PublicCollection[] }>(`/collections?currency=${currency}`))?.items ?? [];
+}
+
+export function getCollection(slug: string, currency: string): Promise<CollectionPage | null> {
+  return get<CollectionPage>(`/collections/${encodeURIComponent(slug)}?currency=${currency}`);
 }
 
 export async function getBrands(): Promise<Brand[]> {
