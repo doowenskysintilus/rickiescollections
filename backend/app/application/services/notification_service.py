@@ -65,26 +65,43 @@ class NotificationService:
         return sent
 
     def _compose(self, user: User, notification: Notification) -> tuple[str, str]:
-        # shortcut: French only; use customer.preferred_locale if an English site is added.
+        """French first, then English, in the same message: customers in Canada and the
+        United States read either."""
+
         parcel = notification.payload
         number = str(parcel["order_number"])
         name = user.customer.first_name if user.customer else ""
-        if notification.kind == DELIVERED:
-            subject = f"Votre colis est livré (commande {number})"
-            news = "Votre colis a été livré."
+        delivered = notification.kind == DELIVERED
+        if delivered:
+            subject = f"Votre colis est livré / Your parcel was delivered ({number})"
+            news = ("Votre colis a été livré.", "Your parcel was delivered.")
         else:
-            subject = f"Votre colis est en route (commande {number})"
-            news = "Un colis de votre commande vient de partir."
-        follow = parcel.get("tracking_url") or f"Numéro de suivi : {parcel['tracking_number']}"
+            subject = f"Votre colis est en route / Your parcel is on its way ({number})"
+            news = ("Un colis de votre commande vient de partir.", "A parcel from your order left.")
+        url = parcel.get("tracking_url")
+        tracking = parcel["tracking_number"]
+        follow = (url or f"Numéro de suivi : {tracking}", url or f"Tracking number: {tracking}")
+        page = f"{self._site_url}/compte/commandes/{quote(number)}"
         lines = [
             f"Bonjour {name},".replace(" ,", ","),
             "",
-            news,
+            news[0],
             f"Transporteur : {parcel['carrier']}",
-            f"Suivre le colis : {follow}",
+            f"Suivre le colis : {follow[0]}",
             "",
             "Le détail de votre commande :",
-            f"{self._site_url}/compte/commandes/{quote(number)}",
+            page,
+            "",
+            "-----",
+            "",
+            f"Hello {name},".replace(" ,", ","),
+            "",
+            news[1],
+            f"Carrier: {parcel['carrier']}",
+            f"Track the parcel: {follow[1]}",
+            "",
+            "Your order details:",
+            page,
             "",
             "Rickie Collection",
         ]

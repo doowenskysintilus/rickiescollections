@@ -449,6 +449,9 @@ def test_multi_supplier_order_tracking_and_return(jewelry, mynsu):
     assert to1 == to2 == "rc-1@example.com"
     assert "livré" in delivered and "https://track.test/1" in body1
     assert "en route" in shipped and "TRK2" in body2 and "/compte/commandes/RC-1" in body2
+    # Both languages in the same message.
+    assert "was delivered" in delivered and "Track the parcel: https://track.test/1" in body1
+    assert "on its way" in shipped and "Tracking number: TRK2" in body2
 
     claim = {"order_item_id": view["items"][0]["id"], "reason": "DEFECT"}
     url = "/api/v1/account/orders/RC-1/returns"
@@ -509,3 +512,194 @@ def test_a_supplier_order_left_unsent_is_picked_up_once(jewelry, mynsu, monkeypa
     service.dispatch_paid()
     service.dispatch_paid()
     assert mynsu.count("/checkout") == 1
+
+
+# -- refunds of accepted returns (Stripe mocked) ------------------------------------------------
+
+
+class FakeStripe:
+    def __init__(self) -> None:
+        self.refunds: list[dict] = []
+        self.posts = 0
+
+    def __call__(self, method: str, url: str, headers: dict, body: bytes | None):
+        path = urlsplit(url).path
+        if path.startswith("/v1/checkout/sessions/"):
+            return 200, json.dumps({"id": "cs_1", "payment_intent": "pi_1"}).encode()
+        if path == "/v1/refunds" and method == "GET":
+            assert parse_qs(urlsplit(url).query)["payment_intent"] == ["pi_1"]
+            return 200, json.dumps({"data": self.refunds}).encode()
+        if path == "/v1/refunds":
+            self.posts += 1
+            form = {k: v[0] for k, v in parse_qs(body.decode()).items()}
+            assert headers["Idempotency-Key"].startswith("return-refund-")
+            row = {
+                "id": "re_1",
+                "status": "succeeded",
+                "metadata": {"return_request": form["metadata[return_request]"]},
+            }
+            self.refunds.append(row)
+            assert form["amount"] == "8900" and form["payment_intent"] == "pi_1"
+            return 200, json.dumps(row).encode()
+        return 404, b"{}"
+
+
+def test_an_accepted_refund_is_sent_to_stripe_once(jewelry, mynsu):
+    order = make_order(jewelry, published_ring(jewelry))
+    with jewelry.container.database.session() as session:
+        payment = session.query(Payment).filter_by(order_id=order).one()
+        payment.provider, payment.provider_payment_id = "stripe", "cs_1"
+    stripe = jewelry.container.checkout_service.gateway.transport = FakeStripe()
+    login = {"email": "rc-1@example.com", "password": PASSWORD}
+    token = jewelry.client.post("/api/v1/auth/login", json=login).json["access_token"]
+    customer = {"Authorization": f"Bearer {token}"}
+    view = jewelry.client.get("/api/v1/account/orders/RC-1", headers=customer).json
+    claim = {"order_item_id": view["items"][0]["id"], "reason": "DEFECT"}
+    url = "/api/v1/account/orders/RC-1/returns"
+    assert jewelry.client.post(url, json=claim, headers=customer).status_code == 201
+    [request] = jewelry.get("/returns")["items"]
+    assert request["refund"] is None
+
+    review = f"/returns/{request['id']}"
+    jewelry.call("PATCH", review, {"status": "APPROVED", "resolution": "REFUND"}, 204)
+    [request] = jewelry.get("/returns")["items"]
+    assert request["refund"] == {"status": "SUCCEEDED", "amount": "89.00"}
+    assert jewelry.call("POST", f"{review}/refund")["status"] == "SUCCEEDED"
+    assert stripe.posts == 1
+    with jewelry.container.database.session() as session:
+        assert session.get(Payment, payment.id).status is PaymentStatus.REFUNDED
+
+
+def test_a_refund_lost_on_the_way_is_found_not_made_twice(jewelry, mynsu):
+    order = make_order(jewelry, published_ring(jewelry))
+    with jewelry.container.database.session() as session:
+        payment = session.query(Payment).filter_by(order_id=order).one()
+        payment.provider, payment.provider_payment_id = "stripe", "cs_1"
+    gateway = jewelry.container.checkout_service.gateway
+    stripe = FakeStripe()
+
+    def down(*args):
+        return 500, b'{"error": {"code": "api_error"}}'
+
+    gateway.transport = down
+    login = {"email": "rc-1@example.com", "password": PASSWORD}
+    token = jewelry.client.post("/api/v1/auth/login", json=login).json["access_token"]
+    customer = {"Authorization": f"Bearer {token}"}
+    view = jewelry.client.get("/api/v1/account/orders/RC-1", headers=customer).json
+    claim = {"order_item_id": view["items"][0]["id"], "reason": "DEFECT"}
+    jewelry.client.post("/api/v1/account/orders/RC-1/returns", json=claim, headers=customer)
+    [request] = jewelry.get("/returns")["items"]
+    review = f"/returns/{request['id']}"
+    jewelry.call("PATCH", review, {"status": "APPROVED", "resolution": "REFUND"}, 502)
+    [request] = jewelry.get("/returns")["items"]
+    assert request["status"] == "APPROVED" and request["refund"]["status"] == "PENDING"
+
+    # Stripe had made it after all: the retry records it instead of refunding again.
+    stripe.refunds.append(
+        {"id": "re_9", "status": "succeeded", "metadata": {"return_request": str(request["id"])}}
+    )
+    gateway.transport = stripe
+    assert jewelry.call("POST", f"{review}/refund")["status"] == "SUCCEEDED"
+    assert stripe.posts == 0
+
+
+# -- CJdropshipping (answers mocked, no real order) --------------------------------------------
+
+
+class FakeCj:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, dict | None, dict]] = []
+        self.create: object = {
+            "result": True,
+            "code": 200,
+            "data": {"orderId": "CJ-77", "orderNumber": "RC-1-S1"},
+        }
+        self.detail = {"orderId": "CJ-77", "orderStatus": "UNPAID", "trackNumber": None}
+
+    def __call__(self, method, url, body, headers=None):
+        payload = json.loads(body) if body else None
+        self.calls.append((method, url, payload, dict(headers or {})))
+        path = urlsplit(url).path.removeprefix("/api2.0/v1")
+        if path == "/authentication/getAccessToken":
+            ok = payload == {"apiKey": "CJ-KEY"}
+            answer = {
+                "result": ok,
+                "code": 200 if ok else 1600001,
+                "data": {"accessToken": "TOK"} if ok else None,
+            }
+            return 200, json.dumps(answer).encode()
+        assert headers["CJ-Access-Token"] == "TOK"
+        if path == "/shopping/order/createOrderV2":
+            if isinstance(self.create, Exception):
+                raise self.create
+            return 200, json.dumps(self.create).encode()
+        if path == "/shopping/order/getOrderDetail":
+            return 200, json.dumps({"result": True, "code": 200, "data": self.detail}).encode()
+        return 404, b"{}"
+
+
+def cj(fake, key="CJ-KEY", **options):
+    from app.infrastructure.suppliers.cjdropshipping import CjDropshippingAdapter
+
+    settings = {"from_country": "US", "logistic_name": "USPS+"} | options
+    return CjDropshippingAdapter({"api_key": key}, transport=fake, **settings)
+
+
+CJ_ORDER = OrderRequest(
+    reference="RC-1-S1",
+    lines=(OrderLine("CJ-SKU-1", 2),),
+    ship_to={
+        "name": "Jane Test",
+        "line1": "1 Main St",
+        "city": "Austin",
+        "region": "TX",
+        "postal_code": "78701",
+        "country": "US",
+    },
+)
+
+
+def test_cj_creates_an_unpaid_order_and_follows_it():
+    fake = FakeCj()
+    adapter = cj(fake, sandbox=True)
+    adapter.authenticate()
+    placed = adapter.create_order(CJ_ORDER)
+    assert placed.external_id == "CJ-77" and "non payée" in (placed.note or "")
+    sent = fake.calls[-1][2]
+    assert sent["orderNumber"] == "RC-1-S1" and sent["shippingCountry"] == "United States"
+    assert sent["products"] == [{"sku": "CJ-SKU-1", "quantity": 2}]
+    assert sent["fromCountryCode"] == "US" and sent["logisticName"] == "USPS+"
+    assert sent["isSandbox"] == 1 and "payType" not in sent  # nothing is charged
+    assert len([c for c in fake.calls if "getAccessToken" in c[1]]) == 1  # token reused
+
+    state = adapter.get_order_status("CJ-77")
+    assert not state.paid and "portail CJ" in (state.note or "")
+    fake.detail = {
+        "orderStatus": "DELIVERED",
+        "trackNumber": "TRK-CJ",
+        "logisticName": "USPS+",
+        "trackingUrl": "https://track.test/cj",
+        "outWarehouseTime": "2026-12-01 10:00:00",
+    }
+    state = adapter.get_order_status("CJ-77")
+    assert state.paid and state.fully_shipped and state.parcels[0].tracking_number == "TRK-CJ"
+    assert state.parcels[0].tracking_url == "https://track.test/cj"
+
+
+def test_cj_never_guesses_after_a_lost_answer_or_a_refusal():
+    fake = FakeCj()
+    fake.create = ConnectionError("timeout")
+    with pytest.raises(OrderOutcomeUnknown):
+        cj(fake).create_order(CJ_ORDER)
+    fake.create = {"result": False, "code": 1604000, "message": "balance"}
+    with pytest.raises(SupplierRejected):
+        cj(fake).create_order(CJ_ORDER)
+    fake.create = {"result": False, "code": 1609999, "message": "?"}
+    with pytest.raises(OrderOutcomeUnknown):
+        cj(fake).create_order(CJ_ORDER)
+    with pytest.raises(SupplierRejected):
+        cj(fake, from_country="").create_order(CJ_ORDER)
+    with pytest.raises(SupplierRejected):
+        cj(fake, key="WRONG").authenticate()
+    with pytest.raises(ValueError):
+        cj(fake, base_url="http://developers.cjdropshipping.com/api2.0/v1")

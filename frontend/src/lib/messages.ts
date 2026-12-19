@@ -43,6 +43,8 @@ const MESSAGES: Record<string, string> = {
   manual_reconciliation: "Vérifiez cette commande directement auprès du fournisseur.",
   already_requested: "Une demande existe déjà pour cet article.",
   already_reviewed: "Cette demande a déjà été traitée.",
+  no_payment: "Aucun paiement Stripe à rembourser pour cette commande : remboursez à la main.",
+  refund_too_large: "Ce remboursement dépasserait le montant payé.",
   not_returnable: "Cette commande ne peut pas faire l’objet d’un retour.",
   conflict: "Cette valeur existe déjà (adresse web ou référence en double).",
   unsupported_media: "Format refusé. Utilisez JPEG, PNG, WebP, MP4 ou WebM.",

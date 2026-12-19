@@ -33,7 +33,7 @@ None is integrated; offers are entered by hand and their orders are handled in m
 
 | Supplier | Official API documentation | Adapter |
 | --- | --- | --- |
-| CJdropshipping | Not yet reviewed | Not written |
+| CJdropshipping | Adapter for orders (created unpaid) and tracking, tested with mocks; needs a key | [CJdropshipping](docs/suppliers/CJDROPSHIPPING.md) |
 | DropshipBeauty | Not yet reviewed | Not written |
 | Suvita Hair | Not yet reviewed | Not written |
 | Blanka | Not yet reviewed | Not written |

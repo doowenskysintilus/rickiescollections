@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from app.application.interfaces.supplier_adapter import SupplierAdapter
 from app.core.config.settings import Settings
+from app.infrastructure.suppliers.cjdropshipping import CjDropshippingAdapter
 from app.infrastructure.suppliers.cosmeticwholesale import CosmeticWholesaleAdapter
 from app.infrastructure.suppliers.dropfragrance import DropFragranceAdapter
 from app.infrastructure.suppliers.mynsu import MynsuAdapter, Transport, urllib_transport
@@ -28,6 +29,7 @@ class AdapterRegistry:
             "mynsu": {"cid": settings.mynsu_cid, "tok": settings.mynsu_token},
             "cosmeticwholesale": {"token": settings.cosmetic_wholesale_token},
             "dropfragrance": {"api_key": settings.dropfragrance_api_key},
+            "cjdropshipping": {"api_key": settings.cj_api_key},
         }.get(adapter_key, {})
         return {k: v.get_secret_value() for k, v in values.items() if v.get_secret_value()}
 
@@ -44,6 +46,15 @@ class AdapterRegistry:
         if adapter_key == "dropfragrance":
             return DropFragranceAdapter(
                 credentials, self._settings.dropfragrance_api_base_url, self.transport
+            )
+        if adapter_key == "cjdropshipping":
+            return CjDropshippingAdapter(
+                credentials,
+                self._settings.cj_api_base_url,
+                self.transport,
+                from_country=self._settings.cj_from_country,
+                logistic_name=self._settings.cj_logistic_name,
+                sandbox=self._settings.cj_sandbox,
             )
         pending: dict[str, type[SupplierAdapter]] = {
             "branvas": BranvasAdapter,

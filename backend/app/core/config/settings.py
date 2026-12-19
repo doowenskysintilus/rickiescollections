@@ -58,7 +58,10 @@ class Settings(BaseSettings):
     stripe_api_base: str = "https://api.stripe.com"
     # Where Stripe sends the customer back.
     site_url: str = "http://127.0.0.1:3000"
-    # Flat delivery charge per order. Taxes are not computed.
+    # Sales tax computed by Stripe Tax at checkout, where the shop holds a registration
+    # (Stripe Dashboard > Taxes). Off: no tax is charged.
+    stripe_automatic_tax: bool = False
+    # Flat delivery charge per order.
     shipping_flat_cad: Decimal = Field(default=Decimal("0.00"), ge=0, decimal_places=2)
     shipping_flat_usd: Decimal = Field(default=Decimal("0.00"), ge=0, decimal_places=2)
 
@@ -71,6 +74,14 @@ class Settings(BaseSettings):
     cosmetic_wholesale_token: SecretStr = SecretStr("")
     dropfragrance_api_base_url: str = "https://www.dropfragrance.com/api/v1"
     dropfragrance_api_key: SecretStr = SecretStr("")
+    cj_api_base_url: str = "https://developers.cjdropshipping.com/api2.0/v1"
+    cj_api_key: SecretStr = SecretStr("")
+    # Ship-from country (e.g. US for the US warehouse) and carrier name, as CJ's freight
+    # calculation gives them for the products sold. Orders are refused while either is empty.
+    cj_from_country: str = ""
+    cj_logistic_name: str = ""
+    # Sandbox orders: no real charge, logistics or fulfillment. For tests on a real account.
+    cj_sandbox: bool = False
 
     # Extra QualityDocumentKind values (comma separated) required for every jewelry item.
     jewelry_required_documents: str = ""

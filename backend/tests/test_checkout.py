@@ -24,9 +24,14 @@ ADDRESS = {
 class FakeStripe:
     def __init__(self) -> None:
         self.sessions: dict[str, dict] = {}
+        self.forms: list[dict] = []
 
     def __call__(self, method, url, headers, body):
         assert headers["Authorization"] == "Bearer sk_test_fake"
+        if body:
+            self.forms.append(dict(urllib.parse.parse_qsl(body.decode())))
+        if url.endswith("/v1/customers"):
+            return 200, json.dumps({"id": "cus_1"}).encode()
         parts = url.split("/v1/checkout/sessions", 1)[1].strip("/").split("/")
         if method == "POST" and parts == [""]:
             form = dict(urllib.parse.parse_qsl(body.decode()))
@@ -158,6 +163,26 @@ def test_a_different_amount_is_never_accepted(shop, stripe):
     number = checkout(shop).json["number"]
     assert webhook(shop, stripe.pay(amount_total=1)).status_code == 204
     assert order(shop, number)["status"] == "REQUIRES_ATTENTION"
+
+
+def test_stripe_tax_is_charged_on_top_and_kept_apart(shop, stripe, app):
+    app.extensions["container"].checkout_service.gateway.automatic_tax = True
+    ready_cart(shop)
+    number = checkout(shop).json["number"]
+    customer, session_form = stripe.forms
+    # Taxed where the parcel goes, not where the card was issued.
+    assert customer["shipping[address][state]"] == "QC"
+    assert customer["shipping[address][postal_code]"] == "H1H 1H1"
+    assert session_form["customer"] == "cus_1" and "customer_email" not in session_form
+    assert session_form["automatic_tax[enabled]"] == "true"
+    assert session_form["line_items[0][price_data][tax_behavior]"] == "exclusive"
+
+    goods = stripe.sessions["cs_1"]["amount_total"]
+    paid = stripe.pay(amount_total=goods + 1497, total_details={"amount_tax": 1497})
+    assert webhook(shop, paid).status_code == 204
+    view = order(shop, number)
+    assert view["status"] in ("PAID", "PROCESSING") and view["tax_total"] == "14.97"
+    assert int(float(view["total"]) * 100) == goods  # the sale itself, without the tax
 
 
 def test_stock_and_destination_are_checked(shop, stripe):

@@ -154,7 +154,7 @@ class CheckoutService:
             if order.shipping_total:
                 lines.append(CheckoutLine("Livraison", cents(order.shipping_total), 1))
             order_id, number, currency = order.id, order.number, order.currency
-            email = customer.user.email
+            email, address = customer.user.email, dict(order.shipping_address)
         try:
             session = self.gateway.create_session(
                 order_number=number,
@@ -164,6 +164,7 @@ class CheckoutService:
                 success_url=f"{self._site}/commande/retour?order={number}",
                 cancel_url=f"{self._site}/panier?m=payment_cancelled",
                 expires_at=int(time.time()) + SESSION_SECONDS,
+                address=address,
             )
         except ApplicationError:
             self._release(order_id)
@@ -464,12 +465,16 @@ class CheckoutService:
             if session.payment_status == "paid":
                 if payment.status is PaymentStatus.SUCCEEDED:
                     return None
-                if session.amount_total != cents(order.total) or session.currency != order.currency:
+                # Stripe Tax adds the sales tax on top; it is kept apart from the sale's total.
+                expected = cents(order.total) + session.amount_tax
+                if session.amount_total != expected or session.currency != order.currency:
                     payment.failure_code = "amount_mismatch"
                     order.status = OrderStatus.REQUIRES_ATTENTION
                     audit.record(uow, None, "payment.mismatch", "order", order.id)
                     return None
                 payment.status = PaymentStatus.SUCCEEDED
+                order.tax_total = Decimal(session.amount_tax) / 100
+                payment.amount = order.total + order.tax_total
                 order.paid_at = utcnow()
                 # Money received for a cancelled order needs a person (refund or restock).
                 late = order.status is not OrderStatus.PENDING_PAYMENT

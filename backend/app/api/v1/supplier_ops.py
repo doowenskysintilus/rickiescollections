@@ -274,6 +274,14 @@ def review_return(return_id: int) -> ResponseReturnValue:
     return "", 204
 
 
+@supplier_ops_blueprint.post("/admin/returns/<int:return_id>/refund")
+@require_permission("orders.manage")
+def refund_return(return_id: int) -> ResponseReturnValue:
+    """Sends again, or brings up to date, the refund of an accepted return."""
+
+    return {"status": container().order_service.refund_return(return_id, current_user_id())}
+
+
 @supplier_ops_blueprint.get("/account/orders/<string:number>")
 @jwt_required()
 def customer_order(number: str) -> ResponseReturnValue:

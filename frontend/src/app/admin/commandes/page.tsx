@@ -5,7 +5,7 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { orderAction, reviewReturn } from "@/features/admin/supplier-actions";
+import { orderAction, refundReturn, reviewReturn } from "@/features/admin/supplier-actions";
 import { formatMoney } from "@/lib/format";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
@@ -41,6 +41,7 @@ interface Claim {
   status: string;
   within_deadline: boolean | null;
   resolution: string | null;
+  refund: { status: "PENDING" | "SUCCEEDED" | "FAILED"; amount: string } | null;
   supplier_policy: string;
   package_state?: "UNOPENED" | "OPENED" | "SEAL_BROKEN" | null;
   guidance?: string[];
@@ -264,14 +265,38 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                     <option value="REPLACEMENT">Accepter : remplacement</option>
                   </select>
                 </label>
-                <SubmitButton className="btn btn-secondary btn-sm">Enregistrer</SubmitButton>
+                <ConfirmButton
+                  className="btn btn-secondary btn-sm"
+                  title="Enregistrer la décision ?"
+                  detail="Un remboursement accepté est envoyé tout de suite à Stripe : le client est remboursé du montant payé pour cet article."
+                >
+                  Enregistrer
+                </ConfirmButton>
               </form>
+            ) : claim.resolution === "REFUND" ? (
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <p className="font-semibold">
+                  {claim.refund?.status === "SUCCEEDED"
+                    ? `Remboursé : ${formatMoney(claim.refund.amount, claim.currency ?? "CAD")}.`
+                    : claim.refund?.status === "FAILED"
+                      ? "Remboursement refusé par Stripe : refaites-le depuis le tableau de bord Stripe."
+                      : claim.refund
+                        ? "Remboursement en cours chez Stripe."
+                        : "Acceptée : remboursement pas encore envoyé."}
+                </p>
+                {claim.refund?.status !== "SUCCEEDED" && claim.refund?.status !== "FAILED" && (
+                  <form action={refundReturn}>
+                    <input type="hidden" name="return_id" value={claim.id} />
+                    <SubmitButton className="btn btn-secondary btn-sm">
+                      {claim.refund ? "Vérifier" : "Envoyer le remboursement"}
+                    </SubmitButton>
+                  </form>
+                )}
+              </div>
             ) : (
               <p className="mt-2 font-semibold">
                 {claim.status === "APPROVED"
-                  ? claim.resolution === "REFUND"
-                    ? "Acceptée : remboursement à effectuer à la main."
-                    : "Acceptée : remplacement à commander à la main."
+                  ? "Acceptée : remplacement à commander à la main."
                   : "Refusée."}
               </p>
             )}

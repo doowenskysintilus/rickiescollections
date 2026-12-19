@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.24.0
+
+- Remboursement automatique : un retour accepté avec remboursement est envoyé à Stripe (montant
+  payé pour l'article, une seule fois par demande grâce à une clé d'idempotence). Le bouton
+  *Vérifier* de *Admin > Commandes* reprend un envoi interrompu sans rembourser deux fois
+  (`POST /admin/returns/<id>/refund`).
+- Taxes de vente par Stripe Tax, si `STRIPE_AUTOMATIC_TAX=true` : calculées sur l'adresse de
+  livraison, ajoutées au prix, gardées à part du chiffre d'affaires (`orders.tax_total`).
+- Connecteur CJdropshipping : test de connexion, création de commande non payée (rien n'est
+  prélevé), recherche, état et suivi du colis. Variables `CJ_*`. Catalogue par fichier de prix.
+- Courriels de colis en français et en anglais dans le même message.
+- Générateur de combinaisons : teintes et finis (maquillage).
+- Page *Livraison* : mention des courriels de suivi.
+
 ## 0.23.0
 
 - Sélecteur d'options : une combinaison épuisée est barrée, une combinaison qui n'existe pas

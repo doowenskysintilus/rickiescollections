@@ -21,6 +21,7 @@ interface CustomerOrder {
   total: string;
   shipping_total: string;
   packaging_total: string;
+  tax_total: string;
   bundles: {
     id: number;
     title: string;
@@ -84,6 +85,8 @@ export default async function OrderPage({
         <p className="text-muted">
           {ORDER_STATUS[order.status] ?? order.status} ·{" "}
           {formatMoney(order.total, toCurrency(order.currency))}
+          {Number(order.tax_total) > 0 &&
+            ` + taxes ${formatMoney(order.tax_total, toCurrency(order.currency))}`}
         </p>
       </PageHeader>
       <Notice code={m} />

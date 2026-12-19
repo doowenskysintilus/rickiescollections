@@ -1,5 +1,7 @@
 """A customer's view of an order with all its parcels, and their return claims."""
 
+from decimal import Decimal
+
 from app.application.dto.suppliers import ReturnInput, ReturnReview
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
@@ -10,9 +12,13 @@ from app.domain.services.jewelry import within_claim_window
 from app.domain.value_objects.statuses import (
     COSMETIC_TYPES,
     OrderStatus,
+    PaymentStatus,
+    RefundStatus,
     ReturnReason,
+    ReturnResolution,
     ReturnStatus,
 )
+from app.infrastructure.payments.stripe_gateway import StripeGateway
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import ProductVariant
 from app.infrastructure.persistence.models.commerce import Order, OrderItem
@@ -21,7 +27,21 @@ from app.infrastructure.persistence.models.fulfillment import (
     SupplierOrder,
     SupplierOrderItem,
 )
+from app.infrastructure.persistence.models.payments import Payment, Refund
 from app.infrastructure.persistence.models.suppliers import SupplierReturnPolicy
+
+# shortcut: a refund Stripe reports as failed is not re-attempted here; redo it from the
+# Stripe Dashboard. Pending refunds are brought up to date by the "Vérifier" button.
+_REFUND_STATUS = {
+    "succeeded": RefundStatus.SUCCEEDED,
+    "failed": RefundStatus.FAILED,
+    "canceled": RefundStatus.FAILED,
+}
+
+
+def _refund_key(return_id: int) -> str:
+    return f"return-refund-{return_id}"
+
 
 _DAYS = {
     ReturnReason.DEFECT: "defect_claim_days",
@@ -37,8 +57,9 @@ _DAYS = {
 
 
 class OrderService:
-    def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
+    def __init__(self, uow_factory: UnitOfWorkFactory, gateway: StripeGateway) -> None:
         self._uow = uow_factory
+        self._gateway = gateway
 
     def customer_order(self, user_id: int, number: str) -> dict[str, object]:
         """Supplier identities stay private: the customer sees parcels, not suppliers."""
@@ -58,6 +79,7 @@ class OrderService:
                 "shipping_total": str(order.shipping_total),
                 "packaging_total": str(order.packaging_total),
                 "total": str(order.total),
+                "tax_total": str(order.tax_total),
                 "bundles": [
                     {
                         "id": plan.id,
@@ -160,6 +182,7 @@ class OrderService:
                         "description": claim.description,
                         "evidence_urls": claim.evidence_urls,
                         "status": claim.status.value,
+                        "refund": self._refund_view(uow, claim.id),
                         "within_deadline": claim.within_deadline,
                         "resolution": claim.resolution.value if claim.resolution else None,
                         "package_state": claim.package_state.value if claim.package_state else None,
@@ -172,8 +195,103 @@ class OrderService:
             return sorted(rows, key=lambda r: str(r["status"]) != "REQUESTED")
 
     def review_return(self, return_id: int, data: ReturnReview, actor_id: int) -> None:
-        """Records the decision. The refund or replacement itself is carried out by hand."""
+        """Records the decision; an accepted refund is then sent to Stripe. A replacement is
+        ordered by hand."""
 
+        self._decide(return_id, data, actor_id)
+        if data.resolution is ReturnResolution.REFUND:
+            self.refund_return(return_id, actor_id)
+
+    def refund_return(self, return_id: int, actor_id: int) -> str:
+        """Pays back the returned item's price. Safe to repeat: a refund already made at Stripe
+        for this request is found and recorded instead of being made again."""
+
+        with self._uow() as uow:
+            claim = uow.get(ReturnRequest, return_id)
+            if not claim or claim.resolution is not ReturnResolution.REFUND:
+                raise NotFoundError("Refund", str(return_id))
+            key = _refund_key(return_id)
+            found = uow.find(Refund, idempotency_key=key)
+            if found and found[0].status is RefundStatus.SUCCEEDED:
+                return RefundStatus.SUCCEEDED.value
+            item = uow.get(OrderItem, claim.order_item_id)
+            payments = [
+                p
+                for p in uow.find(Payment, order_id=item.order_id if item else 0)
+                if p.provider == "stripe"
+                and p.status in (PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED)
+            ]
+            if not item or not payments:
+                raise ApplicationError(
+                    "no_payment", "No Stripe payment to refund for this order.", status_code=409
+                )
+            payment = payments[0]
+            if found:
+                refund = found[0]
+            else:
+                amount = item.unit_price * item.quantity
+                refunded = sum(
+                    (r.amount for r in payment.refunds if r.status is not RefundStatus.FAILED),
+                    Decimal("0.00"),
+                )
+                if amount <= 0 or refunded + amount > payment.amount:
+                    raise ApplicationError(
+                        "refund_too_large",
+                        "This would refund more than was paid.",
+                        status_code=409,
+                    )
+                refund = Refund(
+                    payment_id=payment.id,
+                    idempotency_key=key,
+                    amount=amount,
+                    reason=f"return {return_id}",
+                    requested_by_user_id=actor_id,
+                )
+                uow.add(refund)
+                uow.flush()
+                audit.record(uow, actor_id, "refund.requested", "refund", refund.id)
+            refund_id, session_id = refund.id, payment.provider_payment_id
+            cents = int((refund.amount * 100).to_integral_value())
+
+        # The PENDING row is committed first: whatever Stripe answers, the attempt is on record.
+        try:
+            intent = self._gateway.retrieve(session_id).payment_intent
+            if not intent:
+                raise ApplicationError("no_payment", "Stripe has no payment.", status_code=409)
+            result = self._gateway.find_refund(intent, return_id) or self._gateway.refund(
+                intent, cents, key, return_id
+            )
+        except ApplicationError:
+            with self._uow() as uow:
+                audit.record(uow, actor_id, "refund.not_sent", "refund", refund_id)
+            raise
+        with self._uow() as uow:
+            row = uow.lock(Refund, refund_id)
+            charge = uow.lock(Payment, row.payment_id) if row else None
+            if row is None or charge is None:
+                raise NotFoundError("Refund", str(refund_id))
+            refund = row
+            refund.provider_refund_id = result.id
+            refund.status = _REFUND_STATUS.get(result.status, RefundStatus.PENDING)
+            if refund.status is RefundStatus.SUCCEEDED:
+                back = sum(
+                    (r.amount for r in charge.refunds if r.status is RefundStatus.SUCCEEDED),
+                    Decimal("0.00"),
+                )
+                charge.status = (
+                    PaymentStatus.REFUNDED
+                    if back >= charge.amount
+                    else PaymentStatus.PARTIALLY_REFUNDED
+                )
+            audit.record(uow, actor_id, "refund.sent", "refund", refund_id, status=result.status)
+            return refund.status.value
+
+    @staticmethod
+    def _refund_view(uow: UnitOfWork, return_id: int) -> dict[str, str] | None:
+        found = uow.find(Refund, idempotency_key=_refund_key(return_id))
+        return {"status": found[0].status.value, "amount": str(found[0].amount)} if found else None
+
+    def _decide(self, return_id: int, data: ReturnReview, actor_id: int) -> None:
         with self._uow() as uow:
             claim = uow.get(ReturnRequest, return_id)
             if not claim:

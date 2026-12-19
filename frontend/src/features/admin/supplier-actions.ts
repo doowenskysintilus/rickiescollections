@@ -303,6 +303,11 @@ export async function reviewReturn(form: FormData) {
   back("/admin/commandes", result);
 }
 
+export async function refundReturn(form: FormData) {
+  const result = await api(`/admin/returns/${id(form, "return_id")}/refund`, { method: "POST" });
+  back("/admin/commandes", result);
+}
+
 export async function requestReturn(form: FormData) {
   const path = `/account/orders/${encodeURIComponent(text(form, "number"))}`;
   const result = await api(`${path}/returns`, {

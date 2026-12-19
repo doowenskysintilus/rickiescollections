@@ -68,6 +68,14 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      - key: STRIPE_AUTOMATIC_TAX
+        value: "false"
+      - key: CJ_API_KEY
+        sync: false
+      - key: CJ_FROM_COUNTRY
+        sync: false
+      - key: CJ_LOGISTIC_NAME
+        sync: false
       - key: SHIPPING_FLAT_CAD
         value: "0.00"
       - key: SHIPPING_FLAT_USD

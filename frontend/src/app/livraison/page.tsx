@@ -38,7 +38,11 @@ export default async function ShippingPage() {
           "Suivi",
           <p key="s">
             Le transporteur et le numéro de suivi apparaissent dans{" "}
-            <Link href="/compte/commandes" className="lien">Mes commandes</Link> dès l’expédition.
+            <Link href="/compte/commandes" className="lien">
+              Mes commandes
+            </Link>{" "}
+            dès l’expédition, avec l’historique du colis. Vous recevez aussi un courriel, en
+            français et en anglais, quand un colis part et quand il est livré.
           </p>,
         ],
       ]}

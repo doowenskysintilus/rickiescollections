@@ -225,7 +225,8 @@ def _summary(
     quantity = 0
     for order in orders:
         commissions += money(order.commission_amount, order.currency)
-        fees += money(convert(order.total, schedule.rate) + schedule.fixed, order.currency)
+        charged = order.total + order.tax_total  # Stripe's fee is on the whole charge
+        fees += money(convert(charged, schedule.rate) + schedule.fixed, order.currency)
         for item in order.items:
             quantity += item.quantity
             goods += money(item.unit_price * item.quantity, order.currency)

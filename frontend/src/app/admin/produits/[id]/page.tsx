@@ -435,7 +435,7 @@ export default async function EditProductPage({ params, searchParams }: Props) {
           ))}
           <details className="mt-5 border-t border-line pt-4">
             <summary className="lien cursor-pointer py-1 font-semibold">
-              Créer toutes les combinaisons (tailles, couleurs, longueurs)
+              Créer toutes les combinaisons (tailles, couleurs, longueurs, teintes, finis)
             </summary>
             <VariantGenerator
               productId={product.id}
