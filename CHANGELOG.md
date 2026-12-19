@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+
+- Parfums, huitième étape (qualité). Les dix scénarios de commande de la spécification sont des tests
+  de bout en bout (`backend/tests/test_fragrance_scenarios.py`), dont le fournisseur qui ne répond pas
+  (jamais relancé automatiquement) et la rupture après paiement (commande à traiter, paiement gardé).
+- Documentation : parcours de mise en vente d'un parfum, correspondance des tables, tests et limites
+  connues dans `docs/suppliers/PARFUMS.md`.
+
 ## 0.20.0
 
 - Parfums, septième étape (interface). Page *Parfums* : choix par public, famille olfactive et marque,

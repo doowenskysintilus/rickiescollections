@@ -27,8 +27,8 @@ Dans *Admin > Fournisseurs*, ouvrez la fiche, complétez ce qu'il confirme, puis
 | Inactif, refusé | Fournisseur désactivé ; les produits qui ne dépendent que de lui quittent la vente |
 
 Un fournisseur vérifié ne suffit pas : il faut aussi l'autorisation de la marque (ci-dessous), la fiche
-de conformité cosmétique et l'approbation du transport, saisie dans la section *Transport* de la fiche du parfum à partir de la
-réponse écrite du fournisseur.
+de conformité cosmétique et l'approbation du transport, saisie dans la section *Transport* de la
+fiche du parfum à partir de la réponse écrite du fournisseur.
 
 ## Marques
 
@@ -60,3 +60,57 @@ Les coffrets se créent dans *Admin > Ensembles*, comme les autres lots.
 - Assemblez-vous plusieurs articles dans un même colis ? Pour quels produits, à quel coût, avec
   quelle quantité minimale et quel délai ?
 - Votre API a-t-elle un mode de test ? Une référence évite-t-elle les commandes en double ?
+
+## Mettre un parfum en vente
+
+Chaque étape bloque la vente tant qu'elle manque ; la fiche du produit dit laquelle.
+
+1. Fournisseur vérifié, avec sa preuve (*Admin > Fournisseurs*).
+2. Marque autorisée pour ce fournisseur et chaque pays livré (*Admin > Marques*).
+3. Produit de type Parfum, photo, modèle (contenance, mesures du colis) et source fournisseur.
+4. Fiche du parfum : seulement ce que la marque ou le fournisseur indique.
+5. Fiche de conformité cosmétique (INCI, marchés).
+6. Transport approuvé par article fournisseur, avec la preuve écrite : pays, provinces exclues,
+   transporteurs.
+7. Prix vérifié dans *Admin > Prix* (marge minimale de 10 % sur chaque vente).
+8. *Mise en vente* sur la fiche.
+
+## Où sont les données
+
+La spécification proposait dix-sept tables `Fragrance*`. Elles auraient doublé des tables déjà là ;
+chaque rôle est tenu par une table existante :
+
+| Rôle | Table |
+| --- | --- |
+| Catégories, familles de rayon | `categories` (graine `flask seed-fragrance`) |
+| Marques et autorisations | `brands`, `brand_authorizations` |
+| Produit, modèles, contenance | `products` (type `FRAGRANCE`), `product_variants.volume_ml` |
+| Notes, famille olfactive, public | `fragrance_profiles` |
+| Fournisseurs, accès, synchronisation | `suppliers`, `supplier_profiles`, `supplier_credentials` (chiffrées), `supplier_sync_logs` |
+| Articles et stock fournisseur | `supplier_products`, `supplier_offers` |
+| Restrictions de transport | `shipping_reviews`, `shipments.compliance_note` |
+| Documents de conformité | `cosmetic_profiles`, `cosmetic_documents`, `cosmetic_market_reviews` |
+| Coffrets et emballages | `bundles`, `bundle_items`, `supplier_packaging_options` |
+| Commandes, colis, retours, avis | `orders`, `supplier_orders`, `shipments`, `return_requests`, `product_reviews` |
+
+## Tests
+
+`backend/tests/test_fragrance_scenarios.py` joue les dix scénarios de la spécification : un parfum ;
+plusieurs parfums d'un fournisseur ; deux fournisseurs ; coffret physique ; coffret virtuel ;
+fournisseur indisponible (délai dépassé, jamais renvoyé ; fournisseur désactivé) ; rupture après
+paiement ; destination non autorisée ; transporteur hors approbation ; colis séparés. Les autres
+fichiers `test_fragrance*.py`, `test_shipping.py`, `test_perfume_sets.py`, `test_prices.py` et
+`test_supplier_files.py` couvrent la fiche, la recherche, les avis, le transport, les coffrets, les
+marges et l'import. Fournisseurs et Stripe y sont simulés : aucun achat réel, aucune clé de production.
+
+## Limites connues
+
+- Aucun fournisseur de parfums n'est connecté : le connecteur DropFragrance attend un compte et un
+  test réel.
+- Recherche par notes, produits proches et tableau de bord lisent les fiches en mémoire : à déplacer
+  en SQL au-delà de quelques milliers de parfums (commentaires `shortcut:` dans le code).
+- Le réglage `RATE_LIMIT_DEFAULTS` n'est appliqué à aucune route. Seules certaines routes ont leur
+  propre limite (connexion, inscription, photo, avis). Une limite globale par adresse IP briderait
+  toute la boutique, car les pages appellent l'API depuis le serveur Next : il faut d'abord lui faire
+  transmettre l'adresse du client.
+- Les remboursements restent faits à la main dans Stripe.
