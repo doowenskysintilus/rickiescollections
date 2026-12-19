@@ -116,6 +116,12 @@ la preuve et la date de la décision. Sans ligne, un fournisseur est `NOT_VERIFI
 `supplier_packaging_options.capability` accepte aussi `CUSTOM_BOTTLE`, `CUSTOM_CAP`, `CUSTOM_LABEL` et
 `PACKAGING_STORAGE`.
 
+## Favoris et avis (migration 0014)
+
+`favorites` : un produit gardé par un utilisateur (`user_id`, `product_id` uniques ensemble).
+`product_reviews` : une note de 1 à 5 et un commentaire par utilisateur et par produit ; `order_id`
+est la commande livrée qui le prouve ; `is_visible` permet à l'équipe de masquer un avis.
+
 ## Transport des parfums (migration 0013)
 
 `shipping_reviews` : une ligne par article fournisseur (`supplier_product_id` unique), `status`

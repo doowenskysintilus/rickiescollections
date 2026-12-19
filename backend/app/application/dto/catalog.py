@@ -142,6 +142,15 @@ class ProductEdit(Input):
 Note = Annotated[str, Field(min_length=1, max_length=60)]
 
 
+class ReviewInput(Input):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=2000)
+
+
+class VisibilityInput(Input):
+    visible: bool
+
+
 class FragranceInput(Input):
     """Only what the brand or the supplier states. Leave a field empty rather than guessing it."""
 
@@ -268,8 +277,17 @@ class ProductQuery(BaseModel):
     min_price: Amount | None = None
     max_price: Amount | None = None
     on_sale: bool = False
+    # Perfumes: only what their record states. A perfume without the fact is left out.
+    audience: FragranceAudience | None = None
+    family: FragranceFamily | None = None
+    concentration: FragranceConcentration | None = None
+    intensity: FragranceIntensity | None = None
+    occasion: Literal["DAILY", "WORK", "EVENING", "SPECIAL"] | None = None
+    season: Literal["SPRING", "SUMMER", "AUTUMN", "WINTER"] | None = None
+    note: str | None = Field(default=None, max_length=60)
+    volume: Decimal | None = Field(default=None, gt=0, le=1000)
     # Default: best matches first for a text search, newest first otherwise.
-    sort: Literal["recent", "price_asc", "price_desc"] | None = None
+    sort: Literal["recent", "price_asc", "price_desc", "popular"] | None = None
     page: int = Field(default=1, ge=1, le=10000)
     page_size: int = Field(default=24, ge=1, le=100)
 
@@ -292,3 +310,17 @@ class ProductFilters:
     min_price: Decimal | None = None
     max_price: Decimal | None = None
     rates: tuple[tuple[str, Decimal | None], ...] = ()
+    audience: FragranceAudience | None = None
+    family: FragranceFamily | None = None
+    concentration: FragranceConcentration | None = None
+    intensity: FragranceIntensity | None = None
+    occasion: str | None = None
+    season: str | None = None
+    note: str | None = None
+    volume_ml: Decimal | None = None
+
+    def scented(self) -> bool:
+        return any(
+            (self.audience, self.family, self.concentration, self.intensity)
+            + (self.occasion, self.season, self.note)
+        )

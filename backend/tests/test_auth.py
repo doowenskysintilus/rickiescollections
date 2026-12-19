@@ -87,6 +87,7 @@ def test_every_admin_route_requires_authentication(app, client):
                 "<int:offer_id>",
                 "<int:bundle_id>",
                 "<int:category_id>",
+                "<int:review_id>",
             ):
                 url = url.replace(placeholder, "1")
             for method in rule.methods - {"HEAD", "OPTIONS"}:

@@ -256,3 +256,11 @@ export async function setPublication(form: FormData) {
   });
   back(productPage(form), result);
 }
+
+export async function setReviewVisibility(form: FormData) {
+  const result = await api(`/admin/reviews/${id(form, "review_id")}/visibility`, {
+    method: "PUT",
+    body: { visible: text(form, "visible") === "true" },
+  });
+  back("/admin/avis", result);
+}

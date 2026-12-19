@@ -36,3 +36,8 @@ export async function getBrands(): Promise<Brand[]> {
 export async function getCategories(): Promise<Category[]> {
   return (await get<{ items: Category[] }>("/categories"))?.items ?? [];
 }
+
+export async function getSimilar(slug: string, currency: string): Promise<Product[]> {
+  const path = `/products/${encodeURIComponent(slug)}/similar?currency=${currency}`;
+  return (await get<{ items: Product[] }>(path))?.items ?? [];
+}

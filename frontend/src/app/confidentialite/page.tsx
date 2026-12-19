@@ -24,6 +24,11 @@ export default function PrivacyPage() {
               n’est ni conservée ni partagée.
             </li>
             <li>Vendeurs : le nom affiché et l’adresse du lien choisis.</li>
+            <li>Favoris : les produits que vous gardez, visibles par vous seul.</li>
+            <li>
+              Avis : la note et le commentaire, publiés avec votre prénom et l’initiale de votre
+              nom. L’équipe peut masquer un avis, jamais le modifier.
+            </li>
           </ul>,
         ],
         [
@@ -41,6 +46,7 @@ export default function PrivacyPage() {
             <ul>
               <li>garder votre session ouverte (jusqu’à 30 jours) ;</li>
               <li>retrouver votre panier (30 jours) ;</li>
+              <li>retenir les parfums que vous comparez (30 jours) ;</li>
               <li>retenir le lien vendeur suivi, pour attribuer la commission (30 jours).</li>
             </ul>
           </>,

@@ -24,49 +24,50 @@ export default async function HomePage() {
       <section className="bandeau">
         <HeaderBackdrop />
         <div className="mx-auto grid max-w-[78rem] grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:py-20">
-          <h1 className="text-[clamp(2.5rem,1.5rem+4vw,4.5rem)] font-bold leading-[1.02]">
-            <Words text="La beauté de vos cheveux" />
-          </h1>
-          <p className="entree mt-5 max-w-md text-lg text-white/75 [animation-delay:450ms]">
-            Perruques, mèches, soins et bijoux, expédiés chez vous au Canada et aux
-            États-Unis.
-          </p>
-          <div className="cascade mt-8 flex flex-wrap gap-3">
-            <Link href="/produits" className="btn btn-or">
-              Découvrir la boutique
-            </Link>
-            <Link
-              href="/produits?on_sale=true"
-              className="btn border-white/30 text-white hover:border-white"
-            >
-              Voir les promos
-            </Link>
+          <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:py-20">
+            <h1 className="text-[clamp(2.5rem,1.5rem+4vw,4.5rem)] font-bold leading-[1.02]">
+              <Words text="La beauté de vos cheveux" />
+            </h1>
+            <p className="entree mt-5 max-w-md text-lg text-white/75 [animation-delay:450ms]">
+              Perruques, mèches, soins et bijoux, expédiés chez vous au Canada et aux États-Unis.
+            </p>
+            <div className="cascade mt-8 flex flex-wrap gap-3">
+              <Link href="/produits" className="btn btn-or">
+                Découvrir la boutique
+              </Link>
+              <Link
+                href="/produits?on_sale=true"
+                className="btn border-white/30 text-white hover:border-white"
+              >
+                Voir les promos
+              </Link>
+            </div>
           </div>
-        </div>
 
-        <div className="border-t border-white/10 px-6 py-8 sm:px-12 lg:border-l lg:border-t-0 lg:py-14">
-          <h2 className="text-lg font-semibold text-or">Choisissez votre texture</h2>
-          <ul className="cascade mt-3 divide-y divide-white/10">
-            {TEXTURES.map((texture, index) => (
-              <li key={texture.value}>
-                <Link
-                  href={`/produits?texture=${encodeURIComponent(texture.value)}`}
-                  className="group flex items-center gap-4 py-5 lg:py-8"
-                >
-                  <span className="w-24 font-display text-2xl font-semibold">{texture.label}</span>
-                  <Strand
-                    texture={texture.value}
-                    draw
-                    delay={150 + index * 180}
-                    className="meche-survol h-10 min-w-0 flex-1 text-or"
-                  />
-                  <ChevronIcon className="size-5 text-white/60 transition-transform duration-200 ease-sortie group-hover:translate-x-1" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+          <div className="border-t border-white/10 px-6 py-8 sm:px-12 lg:border-l lg:border-t-0 lg:py-14">
+            <h2 className="text-lg font-semibold text-or">Choisissez votre texture</h2>
+            <ul className="cascade mt-3 divide-y divide-white/10">
+              {TEXTURES.map((texture, index) => (
+                <li key={texture.value}>
+                  <Link
+                    href={`/produits?texture=${encodeURIComponent(texture.value)}`}
+                    className="group flex items-center gap-4 py-5 lg:py-8"
+                  >
+                    <span className="w-24 font-display text-2xl font-semibold">
+                      {texture.label}
+                    </span>
+                    <Strand
+                      texture={texture.value}
+                      draw
+                      delay={150 + index * 180}
+                      className="meche-survol h-10 min-w-0 flex-1 text-or"
+                    />
+                    <ChevronIcon className="size-5 text-white/60 transition-transform duration-200 ease-sortie group-hover:translate-x-1" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -76,15 +77,19 @@ export default async function HomePage() {
             {categories
               .filter((category) => category.parent_id === null)
               .map((category) => (
-              <li key={category.id}>
-                <Link
-                  href={`/produits?category=${category.slug}`}
-                  className="btn btn-secondary"
-                >
-                  {category.name}
-                </Link>
-              </li>
-            ))}
+                <li key={category.id}>
+                  <Link
+                    href={
+                      category.slug === "parfums"
+                        ? "/parfums"
+                        : `/produits?category=${category.slug}`
+                    }
+                    className="btn btn-secondary"
+                  >
+                    {category.name}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </nav>
       )}
@@ -121,7 +126,12 @@ export default async function HomePage() {
 
       <section className="relative isolate mt-20 overflow-hidden rounded-card bg-ebene py-10 text-white">
         <SlideBackdrop
-          images={["/fonds/extensions.jpg", "/fonds/bijoux.jpg", "/fonds/soie.jpg", "/fonds/argan.jpg"]}
+          images={[
+            "/fonds/extensions.jpg",
+            "/fonds/bijoux.jpg",
+            "/fonds/soie.jpg",
+            "/fonds/argan.jpg",
+          ]}
         />
         <ScrollStrands />
         <Reveal className="mx-auto max-w-xl px-6 py-8 text-center">

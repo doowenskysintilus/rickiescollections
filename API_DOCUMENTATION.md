@@ -18,7 +18,9 @@ tokens 30 days and work once.
 | POST `/auth/refresh` | Send the refresh token; returns a new pair |
 | POST `/auth/logout` | Revokes the token sent; call for access and refresh |
 | GET `/auth/me` | Current user, roles, permissions |
-| GET `/products` | `q, brand, category, type, texture, length, currency, min_price, max_price, page, page_size` |
+| GET `/products` | `q, brand, category, type, texture, length, color, on_sale, currency, min_price, max_price, sort (recent, price_asc, price_desc, popular), page, page_size`; perfumes: `audience, family, concentration, intensity, occasion, season, note, volume` |
+| GET `/products/{slug}/similar` | `currency`; up to 4 products |
+| GET `/products/{slug}/reviews` | Visible reviews, average; `can_review` and `mine` when signed in |
 | GET `/products/{slug}` | `currency` |
 | GET `/brands`, `/categories` | Lists |
 
@@ -45,6 +47,8 @@ Roles: `admin` (all), `catalog_manager` (catalog.write, catalog.publish, pricing
 | --- | --- |
 | GET, PUT `/account/profile` | Own profile (signed in) |
 | POST `/account/password` | `current_password, new_password`; signs out all sessions |
+| GET `/account/favorites?currency=`; PUT, DELETE `/account/favorites/{product_id}` | Own favorites |
+| PUT `/products/{slug}/reviews/mine` | `rating (1-5), comment`; 403 `review_not_verified` without a delivered order |
 | GET `/cart?currency=` | Cart for the `X-Cart-Token` header or the signed-in customer |
 | POST `/cart/items` | `variant_id, quantity`; creates the cart and returns its `token` |
 | PUT `/cart/items/{variant_id}` | `quantity` (0 removes), 20 per line at most |
@@ -55,13 +59,15 @@ Roles: `admin` (all), `catalog_manager` (catalog.write, catalog.publish, pricing
 | --- | --- |
 | GET `/admin/users?q=`; PATCH `/admin/users/{id}` (`is_active, roles`) | users.manage |
 | GET `/admin/articles`; PUT, DELETE `/admin/variants/{id}/sale` | pricing.manage |
+| GET `/admin/reviews`; PUT `/admin/reviews/{id}/visibility` `{visible}` | catalog.write |
+| GET `/admin/stats/fragrance?start=&end=&currency=` | orders.manage |
 
 Catalog variants carry `price` (what is paid now) and `compare_at_price` (set during a sale).
 `GET /products?on_sale=true` lists sale items.
 
 ## Not implemented
 
-Checkout, orders, payments, refunds, tracking, reviews, wishlist, promo codes, customer
+Checkout, orders, payments, refunds, tracking, promo codes, customer
 addresses, password reset, analytics, audit-log reading, supplier connectivity tests, product
 import, and editing existing products, brands and categories.
 

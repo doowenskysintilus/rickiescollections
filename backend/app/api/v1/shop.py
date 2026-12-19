@@ -6,7 +6,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_req
 
 from app.api.v1.support import body, container, current_user_id
 from app.application.dto.bundles import BundleCartInput
-from app.application.dto.catalog import ProductQuery
+from app.application.dto.catalog import ProductQuery, ReviewInput
 from app.application.dto.commerce import (
     CartItemInput,
     CartQuantityInput,
@@ -48,6 +48,35 @@ def update_profile() -> ResponseReturnValue:
 @limiter.limit("5 per minute", key_func=lambda: str(get_jwt_identity()))
 def change_password() -> ResponseReturnValue:
     container().account_service.change_password(current_user_id(), body(PasswordChange))
+    return "", 204
+
+
+@shop_blueprint.get("/account/favorites")
+@jwt_required()
+def favorites() -> ResponseReturnValue:
+    currency = ProductQuery.model_validate(request.args.to_dict()).currency
+    return {"items": container().favorite_service.list(current_user_id(), currency)}
+
+
+@shop_blueprint.put("/account/favorites/<int:product_id>")
+@jwt_required()
+def add_favorite(product_id: int) -> ResponseReturnValue:
+    container().favorite_service.add(current_user_id(), product_id)
+    return "", 204
+
+
+@shop_blueprint.delete("/account/favorites/<int:product_id>")
+@jwt_required()
+def remove_favorite(product_id: int) -> ResponseReturnValue:
+    container().favorite_service.remove(current_user_id(), product_id)
+    return "", 204
+
+
+@shop_blueprint.put("/products/<slug>/reviews/mine")
+@jwt_required()
+@limiter.limit("10 per minute", key_func=lambda: str(get_jwt_identity()))
+def write_review(slug: str) -> ResponseReturnValue:
+    container().review_service.write(current_user_id(), slug, body(ReviewInput))
     return "", 204
 
 

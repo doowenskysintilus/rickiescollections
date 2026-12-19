@@ -49,6 +49,7 @@ const VIEWS = {
   types: "Types de produit",
   brands: "Marques",
   suppliers: "Fournisseurs",
+  countries: "Pays",
   sellers: "Vendeurs",
   customers: "Clients",
 } as const;
@@ -65,6 +66,7 @@ type Report = {
 } & Record<View, Line[]>;
 
 const ROWS = 100;
+const COUNTRIES: Record<string, string> = { CA: "Canada", US: "États-Unis" };
 
 export default async function StatsPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("orders.manage");
@@ -174,7 +176,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
   const name = (line: Line) =>
     view === "types"
       ? (PRODUCT_TYPES[line.label as keyof typeof PRODUCT_TYPES] ?? line.label)
-      : line.label;
+      : view === "countries"
+        ? (COUNTRIES[line.label] ?? line.label)
+        : line.label;
 
   return (
     <>
@@ -229,7 +233,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
             <thead className="border-b border-line text-left text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">
-                  {VIEWS[view].replace(/s$/, "")}
+                  {view === "countries" ? "Pays" : VIEWS[view].replace(/s$/, "")}
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">
                   Commandes

@@ -31,6 +31,8 @@ const MESSAGES: Record<string, string> = {
     "Aucun taux de change enregistré pour la devise du fournisseur : ajoutez-le dans Prix, ou saisissez un prix.",
   evidence_missing: "Il manque une preuve pour valider cet article (voir les éléments manquants).",
   destination_not_served: "Le fournisseur ne livre pas l’un des pays cochés.",
+  review_not_verified:
+    "Seul un client dont la commande de ce produit a été livrée peut donner un avis.",
   destination_not_supported:
     "Un article de votre panier ne peut pas être livré à cette adresse (pays ou province). Retirez-le ou changez d’adresse.",
   shipping_review_incomplete:

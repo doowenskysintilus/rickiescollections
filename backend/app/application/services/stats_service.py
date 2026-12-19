@@ -11,16 +11,29 @@ from app.application.services.media_service import supplier_of
 from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_service import EARNED
 from app.core.exceptions.errors import NotFoundError
-from app.domain.value_objects.statuses import RefundStatus
+from app.domain.value_objects.statuses import (
+    OrderStatus,
+    ProductType,
+    RefundStatus,
+    SupplierOrderStatus,
+)
 from app.infrastructure.persistence.models.catalog import Category, ProductVariant
 from app.infrastructure.persistence.models.commerce import Order, OrderItem
+from app.infrastructure.persistence.models.fulfillment import SupplierOrder
 from app.infrastructure.persistence.models.identity import Customer
 from app.infrastructure.persistence.models.payments import Payment
 from app.infrastructure.persistence.models.sellers import Seller
-from app.infrastructure.persistence.models.suppliers import SupplierOffer
+from app.infrastructure.persistence.models.suppliers import Supplier, SupplierOffer
 
 ZERO = Decimal("0.00")
-DIMENSIONS = ("products", "categories", "families", "types", "brands", "suppliers")
+DIMENSIONS = ("products", "categories", "families", "types", "brands", "suppliers", "countries")
+OPEN = (
+    SupplierOrderStatus.PENDING,
+    SupplierOrderStatus.SUBMITTING,
+    SupplierOrderStatus.SUBMITTED,
+    SupplierOrderStatus.CONFIRMED,
+)
+FAILED = (SupplierOrderStatus.FAILED, SupplierOrderStatus.UNKNOWN, SupplierOrderStatus.CANCELLED)
 
 
 class _Party:
@@ -132,6 +145,24 @@ class StatsService:
                     }
                     for o in recent
                 ],
+            }
+            return report | {"missing_rates": sorted(money.missing)}
+
+    def fragrance_report(self, start: date, end: date, currency: str) -> dict[str, object]:
+        """The perfume dashboard: stock and order counts now, sales over the period."""
+
+        with self._uow() as uow:
+            money = _Converter(uow, currency)
+            orders = [o for o in uow.list_all(Order) if o.status in EARNED and o.paid_at]
+            current = [o for o in orders if _within(o, start, end)]
+            tables = _tables(uow, money, current, keep=_is_perfume)
+            report: dict[str, object] = {
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "currency": currency,
+                "counts": _perfume_counts(uow),
+                **{name: tables[name] for name in ("products", "brands", "countries")},
+                "suppliers": _supplier_performance(uow, current, tables["suppliers"]),
             }
             return report | {"missing_rates": sorted(money.missing)}
 
@@ -264,7 +295,76 @@ def _series(
     return [{"period": key, "revenue": f"{totals[key]:.2f}"} for key in keys]
 
 
-def _tables(uow: UnitOfWork, money: _Converter, orders: list[Order]) -> dict[str, object]:
+def _is_perfume(variant: ProductVariant) -> bool:
+    return variant.product.product_type is ProductType.FRAGRANCE
+
+
+def _perfume_items(uow: UnitOfWork, order: Order) -> bool:
+    return any(
+        (variant := uow.get(ProductVariant, item.variant_id)) is not None and _is_perfume(variant)
+        for item in order.items
+    )
+
+
+def _perfume_counts(uow: UnitOfWork) -> dict[str, int]:
+    perfumes = [p for p in uow.catalog.all_published() if p.product_type is ProductType.FRAGRANCE]
+    out = 0
+    suppliers: set[int] = set()
+    for product in perfumes:
+        offers = [
+            offer
+            for variant in product.variants
+            if variant.is_active and variant.deleted_at is None
+            for offer in uow.catalog.active_offers(variant.id)
+        ]
+        suppliers |= {o.supplier_product.supplier_id for o in offers}
+        out += not any(o.stock_quantity > 0 for o in offers)
+    # shortcut: reads every order, filter in SQL beyond ~20,000 orders
+    orders = [o for o in uow.list_all(Order) if _perfume_items(uow, o)]
+    statuses = [o.status for o in orders]
+    supplier_orders = [s for o in orders for s in uow.find(SupplierOrder, order_id=o.id)]
+    return {
+        "active_perfumes": len(perfumes),
+        "out_of_stock": out,
+        "active_suppliers": len(suppliers),
+        "pending_orders": sum(s in (OrderStatus.PAID, OrderStatus.PROCESSING) for s in statuses),
+        "shipped_orders": sum(
+            s in (OrderStatus.PARTIALLY_SHIPPED, OrderStatus.SHIPPED) for s in statuses
+        ),
+        # Payment refused before an order exists is not counted: nothing was charged.
+        "blocked_orders": sum(s is OrderStatus.REQUIRES_ATTENTION for s in statuses),
+        "open_supplier_orders": sum(s.status in OPEN for s in supplier_orders),
+    }
+
+
+def _supplier_performance(
+    uow: UnitOfWork, orders: list[Order], sales: object
+) -> list[dict[str, object]]:
+    """Sales of perfumes per supplier, with how its orders of the period ended."""
+
+    names = {s.id: s.name for s in uow.list_all(Supplier)}
+    counts: dict[str, dict[str, int]] = {}
+    for order in orders:
+        if not _perfume_items(uow, order):
+            continue
+        for sub in uow.find(SupplierOrder, order_id=order.id):
+            row = counts.setdefault(
+                names.get(sub.supplier_id, ""), {"supplier_orders": 0, "delivered": 0, "failed": 0}
+            )
+            row["supplier_orders"] += 1
+            row["delivered"] += sub.status is SupplierOrderStatus.DELIVERED
+            row["failed"] += sub.status in FAILED
+    assert isinstance(sales, list)
+    empty = {"supplier_orders": 0, "delivered": 0, "failed": 0}
+    return [line | counts.get(str(line["label"]), empty) for line in sales]
+
+
+def _tables(
+    uow: UnitOfWork,
+    money: _Converter,
+    orders: list[Order],
+    keep: Callable[[ProductVariant], bool] | None = None,
+) -> dict[str, object]:
     rows: dict[str, dict[object, _Row]] = {name: {} for name in DIMENSIONS}
     parties: dict[str, dict[int, _Party]] = {"customers": {}, "sellers": {}}
 
@@ -295,6 +395,10 @@ def _tables(uow: UnitOfWork, money: _Converter, orders: list[Order]) -> dict[str
             cost += _shipping(uow, money, order, item)
             figures = (order, item.quantity, revenue, cost)
             variant = uow.get(ProductVariant, item.variant_id)
+            if keep is not None and (variant is None or not keep(variant)):
+                continue
+            country = str(order.shipping_address.get("country", ""))
+            add("countries", country, country, *figures)
             if variant is not None:
                 product = variant.product
                 add("products", product.id, product.title, *figures)

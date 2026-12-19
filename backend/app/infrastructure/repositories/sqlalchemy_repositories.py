@@ -20,17 +20,18 @@ from app.application.interfaces.unit_of_work import (
 )
 from app.core.database.database import Database
 from app.domain.services.text_search import matches, terms
-from app.domain.value_objects.statuses import ProductStatus
+from app.domain.value_objects.statuses import OrderStatus, ProductStatus
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
     Brand,
     BrandAuthorization,
     Category,
+    FragranceProfile,
     Product,
     ProductImage,
     ProductVariant,
 )
-from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate
+from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate, Order, OrderItem
 from app.infrastructure.persistence.models.identity import RevokedToken, Role, User
 from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
 from app.infrastructure.persistence.models.suppliers import (
@@ -147,6 +148,8 @@ class SqlCatalogRepository:
             query = query.where(Product.category_id.in_(_category_tree(filters.category)))
         if filters.product_type:
             query = query.where(Product.product_type == filters.product_type)
+        if filters.scented():
+            query = query.where(Product.id.in_(self._scent_matches(filters)))
 
         sale_active = _sale_active()
         shown = _shown_price(filters, sale_active)
@@ -157,6 +160,8 @@ class SqlCatalogRepository:
             variant_conditions.append(ProductVariant.texture == filters.texture)
         if filters.length_inches is not None:
             variant_conditions.append(ProductVariant.length_inches == filters.length_inches)
+        if filters.volume_ml is not None:
+            variant_conditions.append(ProductVariant.volume_ml == filters.volume_ml)
         if filters.color:
             # Partial match: shoppers type "rouge" for "Rouge cerise".
             variant_conditions.append(ProductVariant.color.contains(filters.color, autoescape=True))
@@ -185,11 +190,50 @@ class SqlCatalogRepository:
                 .scalar_subquery()
             )
             query = query.order_by(price.asc() if filters.sort == "price_asc" else price.desc())
+        elif filters.sort == "popular":
+            # Units bought in paid orders that were not cancelled or refunded.
+            sold = (
+                select(func.coalesce(func.sum(OrderItem.quantity), 0))
+                .join(ProductVariant, ProductVariant.id == OrderItem.variant_id)
+                .join(Order, Order.id == OrderItem.order_id)
+                .where(
+                    ProductVariant.product_id == Product.id,
+                    Order.paid_at.is_not(None),
+                    Order.status.not_in((OrderStatus.CANCELLED, OrderStatus.REFUNDED)),
+                )
+                .scalar_subquery()
+            )
+            query = query.order_by(sold.desc())
         elif in_title and filters.sort is None:
             query = query.order_by(case((Product.id.in_(in_title), 0), else_=1))
         page = query.order_by(Product.published_at.desc(), Product.id.desc())
         page = page.offset((filters.page - 1) * filters.page_size).limit(filters.page_size)
         return list(self._session.scalars(page)), total
+
+    def _scent_matches(self, filters: ProductFilters) -> list[int]:
+        """Perfumes whose record states every wanted fact."""
+
+        # shortcut: reads every perfume record, move to SQL beyond ~5,000 perfumes
+        facts = {
+            "audience": filters.audience,
+            "family": filters.family,
+            "concentration": filters.concentration,
+            "intensity": filters.intensity,
+        }
+        note = terms(filters.note) if filters.note else None
+        found = []
+        for profile in self._session.scalars(select(FragranceProfile)):
+            if any(want and getattr(profile, name) != want for name, want in facts.items()):
+                continue
+            if filters.occasion and filters.occasion not in profile.occasions:
+                continue
+            if filters.season and filters.season not in profile.seasons:
+                continue
+            notes = profile.top_notes + profile.heart_notes + profile.base_notes
+            if note is not None and not matches(note, *notes):
+                continue
+            found.append(profile.product_id)
+        return found
 
     def _text_matches(self, query: str) -> tuple[list[int], list[int]]:
         """Products matching every word, and those whose title alone does."""

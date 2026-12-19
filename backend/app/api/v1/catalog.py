@@ -2,6 +2,7 @@
 
 from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
+from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 from werkzeug.exceptions import BadRequest
 
 from app.api.v1.support import container
@@ -32,6 +33,20 @@ def products_by_photo() -> ResponseReturnValue:
 def product(slug: str) -> ResponseReturnValue:
     query = ProductQuery.model_validate(request.args.to_dict())
     return container().catalog_service.by_slug(slug, query.currency)
+
+
+@catalog_blueprint.get("/products/<slug>/similar")
+def similar(slug: str) -> ResponseReturnValue:
+    query = ProductQuery.model_validate(request.args.to_dict())
+    return {"items": container().catalog_service.similar(slug, query.currency)}
+
+
+@catalog_blueprint.get("/products/<slug>/reviews")
+def reviews(slug: str) -> ResponseReturnValue:
+    verify_jwt_in_request(optional=True)
+    identity = get_jwt_identity()
+    user = int(identity) if identity is not None else None
+    return container().review_service.for_product(slug, user)
 
 
 @catalog_blueprint.get("/brands")

@@ -23,6 +23,7 @@ from app.application.services.photo_search_service import PhotoSearchService
 from app.application.services.pricing_service import FeeSchedule, PricingService
 from app.application.services.quality_service import QualityService
 from app.application.services.rate_service import RateService
+from app.application.services.review_service import FavoriteService, ReviewService
 from app.application.services.sale_service import SaleService
 from app.application.services.seller_service import SellerService
 from app.application.services.shipping_review_service import ShippingReviewService
@@ -74,6 +75,8 @@ class Container:
     checkout_service: CheckoutService
     stats_service: StatsService
     shipping_review_service: ShippingReviewService
+    favorite_service: FavoriteService
+    review_service: ReviewService
     rate_service: RateService
 
 
@@ -155,6 +158,8 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         bundle_service=BundleService(uow, fees),
         stats_service=StatsService(uow, fees),
         shipping_review_service=ShippingReviewService(uow),
+        favorite_service=FavoriteService(uow),
+        review_service=ReviewService(uow),
         rate_service=RateService(
             uow, read_rates if settings.exchange_rate_source == "bank_of_canada" else None
         ),

@@ -20,6 +20,7 @@ from app.application.services.publication_service import (
 )
 from app.application.services.shipping_compliance import destinations
 from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.services.scent import likeness
 from app.domain.value_objects.statuses import COSMETIC_TYPES, ProductStatus, ProductType
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
@@ -171,6 +172,14 @@ class CatalogService:
                 currency=query.currency,
                 min_price=query.min_price,
                 max_price=query.max_price,
+                audience=query.audience,
+                family=query.family,
+                concentration=query.concentration,
+                intensity=query.intensity,
+                occasion=query.occasion,
+                season=query.season,
+                note=query.note,
+                volume_ml=query.volume,
                 rates=tuple(
                     (code, find_rate(uow, code, query.currency)) for code in ("CAD", "USD")
                 ),
@@ -189,6 +198,34 @@ class CatalogService:
             if not product:
                 raise NotFoundError("Product", slug)
             return product_view(uow, product, currency)
+
+    def similar(self, slug: str, currency: str, limit: int = 4) -> list[dict[str, object]]:
+        """Perfumes: shared notes, family, audience. Others: same category, then same brand."""
+
+        with self._uow() as uow:
+            product = uow.catalog.published_by_slug(slug)
+            if not product:
+                raise NotFoundError("Product", slug)
+
+            def score(other: Product) -> int:
+                if product.fragrance is not None and other.fragrance is not None:
+                    return likeness(product.fragrance, other.fragrance)
+                if product.product_type is ProductType.FRAGRANCE:
+                    return 0
+                return 2 * (other.category_id == product.category_id) + (
+                    other.brand_id == product.brand_id
+                )
+
+            # shortcut: scores every published product, precompute beyond ~5,000
+            ranked = sorted(
+                (
+                    (score(other), other.id, other)
+                    for other in uow.catalog.all_published()
+                    if other.id != product.id and other.product_type is product.product_type
+                ),
+                key=lambda row: (-row[0], -row[1]),
+            )
+            return [product_view(uow, p, currency) for s, _, p in ranked[:limit] if s > 0]
 
     @staticmethod
     def _require(uow: UnitOfWork, product_id: int) -> Product:

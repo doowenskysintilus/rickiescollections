@@ -8,7 +8,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       href: "/admin/statistiques",
       label: "Statistiques",
     },
+    me.permissions.includes("orders.manage") && { href: "/admin/parfums", label: "Parfums" },
     me.permissions.includes("catalog.write") && { href: "/admin/produits", label: "Produits" },
+    me.permissions.includes("catalog.write") && { href: "/admin/avis", label: "Avis" },
     me.permissions.includes("catalog.write") && { href: "/admin/ensembles", label: "Ensembles" },
     me.permissions.includes("users.manage") && {
       href: "/admin/utilisateurs",

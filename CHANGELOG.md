@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.20.0
+
+- Parfums, septième étape (interface). Page *Parfums* : choix par public, famille olfactive et marque,
+  recherche « Trouver mon parfum » (famille, intensité, occasion, saison, note, budget), parfums classés
+  par ventes.
+- Boutique : filtres parfum (public, famille, concentration, intensité, occasion, saison, note,
+  contenance) quand `type=FRAGRANCE`, et tri « Les plus vendus » pour tous les produits. Un parfum dont
+  la fiche ne dit rien sur un critère n'apparaît pas pour ce critère.
+- Fiche produit : favoris, comparaison (jusqu'à quatre parfums, page *Comparer*), avis clients et
+  produits proches (notes, famille et public communs pour un parfum ; catégorie et marque sinon).
+- Avis vérifiés : seul un client dont la commande du produit a été livrée peut noter (1 à 5) et
+  commenter ; un avis par client et par produit, modifiable. Affichage du prénom et de l'initiale. Page
+  *Admin > Avis* pour masquer ou réafficher un avis.
+- Page *Mon compte > Mes favoris*.
+- *Admin > Parfums* : parfums en vente, en rupture, fournisseurs actifs, commandes à expédier,
+  expédiées, bloquées, commandes fournisseurs en cours ; marge par parfum et par marque, ventes par
+  pays, et par fournisseur avec ses commandes livrées et en échec. Les statistiques générales ont un
+  onglet *Pays*.
+- API : filtres `audience, family, concentration, intensity, occasion, season, note, volume` et
+  `sort=popular` sur `GET /products` ; `GET /products/<slug>/similar`, `GET /products/<slug>/reviews`,
+  `PUT /products/<slug>/reviews/mine`, `GET|PUT|DELETE /account/favorites[/<id>]`,
+  `GET /admin/reviews`, `PUT /admin/reviews/<id>/visibility`, `GET /admin/stats/fragrance`.
+  Migration 0014.
+
 ## 0.19.0
 
 - Parfums, sixième étape (coffrets). Les coffrets de parfums utilisent les lots existants (*Admin >

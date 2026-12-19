@@ -189,3 +189,31 @@ class ProductImage(IdMixin, Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
     # For the search by photo. None: not computed yet; empty: the picture is unreadable.
     vector: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+
+
+class Favorite(IdMixin, TimestampMixin, Base):
+    """A product a signed-in shopper keeps for later."""
+
+    __tablename__ = "favorites"
+    __table_args__ = (UniqueConstraint("user_id", "product_id"),)
+
+    user_id: Mapped[int] = fk("users.id", ondelete="CASCADE", index=False)
+    product_id: Mapped[int] = fk("products.id", ondelete="CASCADE")
+
+
+class ProductReview(IdMixin, TimestampMixin, Base):
+    """Written only by a customer whose order with this product was delivered."""
+
+    __tablename__ = "product_reviews"
+    __table_args__ = (
+        UniqueConstraint("product_id", "user_id"),
+        CheckConstraint("rating BETWEEN 1 AND 5", name="rating_range"),
+    )
+
+    product_id: Mapped[int] = fk("products.id", ondelete="CASCADE", index=False)
+    user_id: Mapped[int] = fk("users.id", ondelete="CASCADE")
+    order_id: Mapped[int] = fk("orders.id", ondelete="CASCADE")  # the proof of purchase
+    rating: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str] = mapped_column(Text, default="")
+    # The team may hide a review (insult, personal data); it is never edited by the team.
+    is_visible: Mapped[bool] = mapped_column(Boolean, default=True)

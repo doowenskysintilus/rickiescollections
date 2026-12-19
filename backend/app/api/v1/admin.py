@@ -21,6 +21,7 @@ from app.application.dto.catalog import (
     ProductInput,
     SupplierInput,
     SupplierUpdate,
+    VisibilityInput,
 )
 from app.core.security.extensions import limiter
 
@@ -208,3 +209,17 @@ def quote() -> ResponseReturnValue:
 @require_permission("pricing.manage")
 def alerts() -> ResponseReturnValue:
     return {"items": container().pricing_service.unprofitable_offers()}
+
+
+@admin_blueprint.get("/reviews")
+@require_permission("catalog.write")
+def reviews() -> ResponseReturnValue:
+    return {"items": container().review_service.latest()}
+
+
+@admin_blueprint.put("/reviews/<int:review_id>/visibility")
+@require_permission("catalog.write")
+def review_visibility(review_id: int) -> ResponseReturnValue:
+    data = body(VisibilityInput)
+    container().review_service.set_visible(review_id, data.visible, current_user_id())
+    return "", 204

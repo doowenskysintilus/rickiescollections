@@ -16,12 +16,30 @@ import { categoryPath } from "@/lib/categories";
 import { formatMoney } from "@/lib/format";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { getBrands, getBundles, getCategories, searchProducts } from "@/services/catalog";
+import {
+  AUDIENCES,
+  CONCENTRATIONS,
+  FAMILIES,
+  INTENSITIES,
+  OCCASIONS,
+  SEASONS,
+} from "@/types/fragrance";
 
 export const metadata: Metadata = { title: "Boutique" };
 
 const PAGE_SIZE = 24;
 const FORM = "filtres-boutique";
-const SORTS = ["recent", "price_asc", "price_desc"];
+const SORTS = ["recent", "price_asc", "price_desc", "popular"];
+// What a perfume record states: a perfume without the fact is not shown for it.
+const SCENT = {
+  audience: ["Pour", AUDIENCES],
+  family: ["Famille olfactive", FAMILIES],
+  concentration: ["Concentration", CONCENTRATIONS],
+  intensity: ["Intensité", INTENSITIES],
+  occasion: ["Occasion", OCCASIONS],
+  season: ["Saison", SEASONS],
+} as const;
+const VOLUMES = [10, 15, 30, 50, 75, 90, 100, 125, 150, 200];
 const FILTERS = [
   "q",
   "category",
@@ -29,6 +47,14 @@ const FILTERS = [
   "texture",
   "length",
   "color",
+  "audience",
+  "family",
+  "concentration",
+  "intensity",
+  "occasion",
+  "season",
+  "note",
+  "volume",
   "max_price",
   "on_sale",
 ] as const;
@@ -49,13 +75,7 @@ function Select({
       <label htmlFor={`filtre-${name}`} className="label">
         {label}
       </label>
-      <select
-        id={`filtre-${name}`}
-        name={name}
-        defaultValue={value}
-        key={value}
-        className="input"
-      >
+      <select id={`filtre-${name}`} name={name} defaultValue={value} key={value} className="input">
         {children}
       </select>
     </div>
@@ -67,6 +87,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   const currency = toCurrency(params.currency);
   const sort = SORTS.includes(params.sort) ? params.sort : "";
   const active = FILTERS.filter((key) => params[key]);
+  const perfume = params.type === "FRAGRANCE";
   // The other filters describe single products: bundles only answer a search by words.
   const wordsOnly = active.length === 1 && active[0] === "q" && (Number(params.page) || 1) === 1;
   const [{ items, total }, bundles, brands, categories] = await Promise.all([
@@ -89,6 +110,12 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     if (key === "color") return `Teinte « ${value} »`;
     if (key === "max_price") return `Jusqu’à ${formatMoney(value, currency)}`;
     if (key === "on_sale") return "En promo";
+    if (key === "note") return `Note « ${value} »`;
+    if (key === "volume") return `${value} ml`;
+    if (key in SCENT) {
+      const options: Record<string, string> = SCENT[key as keyof typeof SCENT][1];
+      return options[value] ?? value;
+    }
     return `« ${value} »`;
   };
   const without = (key: string) => {
@@ -101,7 +128,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   return (
     <>
       <PageHeader
-        title={params.on_sale === "true" ? "Promotions" : "Boutique"}
+        title={params.on_sale === "true" ? "Promotions" : perfume ? "Parfums" : "Boutique"}
         count={total}
       />
 
@@ -147,6 +174,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           <FilterPanel count={active.length}>
             {/* A plain GET form: the URL carries the filters and can be shared. */}
             <form id={FORM} action="/produits" className="card space-y-4 p-5">
+              {perfume && <input type="hidden" name="type" value="FRAGRANCE" />}
               <Select label="Catégorie" name="category" value={params.category}>
                 <option value="">Toutes les catégories</option>
                 {options.map((category) => (
@@ -163,36 +191,76 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                   </option>
                 ))}
               </Select>
-              <Select label="Texture" name="texture" value={params.texture}>
-                <option value="">Toutes les textures</option>
-                {TEXTURES.map((texture) => (
-                  <option key={texture.value} value={texture.value}>
-                    {texture.label}
-                  </option>
-                ))}
-              </Select>
-              <Select label="Longueur" name="length" value={params.length}>
-                <option value="">Toutes les longueurs</option>
-                {[14, 18, 20, 22, 24, 26].map((length) => (
-                  <option key={length} value={length}>
-                    {length} pouces
-                  </option>
-                ))}
-              </Select>
-              <div>
-                <label htmlFor="filtre-teinte" className="label">
-                  Teinte ou couleur
-                </label>
-                <input
-                  id="filtre-teinte"
-                  name="color"
-                  autoComplete="off"
-                  defaultValue={params.color}
-                  key={params.color}
-                  placeholder="Rouge, nude…"
-                  className="input"
-                />
-              </div>
+              {perfume ? (
+                <>
+                  {(Object.keys(SCENT) as (keyof typeof SCENT)[]).map((name) => (
+                    <Select key={name} label={SCENT[name][0]} name={name} value={params[name]}>
+                      <option value="">Tous</option>
+                      {Object.entries(SCENT[name][1]).map(([value, text]) => (
+                        <option key={value} value={value}>
+                          {text}
+                        </option>
+                      ))}
+                    </Select>
+                  ))}
+                  <div>
+                    <label htmlFor="filtre-note" className="label">
+                      Note
+                    </label>
+                    <input
+                      id="filtre-note"
+                      name="note"
+                      autoComplete="off"
+                      maxLength={60}
+                      defaultValue={params.note}
+                      key={params.note}
+                      placeholder="Rose, vanille, cèdre…"
+                      className="input"
+                    />
+                  </div>
+                  <Select label="Contenance" name="volume" value={params.volume}>
+                    <option value="">Toutes</option>
+                    {VOLUMES.map((ml) => (
+                      <option key={ml} value={ml}>
+                        {ml} ml
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              ) : (
+                <>
+                  <Select label="Texture" name="texture" value={params.texture}>
+                    <option value="">Toutes les textures</option>
+                    {TEXTURES.map((texture) => (
+                      <option key={texture.value} value={texture.value}>
+                        {texture.label}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select label="Longueur" name="length" value={params.length}>
+                    <option value="">Toutes les longueurs</option>
+                    {[14, 18, 20, 22, 24, 26].map((length) => (
+                      <option key={length} value={length}>
+                        {length} pouces
+                      </option>
+                    ))}
+                  </Select>
+                  <div>
+                    <label htmlFor="filtre-teinte" className="label">
+                      Teinte ou couleur
+                    </label>
+                    <input
+                      id="filtre-teinte"
+                      name="color"
+                      autoComplete="off"
+                      defaultValue={params.color}
+                      key={params.color}
+                      placeholder="Rouge, nude…"
+                      className="input"
+                    />
+                  </div>
+                </>
+              )}
               <div className="grid grid-cols-[1fr_6.5rem] gap-3">
                 <div>
                   <label htmlFor="filtre-prix" className="label">
@@ -247,7 +315,10 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                 </li>
               ))}
               <li>
-                <Link href="/produits" className="lien px-2 py-2 text-sm">
+                <Link
+                  href={perfume ? "/produits?type=FRAGRANCE" : "/produits"}
+                  className="lien px-2 py-2 text-sm"
+                >
                   Tout effacer
                 </Link>
               </li>

@@ -36,7 +36,17 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           <span className="titre-section">Mes commandes</span>
           <span className="lien">Suivre mes achats</span>
         </Link>
-        <Link href="/vendeur" className="card flex flex-wrap items-center justify-between gap-3 p-6">
+        <Link
+          href="/compte/favoris"
+          className="card flex flex-wrap items-center justify-between gap-3 p-6"
+        >
+          <span className="titre-section">Mes favoris</span>
+          <span className="lien">Les produits que vous gardez</span>
+        </Link>
+        <Link
+          href="/vendeur"
+          className="card flex flex-wrap items-center justify-between gap-3 p-6"
+        >
           <span className="titre-section">Espace vendeur</span>
           <span className="lien">Gagnez sur chaque vente avec votre lien</span>
         </Link>

@@ -2,6 +2,8 @@
 export const ACCESS = "hc_access";
 export const REFRESH = "hc_refresh";
 export const CART = "hc_cart";
+// Up to four perfume slugs, comma-separated.
+export const COMPARE = "hc_comparer";
 
 export { API_URL } from "@/lib/env";
 

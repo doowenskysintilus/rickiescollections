@@ -28,6 +28,7 @@ export function SortSelect({
         <option value={searching ? "recent" : ""}>Nouveautés</option>
         <option value="price_asc">Prix croissant</option>
         <option value="price_desc">Prix décroissant</option>
+        <option value="popular">Les plus vendus</option>
       </select>
     </div>
   );

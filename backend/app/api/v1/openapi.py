@@ -14,6 +14,8 @@ openapi_blueprint = Blueprint("openapi", __name__)
 REQUEST_BODIES: dict[str, type[BaseModel]] = {
     "auth.register": RegisterRequest,
     "shop.update_profile": commerce.ProfileUpdate,
+    "shop.write_review": dto.ReviewInput,
+    "admin.review_visibility": dto.VisibilityInput,
     "shop.change_password": commerce.PasswordChange,
     "shop.add_item": commerce.CartItemInput,
     "shop.set_item": commerce.CartQuantityInput,
