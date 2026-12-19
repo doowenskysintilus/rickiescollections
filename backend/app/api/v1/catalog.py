@@ -19,8 +19,7 @@ def products() -> ResponseReturnValue:
 
 
 @catalog_blueprint.post("/products/by-photo")
-# Comparing a photo is heavy. Shoppers arrive through the storefront server, so this is shared.
-@limiter.limit("60 per minute")
+@limiter.limit("10 per minute")  # per visitor: comparing a photo is heavy
 def products_by_photo() -> ResponseReturnValue:
     upload = request.files.get("photo")
     if upload is None:

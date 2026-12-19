@@ -279,11 +279,23 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                   {claim.refund?.status === "SUCCEEDED"
                     ? `Remboursé : ${formatMoney(claim.refund.amount, claim.currency ?? "CAD")}.`
                     : claim.refund?.status === "FAILED"
-                      ? "Remboursement refusé par Stripe : refaites-le depuis le tableau de bord Stripe."
+                      ? "Remboursement refusé par Stripe (par exemple une carte fermée)."
                       : claim.refund
                         ? "Remboursement en cours chez Stripe."
                         : "Acceptée : remboursement pas encore envoyé."}
                 </p>
+                {claim.refund?.status === "FAILED" && (
+                  <form action={refundReturn}>
+                    <input type="hidden" name="return_id" value={claim.id} />
+                    <ConfirmButton
+                      className="btn btn-secondary btn-sm"
+                      title="Rembourser à nouveau ?"
+                      detail="Une nouvelle demande de remboursement est envoyée à Stripe. Si la carte du client est fermée, Stripe peut la refuser encore : contactez alors le client."
+                    >
+                      Rembourser à nouveau
+                    </ConfirmButton>
+                  </form>
+                )}
                 {claim.refund?.status !== "SUCCEEDED" && claim.refund?.status !== "FAILED" && (
                   <form action={refundReturn}>
                     <input type="hidden" name="return_id" value={claim.id} />

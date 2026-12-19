@@ -10,13 +10,12 @@ from flask_jwt_extended import (
     get_jwt,
     jwt_required,
 )
-from flask_limiter.util import get_remote_address
 from werkzeug.exceptions import Unauthorized
 
 from app.api.v1.schemas.auth import LoginRequest, RegisterRequest
 from app.api.v1.support import body, container, current_user_id
 from app.application.services.auth_service import Identity
-from app.core.security.extensions import limiter
+from app.core.security.extensions import client_address, limiter
 
 auth_blueprint = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -32,11 +31,11 @@ def _tokens(identity: Identity) -> dict[str, str]:
 
 
 def _account_key() -> str:
-    """Throttle per account: the storefront server forwards every shopper from one IP."""
+    """Per account: many addresses guessing one password are slowed down too."""
 
     payload = request.get_json(silent=True)
     email = payload.get("email") if isinstance(payload, dict) else None
-    return str(email).lower()[:254] if email else get_remote_address()
+    return "account:" + str(email).lower()[:254] if email else client_address()
 
 
 def _revoke_current() -> None:
@@ -47,6 +46,7 @@ def _revoke_current() -> None:
 
 @auth_blueprint.post("/register")
 @limiter.limit("5 per minute", key_func=_account_key)
+@limiter.limit("20 per hour")  # per visitor: one address creating many accounts
 def register() -> ResponseReturnValue:
     data = body(RegisterRequest)
     identity = container().auth_service.register_customer(
@@ -57,6 +57,7 @@ def register() -> ResponseReturnValue:
 
 @auth_blueprint.post("/login")
 @limiter.limit("10 per minute", key_func=_account_key)
+@limiter.limit("30 per minute")  # per visitor: one address trying many accounts
 def login() -> ResponseReturnValue:
     data = body(LoginRequest)
     return _tokens(

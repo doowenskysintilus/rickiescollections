@@ -247,6 +247,8 @@ class SqlCatalogRepository:
                 ProductVariant.name,
                 ProductVariant.texture,
                 ProductVariant.color,
+                ProductVariant.sku,  # a shopper may type the code from a label or a receipt
+                ProductVariant.gtin,
             ).where(ProductVariant.is_active, ProductVariant.deleted_at.is_(None))
         ):
             models.setdefault(product_id, []).extend(t for t in texts if t)
@@ -279,6 +281,14 @@ class SqlCatalogRepository:
 
     def published_by_ids(self, ids: list[int]) -> list[Product]:
         return list(self._session.scalars(self._published().where(Product.id.in_(ids))))
+
+    def published_by_code(self, codes: set[str]) -> list[Product]:
+        """Products with an active model whose barcode or SKU is one of these codes."""
+
+        model = ProductVariant.is_active & ProductVariant.deleted_at.is_(None)
+        code = ProductVariant.gtin.in_(codes) | ProductVariant.sku.in_(codes)
+        query = self._published().where(Product.variants.any(model & code))
+        return list(self._session.scalars(query))
 
     def published_image_vectors(self) -> list[tuple[int, bytes]]:
         rows = self._session.execute(

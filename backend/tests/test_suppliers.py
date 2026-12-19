@@ -521,6 +521,8 @@ class FakeStripe:
     def __init__(self) -> None:
         self.refunds: list[dict] = []
         self.posts = 0
+        self.answers = ["succeeded"]  # status of each refund made, the last one repeats
+        self.keys: list[str] = []
 
     def __call__(self, method: str, url: str, headers: dict, body: bytes | None):
         path = urlsplit(url).path
@@ -533,9 +535,10 @@ class FakeStripe:
             self.posts += 1
             form = {k: v[0] for k, v in parse_qs(body.decode()).items()}
             assert headers["Idempotency-Key"].startswith("return-refund-")
+            self.keys.append(headers["Idempotency-Key"])
             row = {
-                "id": "re_1",
-                "status": "succeeded",
+                "id": f"re_{self.posts}",
+                "status": self.answers[min(self.posts, len(self.answers)) - 1],
                 "metadata": {"return_request": form["metadata[return_request]"]},
             }
             self.refunds.append(row)
@@ -603,6 +606,33 @@ def test_a_refund_lost_on_the_way_is_found_not_made_twice(jewelry, mynsu):
     assert stripe.posts == 0
 
 
+def test_a_refund_refused_by_stripe_can_be_made_again(jewelry, mynsu):
+    order = make_order(jewelry, published_ring(jewelry))
+    with jewelry.container.database.session() as session:
+        payment = session.query(Payment).filter_by(order_id=order).one()
+        payment.provider, payment.provider_payment_id = "stripe", "cs_1"
+    stripe = jewelry.container.checkout_service.gateway.transport = FakeStripe()
+    stripe.answers = ["failed", "succeeded"]
+    login = {"email": "rc-1@example.com", "password": PASSWORD}
+    token = jewelry.client.post("/api/v1/auth/login", json=login).json["access_token"]
+    customer = {"Authorization": f"Bearer {token}"}
+    view = jewelry.client.get("/api/v1/account/orders/RC-1", headers=customer).json
+    claim = {"order_item_id": view["items"][0]["id"], "reason": "DEFECT"}
+    jewelry.client.post("/api/v1/account/orders/RC-1/returns", json=claim, headers=customer)
+    [request] = jewelry.get("/returns")["items"]
+    review = f"/returns/{request['id']}"
+    jewelry.call("PATCH", review, {"status": "APPROVED", "resolution": "REFUND"}, 204)
+    assert jewelry.get("/returns")["items"][0]["refund"]["status"] == "FAILED"
+
+    # A new attempt, under a new key: the refused one is not mistaken for a refund made.
+    assert jewelry.call("POST", f"{review}/refund")["status"] == "SUCCEEDED"
+    assert stripe.keys == [f"return-refund-{request['id']}", f"return-refund-{request['id']}-2"]
+    assert jewelry.call("POST", f"{review}/refund")["status"] == "SUCCEEDED"
+    assert stripe.posts == 2  # never a third
+    with jewelry.container.database.session() as session:
+        assert session.get(Payment, payment.id).status is PaymentStatus.REFUNDED
+
+
 # -- CJdropshipping (answers mocked, no real order) --------------------------------------------
 
 
@@ -615,6 +645,28 @@ class FakeCj:
             "data": {"orderId": "CJ-77", "orderNumber": "RC-1-S1"},
         }
         self.detail = {"orderId": "CJ-77", "orderStatus": "UNPAID", "trackNumber": None}
+        # As in the documented examples (product.html 2.1 and 3.2).
+        self.variants = {
+            "CJ-SKU-1": [
+                {
+                    "vid": "V-1",
+                    "pid": "P-1",
+                    "variantSku": "CJ-SKU-1",
+                    "variantKey": "Black",
+                    "variantSellPrice": 3.5,
+                }
+            ],
+            "CJ-SKU-2": [
+                {"vid": "V-2", "pid": "P-1", "variantSku": "CJ-SKU-2", "variantSellPrice": 4}
+            ],
+        }
+        self.stock = {
+            "CJ-SKU-1": [
+                {"countryCode": "CN", "areaEn": "China Warehouse", "totalInventoryNum": 900},
+                {"countryCode": "US", "areaEn": "US Warehouse", "totalInventoryNum": 36},
+            ],
+            "CJ-SKU-2": [{"countryCode": "CN", "totalInventoryNum": 50}],
+        }
 
     def __call__(self, method, url, body, headers=None):
         payload = json.loads(body) if body else None
@@ -635,13 +687,20 @@ class FakeCj:
             return 200, json.dumps(self.create).encode()
         if path == "/shopping/order/getOrderDetail":
             return 200, json.dumps({"result": True, "code": 200, "data": self.detail}).encode()
+        query = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+        if path in ("/product/variant/query", "/product/stock/queryBySku"):
+            sku = query.get("variantSku") or query.get("sku")
+            table = self.variants if path == "/product/variant/query" else self.stock
+            if sku not in table:
+                return 200, json.dumps({"result": False, "code": 1602001, "data": None}).encode()
+            return 200, json.dumps({"result": True, "code": 200, "data": table[sku]}).encode()
         return 404, b"{}"
 
 
 def cj(fake, key="CJ-KEY", **options):
     from app.infrastructure.suppliers.cjdropshipping import CjDropshippingAdapter
 
-    settings = {"from_country": "US", "logistic_name": "USPS+"} | options
+    settings = {"from_country": "US", "logistic_name": "USPS+", "pause": lambda _: None} | options
     return CjDropshippingAdapter({"api_key": key}, transport=fake, **settings)
 
 
@@ -703,3 +762,28 @@ def test_cj_never_guesses_after_a_lost_answer_or_a_refusal():
         cj(fake, key="WRONG").authenticate()
     with pytest.raises(ValueError):
         cj(fake, base_url="http://developers.cjdropshipping.com/api2.0/v1")
+
+
+def test_cj_reads_the_price_and_the_ship_from_warehouse_stock_of_known_skus():
+    fake = FakeCj()
+    adapter = cj(fake)
+    with pytest.raises(SupplierRejected):
+        adapter.get_products()  # nothing entered yet: the catalog is not read whole
+    usd = (Decimal("3.00"), "USD")
+    adapter.known = {
+        "CJ-SKU-1": ("Perruque CJ noire", {"origin": "file"}, *usd),
+        "CJ-SKU-2": ("Perruque CJ brune", {}, *usd),
+        "CJ-GONE": ("Retirée chez CJ", {}, *usd),
+    }
+    assert adapter.partial  # a batch per run: the others are not out of stock
+    items = {item.sku: item for item in adapter.get_products()}
+    assert not items["CJ-GONE"].in_stock and items["CJ-GONE"].stock_quantity == 0
+    one = items["CJ-SKU-1"]
+    assert (one.cost, one.currency, one.stock_quantity) == (Decimal("3.50"), "USD", 36)
+    assert one.title == "Perruque CJ noire" and one.specifications["origin"] == "file"
+    assert one.specifications["cj_vid"] == "V-1"
+    assert items["CJ-SKU-2"].stock_quantity == 0 and not items["CJ-SKU-2"].in_stock  # CN only
+
+    fake.variants["CJ-SKU-1"][0]["variantSellPrice"] = "?"
+    with pytest.raises(SupplierUnavailable):
+        adapter.get_products()  # every SKU or nothing

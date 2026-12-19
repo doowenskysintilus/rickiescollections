@@ -64,6 +64,9 @@ services:
         sync: false
       - key: CRON_TOKEN
         generateValue: true
+      # The same value goes into STOREFRONT_KEY on Vercel.
+      - key: STOREFRONT_KEY
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_WEBHOOK_SECRET

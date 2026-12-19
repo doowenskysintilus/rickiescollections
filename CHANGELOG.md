@@ -1,4 +1,22 @@
-# Changelog
+﻿# Changelog
+
+## 0.25.0
+
+- Recherche par SKU et par code-barres : la barre de recherche trouve un article par son SKU ou
+  son EAN/UPC, et la recherche par photo lit d'abord le code-barres de l'image (EAN, UPC, Code 128,
+  QR…, lecteur zxing-cpp sur le serveur) avant de comparer les ressemblances. Une étiquette UPC-A
+  retrouve le même code enregistré en EAN-13. La photo envoyée passe de 640 à 1600 px.
+- *Scanner avec la caméra* : la caméra s'ouvre comme viseur, rien n'est pris ni envoyé avant que
+  le client appuie sur *Capturer* ; l'image capturée est analysée comme une image choisie (code-barres
+  d'abord, puis ressemblance). Un code-barres qui désigne un seul article ouvre sa fiche.
+- Limite de requêtes par visiteur sur toute l'API (`RATE_LIMIT_DEFAULTS`, 300 par minute et par
+  route par défaut), plus une limite par adresse sur la connexion et l'inscription. Le site
+  transmet l'adresse du visiteur avec une clé partagée (`STOREFRONT_KEY`, la même des deux côtés,
+  obligatoire en production) ; sans la clé, l'adresse transmise est ignorée.
+- Un remboursement refusé par Stripe peut être refait (*Rembourser à nouveau*), sous une nouvelle
+  clé ; un remboursement réussi ne l'est jamais deux fois.
+- CJdropshipping : la synchronisation lit le prix et le stock de l'entrepôt d'expédition des SKU
+  déjà importés.
 
 ## 0.24.0
 

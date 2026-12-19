@@ -2,10 +2,14 @@ import type { PublicBundle } from "@/types/bundles";
 import type { Brand, Category, Product, ProductPage } from "@/types/catalog";
 
 import { API_URL } from "@/lib/env";
+import { visitorHeaders } from "@/lib/visitor";
 // Server-side only: the browser never calls the API directly from these pages.
 
 async function get<T>(path: string): Promise<T | null> {
-  const response = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: await visitorHeaders(),
+    cache: "no-store",
+  });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`API ${response.status} sur ${path}`);
   return (await response.json()) as T;

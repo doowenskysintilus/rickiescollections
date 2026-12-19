@@ -1,9 +1,9 @@
-# CJdropshipping
+﻿# CJdropshipping
 
 **État : connecteur écrit et testé avec des réponses simulées. Aucun appel réel n'a été fait.** Le
 tableau de bord n'affiche « Connexion vérifiée » qu'après un test réussi avec votre clé.
 
-Source : <https://developers.cjdropshipping.com/en/api/api2/> (pages *auth* et *shopping*), lue le
+Source : <https://developers.cjdropshipping.com/en/api/api2/> (pages *auth*, *shopping* et *product*), lue le
 2026-12-19.
 
 ## Ce que l'API documente
@@ -28,9 +28,13 @@ Source : <https://developers.cjdropshipping.com/en/api/api2/> (pages *auth* et *
   recherche, une commande non trouvée n'est jamais déclarée absente.
 - **Suivi** : la synchronisation lit l'état et le numéro de suivi, et les courriels de colis partent
   comme pour les autres fournisseurs.
-- **Catalogue** : il est trop grand pour être lu en entier, et les champs de stock diffèrent d'une
-  page de la documentation à l'autre. Entrez les produits CJ par *Importer un fichier de prix*, avec
-  le SKU de variante CJ comme référence.
+- **Catalogue** : il est trop grand pour être lu en entier. Entrez d'abord les produits CJ par
+  *Importer un fichier de prix*, avec le SKU de variante CJ comme référence. Ensuite, la
+  synchronisation lit chez CJ, pour ces SKU seulement, le prix (en USD) et le stock de l'entrepôt
+  d'expédition (`CJ_FROM_COUNTRY`). CJ n'accepte qu'une requête par seconde au niveau de compte le
+  plus bas : chaque synchronisation lit 15 SKU, ceux lus il y a le plus longtemps. Avec la
+  synchronisation horaire, 100 SKU sont tous relus en 7 heures environ. Un SKU retiré par CJ passe
+  en rupture.
 
 ## Configuration
 

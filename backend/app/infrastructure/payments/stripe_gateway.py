@@ -170,11 +170,14 @@ class StripeGateway:
         return RefundResult(str(data["id"]), str(data.get("status") or ""))
 
     def find_refund(self, payment_intent: str, return_id: int) -> RefundResult | None:
-        """The refund already made for this return request, if any (checked before a retry)."""
+        """The refund under way or made for this return request, if any (checked before each
+        attempt). A failed or cancelled one does not count: a new attempt may follow it."""
 
         query = urllib.parse.urlencode({"payment_intent": payment_intent, "limit": "100"})
         data = self._request("GET", f"/v1/refunds?{query}")
         for row in data.get("data") or []:
+            if row.get("status") in ("failed", "canceled"):
+                continue
             if (row.get("metadata") or {}).get("return_request") == str(return_id):
                 return RefundResult(str(row["id"]), str(row.get("status") or ""))
         return None

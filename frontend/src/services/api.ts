@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import { ACCESS, API_URL, CART } from "@/lib/cookies";
+import { visitorHeaders } from "@/lib/visitor";
 
 export interface ApiResult<T> {
   ok: boolean;
@@ -15,7 +16,7 @@ export async function api<T = unknown>(
   { method = "GET", body }: { method?: string; body?: unknown } = {},
 ): Promise<ApiResult<T>> {
   const jar = await cookies();
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = await visitorHeaders();
   const access = jar.get(ACCESS)?.value;
   const cart = jar.get(CART)?.value;
   if (access) headers.Authorization = `Bearer ${access}`;

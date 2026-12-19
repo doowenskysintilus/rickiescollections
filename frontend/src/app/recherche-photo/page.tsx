@@ -5,18 +5,19 @@ import { PageHeader } from "@/components/layout/page-header";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 
 export const metadata: Metadata = {
-  title: "Recherche par photo",
-  description: "Retrouvez un article de la boutique à partir d’une photo.",
+  title: "Recherche par photo ou code-barres",
+  description:
+    "Retrouvez un article de la boutique en scannant son code-barres ou à partir d’une photo.",
 };
 
 export default async function PhotoSearchPage({ searchParams }: { searchParams: SearchParams }) {
   const currency = toCurrency((await readParams(searchParams)).currency);
   return (
     <>
-      <PageHeader title="Recherche par photo">
+      <PageHeader title="Photo ou code-barres">
         <p className="max-w-prose text-muted">
-          Un bijou ou une coiffure vous plaît ? Montrez-nous une photo, nous cherchons ce qui lui
-          ressemble dans la boutique.
+          Scannez le code-barres d’un article avec la caméra, ou montrez-nous une photo : nous
+          cherchons ce qui lui ressemble dans la boutique.
         </p>
       </PageHeader>
       <PhotoSearch currency={currency} />

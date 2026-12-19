@@ -54,6 +54,11 @@ export const CameraIcon = (p: Props) => (
     <circle cx="12" cy="13" r="3.25" />
   </Icon>
 );
+export const ScanIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6" />
+  </Icon>
+);
 export const ImageIcon = (p: Props) => (
   <Icon {...p}>
     <path d="M4 5h16v14H4V5Z" />

@@ -12,6 +12,7 @@ import {
   REFRESH,
   type Tokens,
 } from "@/lib/cookies";
+import { visitorHeaders } from "@/lib/visitor";
 import { api } from "@/services/api";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
@@ -23,6 +24,7 @@ async function openSession(tokens: Tokens) {
   // Attach a guest cart to the account right away.
   await fetch(`${API_URL}/cart`, {
     headers: {
+      ...(await visitorHeaders()),
       Authorization: `Bearer ${tokens.access_token}`,
       "X-Cart-Token": jar.get(CART)?.value ?? "",
     },
@@ -62,7 +64,7 @@ export async function logout() {
     if (token) {
       await fetch(`${API_URL}/auth/logout`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { ...(await visitorHeaders()), Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
     }

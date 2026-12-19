@@ -85,6 +85,8 @@ Les adresses `/media/…` du site continuent de fonctionner : l'API redirige ver
    - `API_URL` = `https://VOTRE-API.onrender.com/api/v1`
    - `STORE_DOMAIN` = votre domaine, sans `https://` (exemple : `votre-domaine.com`)
    - `COOKIE_SECURE` = `true`
+   - `STOREFRONT_KEY` = la même valeur que `STOREFRONT_KEY` sur Render (32 caractères ou plus,
+     tirés au hasard). Elle permet de limiter chaque visiteur séparément. Ne la montrez à personne.
 3. Sans ces variables, le serveur refuse de démarrer en production (voulu).
 
 ## 5. Tâches planifiées (Cloudflare Worker)

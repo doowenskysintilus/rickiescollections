@@ -111,6 +111,12 @@ class SupplierSyncService:
             adapter = self._access.adapter(uow, supplier)
             if adapter is not None:
                 adapter.brands = self._brands(uow, supplier_id)
+                rows = uow.find(SupplierProduct, supplier_id=supplier_id)
+                rows.sort(key=lambda p: (p.last_synced_at is not None, p.last_synced_at or 0))
+                adapter.known = {
+                    p.supplier_sku: (p.title, dict(p.specifications or {}), p.cost, p.currency)
+                    for p in rows
+                }
         try:
             if adapter is None:
                 raise SupplierError("This supplier has no API integration: manual mode.")
@@ -123,7 +129,8 @@ class SupplierSyncService:
             raise ApplicationError("supplier_error", str(exc), status_code=502) from exc
 
         with self._uow() as uow:
-            changed, withdrawn = self._store(uow, supplier_id, items, complete=True)
+            complete = not (adapter and adapter.partial)
+            changed, withdrawn = self._store(uow, supplier_id, items, complete=complete)
             supplier = self._access.require(uow, supplier_id)
             supplier.last_sync_at = utcnow()
             supplier.last_sync_error = None

@@ -18,11 +18,17 @@ export default function ReturnsPage() {
           "Faire une demande",
           <ul key="f">
             <li>
-              Ouvrez <Link href="/compte/commandes" className="lien">Mes commandes</Link>, puis la
-              commande concernée.
+              Ouvrez{" "}
+              <Link href="/compte/commandes" className="lien">
+                Mes commandes
+              </Link>
+              , puis la commande concernée.
             </li>
             <li>Sous l’article, choisissez « Signaler un problème ».</li>
-            <li>Indiquez le motif : défaut, dommage au transport, mauvais article, colis non reçu ou changement d’avis.</li>
+            <li>
+              Indiquez le motif : défaut, dommage au transport, mauvais article, colis non reçu ou
+              changement d’avis.
+            </li>
             <li>La réponse apparaît sur la commande : remboursement, remplacement ou refus.</li>
           </ul>,
         ],
@@ -35,8 +41,8 @@ export default function ReturnsPage() {
               <Fact value={COMPANY.refundDays} label="nombre de" /> jours.
             </p>
             <p>
-              Les conditions peuvent varier selon le fournisseur qui a expédié l’article. Vos
-              droits légaux en cas de défaut demeurent.
+              Les conditions peuvent varier selon le fournisseur qui a expédié l’article. Vos droits
+              légaux en cas de défaut demeurent.
             </p>
           </>,
         ],
@@ -45,8 +51,8 @@ export default function ReturnsPage() {
           <p key="e">
             Pour un changement d’avis : article non porté, non lavé, non coupé, dans son emballage.
             Pour des raisons d’hygiène, les articles à exclure sont :{" "}
-            <Fact value="" label="liste des articles non repris" />. Frais de retour :{" "}
-            <Fact value="" label="qui les paie" />.
+            <Fact value={COMPANY.finalSale} label="liste des articles non repris" />. Frais de
+            retour : <Fact value={COMPANY.returnShipping} label="qui les paie" />.
           </p>,
         ],
       ]}

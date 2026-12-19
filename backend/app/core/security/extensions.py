@@ -1,8 +1,10 @@
 """Flask security extension configuration."""
 
+import hmac
+import ipaddress
 from datetime import timedelta
 
-from flask import Flask
+from flask import Flask, current_app, request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
@@ -10,8 +12,26 @@ from flask_limiter.util import get_remote_address
 
 from app.core.config.settings import Settings
 
+STOREFRONT_KEY_HEADER = "X-Storefront-Key"
+CLIENT_IP_HEADER = "X-Client-IP"
+
+
+def client_address() -> str:
+    """The visitor's address. Shoppers reach the API through the storefront server, which
+    forwards their address; it is believed only with the storefront's secret key."""
+
+    key = str(current_app.config.get("STOREFRONT_KEY") or "")
+    sent = request.headers.get(STOREFRONT_KEY_HEADER, "")
+    if key and sent and hmac.compare_digest(sent.encode(), key.encode()):
+        try:
+            return str(ipaddress.ip_address(request.headers.get(CLIENT_IP_HEADER, "").strip()))
+        except ValueError:
+            pass
+    return get_remote_address()
+
+
 jwt = JWTManager()
-limiter = Limiter(key_func=get_remote_address, headers_enabled=True)
+limiter = Limiter(key_func=client_address, headers_enabled=True)
 
 
 def configure_security_extensions(app: Flask, settings: Settings) -> None:
@@ -30,6 +50,9 @@ def configure_security_extensions(app: Flask, settings: Settings) -> None:
         RATELIMIT_ENABLED=settings.rate_limit_enabled,
         RATELIMIT_STORAGE_URI=settings.redis_url.get_secret_value(),
         RATELIMIT_STRATEGY="fixed-window",
+        # Every route, per visitor, unless it is exempt or has its own limit.
+        RATELIMIT_DEFAULT=settings.rate_limit_defaults,
+        STOREFRONT_KEY=settings.storefront_key.get_secret_value(),
     )
     jwt.init_app(app)
     limiter.init_app(app)

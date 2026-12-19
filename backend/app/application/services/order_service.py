@@ -30,8 +30,8 @@ from app.infrastructure.persistence.models.fulfillment import (
 from app.infrastructure.persistence.models.payments import Payment, Refund
 from app.infrastructure.persistence.models.suppliers import SupplierReturnPolicy
 
-# shortcut: a refund Stripe reports as failed is not re-attempted here; redo it from the
-# Stripe Dashboard. Pending refunds are brought up to date by the "Vérifier" button.
+# A refund Stripe reports as failed can be attempted again, under a new key. Pending refunds
+# are brought up to date by the "Vérifier" button.
 _REFUND_STATUS = {
     "succeeded": RefundStatus.SUCCEEDED,
     "failed": RefundStatus.FAILED,
@@ -39,8 +39,12 @@ _REFUND_STATUS = {
 }
 
 
-def _refund_key(return_id: int) -> str:
-    return f"return-refund-{return_id}"
+def _refund_key(return_id: int, attempt: int = 1) -> str:
+    return f"return-refund-{return_id}" + (f"-{attempt}" if attempt > 1 else "")
+
+
+def _attempts(uow: UnitOfWork, return_id: int) -> list[Refund]:
+    return sorted(uow.find(Refund, reason=f"return {return_id}"), key=lambda r: r.id)
 
 
 _DAYS = {
@@ -210,9 +214,9 @@ class OrderService:
             claim = uow.get(ReturnRequest, return_id)
             if not claim or claim.resolution is not ReturnResolution.REFUND:
                 raise NotFoundError("Refund", str(return_id))
-            key = _refund_key(return_id)
-            found = uow.find(Refund, idempotency_key=key)
-            if found and found[0].status is RefundStatus.SUCCEEDED:
+            attempts = _attempts(uow, return_id)
+            latest = attempts[-1] if attempts else None
+            if latest and latest.status is RefundStatus.SUCCEEDED:
                 return RefundStatus.SUCCEEDED.value
             item = uow.get(OrderItem, claim.order_item_id)
             payments = [
@@ -226,9 +230,9 @@ class OrderService:
                     "no_payment", "No Stripe payment to refund for this order.", status_code=409
                 )
             payment = payments[0]
-            if found:
-                refund = found[0]
-            else:
+            if latest and latest.status is RefundStatus.PENDING:
+                refund = latest
+            else:  # the first attempt, or a new one after Stripe refused the last
                 amount = item.unit_price * item.quantity
                 refunded = sum(
                     (r.amount for r in payment.refunds if r.status is not RefundStatus.FAILED),
@@ -242,7 +246,7 @@ class OrderService:
                     )
                 refund = Refund(
                     payment_id=payment.id,
-                    idempotency_key=key,
+                    idempotency_key=_refund_key(return_id, len(attempts) + 1),
                     amount=amount,
                     reason=f"return {return_id}",
                     requested_by_user_id=actor_id,
@@ -250,7 +254,11 @@ class OrderService:
                 uow.add(refund)
                 uow.flush()
                 audit.record(uow, actor_id, "refund.requested", "refund", refund.id)
-            refund_id, session_id = refund.id, payment.provider_payment_id
+            refund_id, session_id, key = (
+                refund.id,
+                payment.provider_payment_id,
+                refund.idempotency_key,
+            )
             cents = int((refund.amount * 100).to_integral_value())
 
         # The PENDING row is committed first: whatever Stripe answers, the attempt is on record.
@@ -288,8 +296,9 @@ class OrderService:
 
     @staticmethod
     def _refund_view(uow: UnitOfWork, return_id: int) -> dict[str, str] | None:
-        found = uow.find(Refund, idempotency_key=_refund_key(return_id))
-        return {"status": found[0].status.value, "amount": str(found[0].amount)} if found else None
+        attempts = _attempts(uow, return_id)
+        last = attempts[-1] if attempts else None
+        return {"status": last.status.value, "amount": str(last.amount)} if last else None
 
     def _decide(self, return_id: int, data: ReturnReview, actor_id: int) -> None:
         with self._uow() as uow:

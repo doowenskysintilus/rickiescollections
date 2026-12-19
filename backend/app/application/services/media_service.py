@@ -30,7 +30,7 @@ VIDEO_LIMIT = 50 * 1024 * 1024
 MAX_PER_PRODUCT = 20
 MEDIA_URL_PREFIX = "/media/"
 # Suppliers whose catalog synchronisation writes the stock: a typed value would be overwritten.
-SYNCED_ADAPTERS = frozenset({"mynsu", "cosmeticwholesale", "dropfragrance"})
+SYNCED_ADAPTERS = frozenset({"mynsu", "cosmeticwholesale", "dropfragrance", "cjdropshipping"})
 
 
 def sniff(head: bytes) -> tuple[str, str] | None:

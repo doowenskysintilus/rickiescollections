@@ -1,5 +1,5 @@
 """CJdropshipping API 2.0, written from https://developers.cjdropshipping.com/en/api/api2/
-(auth.html and shopping.html) read on 2026-12-19.
+(auth.html, shopping.html and product.html) read on 2026-12-19.
 
 * Authentication: POST /authentication/getAccessToken with the account's API key, then the
   header CJ-Access-Token. A token lasts 180 days; asking again within 24 h returns the same one.
@@ -10,20 +10,27 @@
 * Status and tracking: GET /shopping/order/getOrderDetail?orderId=, which also accepts a
   "custom order id"; whether that is our orderNumber is not stated, so a reference not found
   is never taken as proof that the order does not exist.
-* The catalog is too large to read whole and stock fields differ between endpoints: CJ
-  products are entered from a price file (Admin > Fournisseurs > Importer un fichier).
+* Catalog: too large to read whole. Products are first entered from a price file, with the
+  CJ variant SKU; the synchronisation then reads, for those SKUs only, the price
+  (GET /product/variant/query?variantSku=, variantSellPrice in USD) and the stock of the
+  ship-from warehouse (GET /product/stock/queryBySku?sku=, rows per countryCode), a batch of
+  the least recently read SKUs per run: at one request per second, a whole catalog would not
+  fit in one web request. An SKU CJ no longer lists (1602001, 1602002) goes out of stock.
 * Errors come back with HTTP 200 and a non-true `result`, and a `code` such as 1600001
   (authentication) or 1600200 (too many requests).
 """
 
 import json
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from app.application.interfaces.supplier_adapter import (
     Capability,
+    CatalogItem,
     MissingCredentials,
     OrderOutcomeUnknown,
     OrderRequest,
@@ -44,14 +51,20 @@ SHIPPED = frozenset({"SHIPPED", "DELIVERED"})
 GONE = frozenset({"CANCELLED", "TRASH"})
 # Answers that saved nothing: authentication, parameters, rate limit, balance.
 FINAL_CODES = frozenset({1600001, 1600100, 1600200, 1600300, 1603003, 1604000})
+DELISTED = frozenset({1602001, 1602002})  # product not found, removed from shelves
+BATCH = 15  # two calls each at one request per second: about 35 s, under the 60 s timeout
 
 
 class CjDropshippingAdapter(SupplierAdapter):
     key = "cjdropshipping"
+    partial = True
     credential_names = ("api_key",)
     capabilities = frozenset(
         {
             Capability.AUTHENTICATE,
+            Capability.PRODUCTS,
+            Capability.PRICES,
+            Capability.INVENTORY,
             Capability.CREATE_ORDER,
             Capability.FIND_ORDER,
             Capability.ORDER_STATUS,
@@ -68,6 +81,7 @@ class CjDropshippingAdapter(SupplierAdapter):
         from_country: str = "",
         logistic_name: str = "",
         sandbox: bool = False,
+        pause: Callable[[float], None] = time.sleep,
     ) -> None:
         if not base_url.startswith("https://"):
             raise ValueError("The CJdropshipping base URL must use https.")
@@ -78,6 +92,7 @@ class CjDropshippingAdapter(SupplierAdapter):
         self._logistic = logistic_name
         self._sandbox = sandbox
         self._token = ""
+        self._pause = pause
 
     # -- HTTP ---------------------------------------------------------------
 
@@ -112,15 +127,96 @@ class CjDropshippingAdapter(SupplierAdapter):
             self._token = str(token)
         return self._token
 
-    def _get(self, path: str) -> dict[str, Any]:
+    def _get(self, path: str) -> Any:
         token = self._login()
         try:
             data = self._send("GET", path, None, token)
         except ConnectionError as error:
             raise SupplierUnavailable(f"cjdropshipping: {error}") from None
-        if data.get("result") is not True or not isinstance(data.get("data"), dict):
+        if data.get("result") is not True or data.get("data") is None:
             raise _refusal(data)
-        return dict(data["data"])
+        return data["data"]
+
+    # -- catalog ---------------------------------------------------------------
+
+    def get_products(self) -> list[CatalogItem]:
+        """One batch, all of it or nothing; the SKUs not in the batch keep their last values."""
+
+        if not self.known:
+            raise SupplierRejected(
+                "cjdropshipping: aucun produit à lire. Importez d'abord un fichier de prix avec "
+                "les SKU de variante CJ."
+            )
+        if not self._from:
+            raise SupplierRejected("cjdropshipping: CJ_FROM_COUNTRY doit être renseigné.")
+        items = []
+        for sku, (title, specifications, cost, currency) in list(self.known.items())[:BATCH]:
+            try:
+                variants = self._paced(f"/product/variant/query?{urlencode({'variantSku': sku})}")
+                rows = self._paced(f"/product/stock/queryBySku?{urlencode({'sku': sku})}")
+            except SupplierRejected as error:
+                if not any(str(code) in str(error) for code in DELISTED):
+                    raise
+                items.append(
+                    CatalogItem(
+                        sku=sku,
+                        product_id=sku,
+                        title=title,
+                        option_label="",
+                        cost=cost or Decimal("0.00"),  # out of stock: never sold at it
+                        currency=currency or "USD",
+                        in_stock=False,
+                        stock_quantity=0,
+                        specifications={**specifications, "cj_status": "retiré par CJ"},
+                    )
+                )
+                continue
+            items.append(self._item(sku, title, specifications, variants, rows))
+        return items
+
+    def _paced(self, path: str) -> Any:
+        self._pause(1.05)  # one request per second at the lowest account level
+        return self._get(path)
+
+    def _item(
+        self,
+        sku: str,
+        title: str,
+        specifications: Mapping[str, str],
+        variants: Any,
+        rows: Any,
+    ) -> CatalogItem:
+        variant = next(
+            (v for v in variants or [] if isinstance(v, dict) and v.get("variantSku") == sku), None
+        )
+        try:
+            if variant is None or not isinstance(rows, list):
+                raise TypeError
+            cost = Decimal(str(variant["variantSellPrice"])).quantize(Decimal("0.01"))
+            stock = sum(
+                int(row.get("totalInventoryNum") or 0)
+                for row in rows
+                if isinstance(row, dict) and str(row.get("countryCode")) == self._from
+            )
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            raise SupplierUnavailable(f"cjdropshipping: unexpected data for {sku}.") from None
+        if cost <= 0 or stock < 0:
+            raise SupplierUnavailable(f"cjdropshipping: unusable price or stock for {sku}.")
+        return CatalogItem(
+            sku=sku,
+            product_id=str(variant.get("pid") or sku),
+            title=title,  # the one typed with the price file, not CJ's long variant name
+            option_label=str(variant.get("variantKey") or "")[:100],
+            cost=cost,
+            currency="USD",
+            in_stock=stock > 0,
+            stock_quantity=stock,
+            specifications={
+                **specifications,
+                "cj_vid": str(variant.get("vid") or ""),
+                "warehouse": self._from,
+            },
+        )
 
     # -- connection and orders ------------------------------------------------
 
@@ -213,7 +309,10 @@ class CjDropshippingAdapter(SupplierAdapter):
         )
 
     def _detail(self, order_id: str) -> dict[str, Any]:
-        return self._get(f"/shopping/order/getOrderDetail?orderId={quote(order_id, safe='')}")
+        data = self._get(f"/shopping/order/getOrderDetail?orderId={quote(order_id, safe='')}")
+        if not isinstance(data, dict):
+            raise SupplierUnavailable("cjdropshipping: unexpected order data.")
+        return data
 
 
 def _message(data: Mapping[str, Any]) -> str:

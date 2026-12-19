@@ -1,14 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import {
-  ACCESS,
-  ACCESS_OPTIONS,
-  API_URL,
-  LONG_OPTIONS,
-  REFRESH,
-  type Tokens,
-} from "@/lib/cookies";
+import { ACCESS, ACCESS_OPTIONS, API_URL, LONG_OPTIONS, REFRESH, type Tokens } from "@/lib/cookies";
 import { REFERRAL, REFERRAL_MAX_AGE, STORE_DOMAIN, sellerSlugFromHost } from "@/lib/seller";
+import { forwardedFor } from "@/lib/visitor";
 
 export async function proxy(request: NextRequest) {
   const response = await renewSession(request);
@@ -24,7 +18,7 @@ async function renewSession(request: NextRequest): Promise<NextResponse> {
 
   const renewed = await fetch(`${API_URL}/auth/refresh`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${refresh}` },
+    headers: { Authorization: `Bearer ${refresh}`, ...forwardedFor(request.headers) },
     cache: "no-store",
   }).catch(() => null);
   if (!renewed?.ok) return NextResponse.next();
@@ -42,7 +36,10 @@ async function renewSession(request: NextRequest): Promise<NextResponse> {
 async function rememberSeller(request: NextRequest, response: NextResponse) {
   const slug = sellerSlugFromHost(request.headers.get("host"));
   if (!slug || request.cookies.get(REFERRAL)?.value === slug) return;
-  const known = await fetch(`${API_URL}/sellers/${slug}`, { cache: "no-store" }).catch(() => null);
+  const known = await fetch(`${API_URL}/sellers/${slug}`, {
+    headers: forwardedFor(request.headers),
+    cache: "no-store",
+  }).catch(() => null);
   if (!known?.ok) return;
 
   const root = STORE_DOMAIN.split(":")[0];

@@ -10,6 +10,7 @@ from app.application.services.media_service import IMAGE_LIMIT, MEDIA_URL_PREFIX
 from app.core.exceptions.errors import ApplicationError
 from app.infrastructure.persistence.models.catalog import ProductImage
 from app.infrastructure.storage.media_store import MediaStore
+from app.infrastructure.vision.barcode import code_forms, read_codes
 from app.infrastructure.vision.encoder import ImageEncoder, similarities
 from app.infrastructure.vision.remote_image import fetch_image
 
@@ -35,7 +36,14 @@ class PhotoSearchService:
 
     def search(self, content: bytes, currency: str) -> dict[str, object]:
         found = sniff(content[:16])
-        vector = self._encoder.embed(content) if found and found[0] == "IMAGE" else None
+        picture = bool(found and found[0] == "IMAGE")
+        # A readable barcode names the article: no need to compare looks.
+        codes = read_codes(content) if picture else []
+        if codes:
+            found_by_code = self.by_codes(codes, currency)
+            if found_by_code["items"]:
+                return found_by_code
+        vector = self._encoder.embed(content) if picture else None
         if vector is None:
             raise ApplicationError(
                 "unsupported_photo", "Use a JPEG, PNG or WebP photo.", status_code=415
@@ -51,7 +59,16 @@ class PhotoSearchService:
                     best[product_id] = max(score, best.get(product_id, 0.0))
             ranked = sorted(best, key=lambda i: best[i], reverse=True)[:MAX_RESULTS]
             products = {p.id: p for p in uow.catalog.published_by_ids(ranked)}
-            return {"items": [product_view(uow, products[i], currency) for i in ranked]}
+            items = [product_view(uow, products[i], currency) for i in ranked]
+            return {"items": items, "barcode": None}
+
+    def by_codes(self, codes: list[str], currency: str) -> dict[str, object]:
+        """Articles whose barcode or SKU is one of the codes read, by the camera or a photo."""
+
+        with self._uow() as uow:
+            matched = uow.catalog.published_by_code(set().union(*(code_forms(c) for c in codes)))
+            items = [product_view(uow, p, currency) for p in matched[:MAX_RESULTS]]
+            return {"items": items, "barcode": codes[0] if items else None}
 
     def index_missing(self) -> int:
         """Prepare photos added before this feature, or imported from a supplier."""

@@ -3,6 +3,7 @@ import { cache } from "react";
 
 import { API_URL } from "@/lib/cookies";
 import { sellerSlugFromHost } from "@/lib/seller";
+import { forwardedFor } from "@/lib/visitor";
 
 export interface StorefrontSeller {
   slug: string;
@@ -11,8 +12,12 @@ export interface StorefrontSeller {
 
 /** The seller whose link is being visited, if any. */
 export const getStorefrontSeller = cache(async (): Promise<StorefrontSeller | null> => {
-  const slug = sellerSlugFromHost((await headers()).get("host"));
+  const incoming = await headers();
+  const slug = sellerSlugFromHost(incoming.get("host"));
   if (!slug) return null;
-  const response = await fetch(`${API_URL}/sellers/${slug}`, { cache: "no-store" });
+  const response = await fetch(`${API_URL}/sellers/${slug}`, {
+    headers: forwardedFor(incoming),
+    cache: "no-store",
+  });
   return response.ok ? ((await response.json()) as StorefrontSeller) : null;
 });

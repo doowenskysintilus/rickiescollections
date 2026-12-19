@@ -16,8 +16,13 @@ export default function PrivacyPage() {
         [
           "Ce que nous recueillons",
           <ul key="r">
-            <li>Compte : prénom, nom, courriel et mot de passe (conservé sous forme chiffrée, jamais en clair).</li>
-            <li>Commandes : adresse de livraison, téléphone s’il est donné, articles et montants.</li>
+            <li>
+              Compte : prénom, nom, courriel et mot de passe (conservé sous forme chiffrée, jamais
+              en clair).
+            </li>
+            <li>
+              Commandes : adresse de livraison, téléphone s’il est donné, articles et montants.
+            </li>
             <li>Demandes de retour : le motif et vos précisions.</li>
             <li>
               Recherche par photo : l’image sert à comparer les articles, sur notre serveur. Elle
@@ -34,9 +39,17 @@ export default function PrivacyPage() {
         [
           "Avec qui ils sont partagés",
           <ul key="p">
-            <li>Stripe traite le paiement. Votre numéro de carte ne passe jamais par notre boutique.</li>
-            <li>Le fournisseur qui expédie reçoit le nom, l’adresse et le téléphone nécessaires à la livraison.</li>
-            <li>Un vendeur voit le nombre de ventes de son lien et ses commissions, pas votre identité.</li>
+            <li>
+              Stripe traite le paiement. Votre numéro de carte ne passe jamais par notre boutique.
+            </li>
+            <li>
+              Le fournisseur qui expédie reçoit le nom, l’adresse et le téléphone nécessaires à la
+              livraison.
+            </li>
+            <li>
+              Un vendeur voit le nombre de ventes de son lien et ses commissions, pas votre
+              identité.
+            </li>
           </ul>,
         ],
         [
@@ -54,11 +67,11 @@ export default function PrivacyPage() {
         [
           "Vos droits",
           <p key="d">
-            Vous pouvez consulter et corriger votre profil dans votre compte, et demander l’accès
-            à vos renseignements ou leur suppression. Responsable :{" "}
+            Vous pouvez consulter et corriger votre profil dans votre compte, et demander l’accès à
+            vos renseignements ou leur suppression. Responsable :{" "}
             <Fact value={COMPANY.privacyOfficer} label="nom du responsable" />,{" "}
             <Fact value={COMPANY.email} label="courriel" />. Durée de conservation :{" "}
-            <Fact value="" label="durée de conservation" />.
+            <Fact value={COMPANY.retention} label="durée de conservation" />.
           </p>,
         ],
       ]}

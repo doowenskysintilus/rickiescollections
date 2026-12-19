@@ -131,6 +131,11 @@ class SupplierAdapter:
     waiting_for = "WAITING_FOR_ACCESS"
     # Brands linked to the supplier, for a catalog too large to be read whole.
     brands: Sequence[str] = ()
+    # SKUs already entered for this supplier, least recently read first, for a catalog read item
+    # by item: {sku: (title, specifications, cost, currency)}.
+    known: Mapping[str, tuple[str, Mapping[str, str], Decimal | None, str | None]] = {}
+    # True when get_products returns only a batch: the SKUs it leaves out are not out of stock.
+    partial = False
 
     def _unsupported(self, capability: Capability) -> UnsupportedOperation:
         return UnsupportedOperation(f"{self.key}: {capability} — {self.unsupported_reason}")

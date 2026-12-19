@@ -7,6 +7,7 @@ import type { Product } from "@/types/catalog";
 export interface PhotoResult {
   items: Product[] | null;
   error: string;
+  barcode?: string | null;
 }
 
 /** The photo only passes through: nothing is stored. */
@@ -14,11 +15,14 @@ export async function searchByPhoto(_: PhotoResult, form: FormData): Promise<Pho
   const currency = toCurrency(String(form.get("currency")));
   const body = new FormData();
   body.set("photo", form.get("photo") ?? "");
-  const result = await api<{ items: Product[] }>(`/products/by-photo?currency=${currency}`, {
-    method: "POST",
-    body,
-  }).catch(() => null);
-  if (result?.ok) return { items: result.data.items, error: "" };
+  const result = await api<{ items: Product[]; barcode: string | null }>(
+    `/products/by-photo?currency=${currency}`,
+    {
+      method: "POST",
+      body,
+    },
+  ).catch(() => null);
+  if (result?.ok) return { items: result.data.items, error: "", barcode: result.data.barcode };
   return {
     items: null,
     error:

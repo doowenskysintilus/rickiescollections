@@ -39,7 +39,11 @@ class Settings(BaseSettings):
     proxy_fix_enabled: bool = False
     cookie_secure: bool = True
     rate_limit_enabled: bool = True
-    rate_limit_defaults: str = "1200 per minute"
+    # Per visitor and per route. Several limits: "300 per minute;5000 per day".
+    rate_limit_defaults: str = "300 per minute"
+    # Shared with the storefront server (same value in its STOREFRONT_KEY): proves that the
+    # visitor address it forwards is genuine. Without it, all shoppers share one address.
+    storefront_key: SecretStr = SecretStr("")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     log_json: bool = True
 
@@ -170,6 +174,11 @@ class Settings(BaseSettings):
                 raise ValueError("production CORS origins must be explicit HTTPS origins")
             if not self.proxy_fix_enabled:
                 raise ValueError("PROXY_FIX_ENABLED must be true behind the production proxy")
+            if self.rate_limit_enabled and len(self.storefront_key.get_secret_value()) < 32:
+                raise ValueError(
+                    "STOREFRONT_KEY (32 characters or more) is required in production, or every "
+                    "shopper shares the storefront server's rate limit"
+                )
         return self
 
     @staticmethod
@@ -183,10 +192,6 @@ class Settings(BaseSettings):
     @property
     def trusted_host_list(self) -> tuple[str, ...]:
         return self.parse_csv(self.trusted_hosts)
-
-    @property
-    def rate_limit_list(self) -> list[str]:
-        return list(self.parse_csv(self.rate_limit_defaults))
 
 
 @lru_cache(maxsize=1)

@@ -2,7 +2,9 @@
 
 from io import BytesIO
 
+import numpy as np
 import pytest
+import zxingcpp
 from PIL import Image, ImageDraw
 
 from app.infrastructure.persistence.models.catalog import (
@@ -40,6 +42,7 @@ def catalog(shop, app):
         necklace.description = "Se porte avec une perruque."
         oil.title, oil.category.name = "Huile", "Soins"
         oil.variants[0].texture, oil.variants[0].color = None, "Ambre"
+        oil.variants[0].sku, oil.variants[0].gtin = "RC-OIL-050", "4006381333931"
     return ids
 
 
@@ -59,6 +62,9 @@ def titles(shop, query: str) -> list[str]:
         ("bijou", {"Collier doré"}),
         ("eclat huile", {"Huile"}),
         ("ambre", {"Huile"}),
+        ("RC-OIL-050", {"Huile"}),
+        ("rc oil 050", {"Huile"}),
+        ("4006381333931", {"Huile"}),
         ("huile pour la perruque", set()),
         ("%", set()),
         ("ruque", set()),
@@ -143,6 +149,37 @@ def test_a_photo_finds_the_product_that_looks_like_it(catalog, shop, app):
     assert by_photo(shop, b"\xff\xd8\xff\xe0" + b"0" * 64).status_code == 415
     assert by_photo(shop, b"<svg/>").status_code == 415
     assert shop.client.post("/api/v1/products/by-photo").status_code == 400
+
+
+def label(code: str, kind: "zxingcpp.BarcodeFormat") -> bytes:
+    """A photo of a product box: the barcode is a small part of a larger, shrunk picture."""
+
+    bars = Image.fromarray(np.array(zxingcpp.write_barcode(kind, code, width=380, height=120)))
+    photo = Image.new("RGB", (1600, 1200), "beige")
+    photo.paste(bars.convert("RGB"), (900, 800))
+    photo.thumbnail((1600, 1600))
+    out = BytesIO()
+    photo.save(out, "JPEG", quality=85)
+    return out.getvalue()
+
+
+def test_a_barcode_in_a_photo_names_the_product(catalog, shop, app):
+    found = by_photo(shop, label("4006381333931", zxingcpp.BarcodeFormat.EAN13))
+    assert found.status_code == 200, found.json
+    assert [p["title"] for p in found.json["items"]] == ["Huile"]
+    assert found.json["barcode"] == "4006381333931"
+
+    # A UPC-A label finds the same code stored as an EAN-13 with its leading zero.
+    with app.extensions["container"].database.session() as session:
+        session.query(ProductVariant).filter_by(product_id=catalog["necklace"]).one().gtin = (
+            "0036000291452"
+        )
+    found = by_photo(shop, label("036000291452", zxingcpp.BarcodeFormat.UPCA))
+    assert [p["title"] for p in found.json["items"]] == ["Collier doré"]
+
+    # A code that no article carries falls back to comparing looks.
+    unknown = by_photo(shop, label("5901234123457", zxingcpp.BarcodeFormat.EAN13))
+    assert unknown.status_code == 200 and unknown.json["barcode"] is None
 
 
 def test_existing_and_supplier_photos_are_indexed_once(catalog, shop, app, monkeypatch):

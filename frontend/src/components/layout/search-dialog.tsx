@@ -50,13 +50,9 @@ export function SearchDialog() {
               </button>
             </div>
           </form>
-          <Link
-            href="/recherche-photo"
-            onClick={close}
-            className="btn btn-secondary mt-3 w-full"
-          >
+          <Link href="/recherche-photo" onClick={close} className="btn btn-secondary mt-3 w-full">
             <CameraIcon />
-            Chercher avec une photo
+            Photo ou code-barres
           </Link>
           <button
             type="button"
