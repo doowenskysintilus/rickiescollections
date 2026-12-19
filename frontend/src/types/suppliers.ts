@@ -37,6 +37,7 @@ export interface SupplierCard {
   id: number;
   name: string;
   code: string;
+  adapter_key: string;
   is_active: boolean;
   integration: "IMPLEMENTED" | "WAITING_FOR_SUPPLIER_ACCESS" | "MANUAL_ONLY";
   state:

@@ -1,4 +1,14 @@
-﻿# Changelog
+# Changelog
+
+## 0.29.0
+
+- Webhooks Syncee : `POST /api/v1/webhooks/syncee`, signature HMAC vérifiée avec
+  `SYNCEE_HMAC_KEY`, chaque événement traité une fois. Une commande payée ou expédiée et un produit
+  créé, modifié ou retiré sont relus chez Syncee puis mis à jour ; Syncee indisponible : réponse 503
+  et renvoi par Syncee.
+- Ajout de produits au catalogue Syncee depuis la page du fournisseur (250 identifiants au plus), avec
+  la réponse de Syncee par liste (ajoutés, accès non accordé, code d'activation requis, limite de
+  l'abonnement…).
 
 ## 0.28.0
 

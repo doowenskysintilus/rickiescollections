@@ -1,10 +1,14 @@
 """Syncee Connector API adapter, against a fake that answers like openapi.json (2026-12-19)."""
 
+import base64
+import hashlib
+import hmac
 import json
 from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from pydantic import SecretStr
 
 from app.application.interfaces.supplier_adapter import (
     MissingCredentials,
@@ -14,7 +18,10 @@ from app.application.interfaces.supplier_adapter import (
     SupplierRejected,
     SupplierUnavailable,
 )
+from app.infrastructure.persistence.models.fulfillment import SupplierOrder
+from app.infrastructure.persistence.models.suppliers import Supplier, SupplierProduct
 from app.infrastructure.suppliers.syncee import SynceeAdapter
+from tests.test_suppliers import FakeMynsu, Jewelry, make_order, published_ring
 
 TOKEN = "sk_abcd1234_secret"
 
@@ -72,6 +79,8 @@ class FakeSyncee:
             return 200, json.dumps({"plan_id": "p", "rate_limit_per_minute": 60}).encode()
         if path == "/catalogs":
             return 200, json.dumps({"data": self.catalogs, "next_cursor": None}).encode()
+        if path.startswith("/catalogs/") and path.endswith("/products") and method == "POST":
+            return 200, json.dumps({"added": payload["syncee_ids"], "not_found": []}).encode()
         if path.startswith("/catalogs/") and path.endswith("/products"):
             rows = self.products[path.split("/")[2]]
             start = int(query.get("cursor", 0))
@@ -248,3 +257,150 @@ def test_status_follows_paid_lines_and_tracking(fake):
 def test_only_https_is_accepted():
     with pytest.raises(ValueError):
         SynceeAdapter({"token": TOKEN}, base_url="http://connect.syncee.com/v1")
+
+
+# -- catalog additions and webhooks ------------------------------------------------------
+
+
+def test_products_go_to_the_first_catalog_or_a_new_one(fake):
+    answer = {"added": ["a"], "not_approved": ["b"], "over_limit": []}
+
+    def catalog_api(method, url, body, headers=None):
+        path = urlsplit(url).path
+        if method == "POST" and path == "/v1/catalogs":
+            fake.calls.append((method, path, json.loads(body), {}))
+            return 201, json.dumps({"id": "c9", "name": "Rickie Collection"}).encode()
+        if method == "POST" and path.endswith("/products"):
+            fake.calls.append((method, path, json.loads(body), {}))
+            return 200, json.dumps(answer).encode()
+        return fake(method, url, body, headers)
+
+    result = SynceeAdapter({"token": TOKEN}, transport=catalog_api).add_to_catalog(["a", "b"])
+    assert result["added"] == ["a"] and result["not_approved"] == ["b"]
+    assert result["needs_activation_code"] == [] and fake.calls[-1][1] == "/v1/catalogs/1/products"
+    fake.catalogs = []
+    SynceeAdapter({"token": TOKEN}, transport=catalog_api).add_to_catalog(["a"])
+    created, added = fake.calls[-2:]
+    assert created[1:3] == ("/v1/catalogs", {"name": "Rickie Collection"})
+    assert added[1:3] == ("/v1/catalogs/c9/products", {"syncee_ids": ["a"]})
+
+
+def test_a_product_gone_from_the_store_has_no_variant(fake):
+    gone = SynceeAdapter({"token": TOKEN}, transport=lambda *a: (404, b"{}"))
+    assert gone.get_product_variants("7_10_boots") == []
+    assert len(adapter(fake).get_product_variants("7_10_boots")) == 2
+
+
+HMAC_KEY = "hmac-test-key"
+
+
+@pytest.fixture
+def settings(settings):
+    return settings.model_copy(update={"syncee_hmac_key": SecretStr(HMAC_KEY)})
+
+
+def signed(event: dict, key: str = HMAC_KEY) -> tuple[bytes, dict]:
+    raw = json.dumps(event).encode()
+    digest = hmac.new(key.encode(), raw, hashlib.sha256).digest()
+    return raw, {
+        "X-Webhook-Signature": base64.b64encode(digest).decode(),
+        "X-Webhook-Id": event["id"],
+    }
+
+
+def deliver(client, event: dict, key: str = HMAC_KEY):
+    raw, headers = signed(event, key)
+    return client.post(
+        "/api/v1/webhooks/syncee", data=raw, headers=headers, content_type="application/json"
+    )
+
+
+@pytest.fixture
+def syncee(app, client, shop, fake) -> int:
+    app.extensions["container"].adapters.transport = fake
+    supplier = shop.post(
+        "/suppliers", {"name": "Syncee", "code": "syncee", "adapter_key": "syncee"}
+    )
+    for method, path, payload in (
+        ("PUT", f"/suppliers/{supplier}/credentials", {"values": {"token": TOKEN}}),
+        ("PATCH", f"/suppliers/{supplier}", {"is_active": True}),
+    ):
+        response = client.open(
+            f"/api/v1/admin{path}", method=method, json=payload, headers=shop.headers
+        )
+        assert response.status_code in (200, 204), response.json
+    return supplier
+
+
+def stock(app, supplier: int) -> dict[str, bool]:
+    with app.extensions["container"].database.session() as session:
+        rows = session.query(SupplierProduct).filter_by(supplier_id=supplier).all()
+        return {r.supplier_sku: r.in_stock for r in rows}
+
+
+def test_product_webhooks_read_the_product_again_once_per_event(app, client, syncee, fake):
+    event = {"id": "e1", "topic": "product.updated", "data": {"syncee_id": "7_10_boots"}}
+    assert deliver(client, event).json == {"status": "PROCESSED"}
+    assert stock(app, syncee) == {"7_10_boots/v38": True, "7_10_boots/v39": False}
+    reads = len(fake.calls)
+    assert deliver(client, event).json == {"status": "PROCESSED"}  # redelivered: skipped
+    assert len(fake.calls) == reads
+
+    removed = {"id": "e2", "topic": "product.deleted", "data": {"syncee_id": "7_10_boots"}}
+    assert deliver(client, removed).status_code == 200
+    assert stock(app, syncee) == {"7_10_boots/v38": False, "7_10_boots/v39": False}
+    assert len(fake.calls) == reads  # nothing to read for a removed product
+
+
+def test_unsigned_or_unknown_events_change_nothing(app, client, syncee, fake):
+    event = {"id": "e3", "topic": "product.updated", "data": {"syncee_id": "7_10_boots"}}
+    assert deliver(client, event, key="wrong").status_code == 401
+    response = client.post("/api/v1/webhooks/syncee", data=b"{}")
+    assert response.status_code == 401
+    assert stock(app, syncee) == {} and not fake.calls
+    test = {"id": "e4", "topic": "webhook.test", "data": {"message": "test"}}
+    assert deliver(client, test).json == {"status": "IGNORED"}
+    order = {"id": "e5", "topic": "order.paid", "data": {"id": "elsewhere"}}
+    assert deliver(client, order).json == {"status": "IGNORED"}
+
+
+def test_syncee_down_makes_syncee_send_the_event_again(app, client, syncee, fake):
+    def down(*_):
+        raise ConnectionError("timeout")
+
+    app.extensions["container"].adapters.transport = down
+    event = {"id": "e6", "topic": "product.created", "data": {"syncee_id": "7_10_boots"}}
+    assert deliver(client, event).status_code == 503
+    app.extensions["container"].adapters.transport = fake
+    assert deliver(client, event).json == {"status": "PROCESSED"}
+    assert stock(app, syncee)["7_10_boots/v38"] is True
+
+
+def test_admin_adds_products_to_the_syncee_catalog(client, shop, syncee, fake):
+    path = f"/api/v1/admin/suppliers/{syncee}/catalog"
+    bad = client.post(path, json={"product_ids": ["a b"]}, headers=shop.headers)
+    assert bad.status_code == 422
+    response = client.post(path, json={"product_ids": ["x1", "x1"]}, headers=shop.headers)
+    assert response.status_code == 200 and response.json["added"] == ["x1"]
+    assert fake.calls[-1][1:3] == ("/v1/catalogs/1/products", {"syncee_ids": ["x1"]})
+    fake.catalogs = None  # unreadable answer: refused, nothing claimed as added
+    response = client.post(path, json={"product_ids": ["x2"]}, headers=shop.headers)
+    assert response.status_code == 502
+    assert client.post(path, json={"product_ids": ["x1"]}).status_code == 401
+
+
+def test_order_webhooks_refresh_that_order_from_syncee(app, client, admin, shop, monkeypatch):
+    jewelry = Jewelry(app, client, admin, shop)
+    app.extensions["container"].adapters.transport = FakeMynsu()
+    order = make_order(jewelry, published_ring(jewelry))
+    service = jewelry.container.fulfillment_service
+    service.dispatch(order)
+    part = jewelry.get("/supplier-orders")["items"][0]
+    with jewelry.container.database.session() as session:
+        session.get(Supplier, jewelry.ids["mynsu"]).adapter_key = "syncee"  # stands in for it
+        external = session.get(SupplierOrder, part["id"]).external_order_id
+    refreshed: list[int] = []
+    monkeypatch.setattr(service, "refresh", lambda i: refreshed.append(i) or True)
+    event = {"id": "e7", "topic": "order.fulfilled", "data": {"id": external}}
+    assert deliver(client, event).json == {"status": "PROCESSED"}
+    assert refreshed == [part["id"]]

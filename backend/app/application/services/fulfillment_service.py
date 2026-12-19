@@ -314,26 +314,36 @@ class FulfillmentService:
         for supplier_order_id in ids:
             if updated >= limit:
                 break
-            with self._uow() as uow:
-                supplier_order = self._lock(uow, supplier_order_id)
-                adapter = self._adapter_for(uow, supplier_order)
-                external_id = supplier_order.external_order_id or ""
-            if adapter is None or Capability.TRACKING not in adapter.capabilities:
-                continue
-            updated += 1
             try:
-                state = adapter.get_order_status(external_id)
-            except SupplierError as exc:
-                state, error = None, str(exc)[:500]
+                updated += self.refresh(supplier_order_id)
+            except SupplierError:
+                updated += 1  # the error is on the order; the next one is tried
+        return updated
+
+    def refresh(self, supplier_order_id: int) -> bool:
+        """Reads one order's status at the supplier and applies it; False without tracking.
+        A supplier error is kept on the order, then raised."""
+
+        with self._uow() as uow:
+            supplier_order = self._lock(uow, supplier_order_id)
+            adapter = self._adapter_for(uow, supplier_order)
+            external_id = supplier_order.external_order_id or ""
+        if adapter is None or Capability.TRACKING not in adapter.capabilities:
+            return False
+        try:
+            state = adapter.get_order_status(external_id)
+        except SupplierError as exc:
             with self._uow() as uow:
                 supplier_order = self._lock(uow, supplier_order_id)
                 supplier_order.updated_at = utcnow()
-                if state is None:
-                    supplier_order.last_error = error
-                else:
-                    supplier_order.last_error = state.note
-                    self._apply(uow, supplier_order, state)
-        return updated
+                supplier_order.last_error = str(exc)[:500]
+            raise
+        with self._uow() as uow:
+            supplier_order = self._lock(uow, supplier_order_id)
+            supplier_order.updated_at = utcnow()
+            supplier_order.last_error = state.note
+            self._apply(uow, supplier_order, state)
+        return True
 
     def _apply(self, uow: UnitOfWork, supplier_order: SupplierOrder, state: OrderState) -> None:
         known = {s.tracking_number: s for s in supplier_order.shipments}

@@ -82,6 +82,7 @@ class Settings(BaseSettings):
     cj_api_key: SecretStr = SecretStr("")
     syncee_api_base_url: str = "https://connect.syncee.com/v1"
     syncee_api_token: SecretStr = SecretStr("")
+    syncee_hmac_key: SecretStr = SecretStr("")  # without it every webhook is refused
     # Ship-from country (e.g. US for the US warehouse) and carrier name, as CJ's freight
     # calculation gives them for the products sold. Orders are refused while either is empty.
     cj_from_country: str = ""

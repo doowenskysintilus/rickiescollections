@@ -21,10 +21,12 @@ from app.application.dto.suppliers import (
     ReturnReview,
     ShippingQuoteQuery,
     ShippingReviewInput,
+    SupplierCatalogAdd,
     SupplierProfileInput,
     SupplierReviewInput,
     TrackingInput,
 )
+from app.core.security.extensions import limiter
 
 supplier_ops_blueprint = Blueprint("supplier_ops", __name__)
 
@@ -89,6 +91,25 @@ def test_connection(supplier_id: int) -> ResponseReturnValue:
 @require_permission("suppliers.manage")
 def sync_catalog(supplier_id: int) -> ResponseReturnValue:
     return container().supplier_sync_service.sync_catalog(supplier_id, current_user_id())
+
+
+@supplier_ops_blueprint.post(f"{_SUPPLIER}/catalog")
+@require_permission("suppliers.manage")
+def add_to_catalog(supplier_id: int) -> ResponseReturnValue:
+    service = container().supplier_sync_service
+    return service.add_to_catalog(supplier_id, body(SupplierCatalogAdd), current_user_id())
+
+
+@supplier_ops_blueprint.post("/webhooks/syncee")
+@limiter.exempt  # Syncee retries at its own pace; the signature is the protection
+def syncee_webhook() -> ResponseReturnValue:
+    request.max_content_length = 256 * 1024
+    status = container().syncee_webhook_service.receive(
+        request.get_data(),
+        request.headers.get("X-Webhook-Signature", ""),
+        request.headers.get("X-Webhook-Id", ""),
+    )
+    return {"status": status.value}
 
 
 @supplier_ops_blueprint.post(f"{_SUPPLIER}/products")

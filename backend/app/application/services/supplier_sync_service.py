@@ -12,6 +12,7 @@ from app.application.dto.suppliers import (
     ManualProducts,
     PriceFileInput,
     ReturnPolicyInput,
+    SupplierCatalogAdd,
 )
 from app.application.interfaces.supplier_adapter import (
     Capability,
@@ -61,6 +62,7 @@ from app.infrastructure.persistence.models.suppliers import (
     SupplierSyncLog,
 )
 from app.infrastructure.suppliers.registry import COSMETIC_ADAPTERS
+from app.infrastructure.suppliers.syncee import SynceeAdapter
 
 ASSUMED_STOCK = "assumed_stock"
 REPORTED_STOCK = "reported_stock"  # units the supplier's feed reports
@@ -208,10 +210,62 @@ class SupplierSyncService:
             audit.record(uow, actor_id, "supplier.manual_import", "supplier", supplier_id)
         return {"items": len(items), "offers_updated": changed, "withdrawn_product_ids": withdrawn}
 
+    def refresh_product(self, supplier_id: int, product_id: str, removed: bool = False) -> int:
+        """One product read again at the supplier (or removed from its store): its variants are
+        updated, and those it no longer has are out of stock. Returns the variants read."""
+
+        with self._uow() as uow:
+            supplier = self._access.require(uow, supplier_id)
+            adapter = self._access.adapter(uow, supplier) if supplier.is_active else None
+        if adapter is None:
+            return 0
+        items = [] if removed else adapter.get_product_variants(product_id)
+        with self._uow() as uow:
+            self._store(uow, supplier_id, items, complete=True, product_id=product_id)
+            self._log(uow, supplier_id, "product_webhook", "", len(items))
+        return len(items)
+
+    def add_to_catalog(
+        self, supplier_id: int, data: SupplierCatalogAdd, actor_id: int
+    ) -> dict[str, list[str]]:
+        """Puts products in the supplier's own catalog (Syncee); they arrive with the next read."""
+
+        with self._uow() as uow:
+            adapter = self._access.adapter(uow, self._access.require(uow, supplier_id))
+        if not isinstance(adapter, SynceeAdapter):
+            raise ApplicationError(
+                "unsupported", "Only Syncee has catalogs to fill.", status_code=409
+            )
+        try:
+            result = adapter.add_to_catalog(data.product_ids)
+        except SupplierError as exc:
+            with self._uow() as uow:
+                self._log(uow, supplier_id, "catalog_add", str(exc), 0)
+            raise ApplicationError("supplier_error", str(exc), status_code=502) from exc
+        with self._uow() as uow:
+            self._log(uow, supplier_id, "catalog_add", "", len(result["added"]))
+            audit.record(
+                uow,
+                actor_id,
+                "supplier.catalog_add",
+                "supplier",
+                supplier_id,
+                asked=len(data.product_ids),
+                added=len(result["added"]),
+            )
+        return result
+
     def _store(
-        self, uow: UnitOfWork, supplier_id: int, items: Sequence[CatalogItem], *, complete: bool
+        self,
+        uow: UnitOfWork,
+        supplier_id: int,
+        items: Sequence[CatalogItem],
+        *,
+        complete: bool,
+        product_id: str | None = None,
     ) -> tuple[int, list[int]]:
-        """Upsert by (supplier, SKU); with a complete list, what vanished is out of stock."""
+        """Upsert by (supplier, SKU); with a complete list (of one product when `product_id`
+        is given), what vanished is out of stock."""
 
         known = {p.supplier_sku: p for p in uow.find(SupplierProduct, supplier_id=supplier_id)}
         offers: dict[int, list[SupplierOffer]] = defaultdict(list)
@@ -261,7 +315,7 @@ class SupplierSyncService:
                 apply_supplier_ingredients(uow, known[item.sku], item.specifications["inci"])
         if complete:
             for sku, row in known.items():
-                if sku not in seen:
+                if sku not in seen and product_id in (None, row.external_id):
                     row.in_stock = False
                     changed += sum(self._refresh(uow, o, row) for o in offers[row.id])
         return changed, withdraw_non_compliant(uow, uow.catalog.all_published(), None)

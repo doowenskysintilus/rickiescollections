@@ -8,6 +8,7 @@ import { PackagingProfile } from "@/components/admin/packaging-profile";
 import { PriceFileForm } from "@/components/admin/price-file-form";
 import { SupplierProfileSection } from "@/components/admin/supplier-profile";
 import { SupplierBadges } from "@/components/admin/supplier-badges";
+import { SynceeCatalogForm } from "@/components/admin/syncee-catalog-form";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -259,6 +260,10 @@ export default async function SupplierPage({
             </ConfirmButton>
           </form>
         </section>
+      )}
+
+      {s.adapter_key === "syncee" && s.credentials === "CONFIGURED" && (
+        <SynceeCatalogForm supplierId={s.id} />
       )}
 
       <PriceFileForm supplierId={s.id} synced={api_ && s.is_active} />

@@ -54,9 +54,41 @@ son support n'a pas répondu par écrit.
 - Syncee ne permet pas de retrouver une commande par notre référence : une commande restée sans
   réponse se vérifie à la main sur syncee.com.
 
-**Pas encore fait** : la réception des webhooks (le statut est lu à la demande) et l'ajout de
-produits aux catalogues depuis l'application.
+**Ajouter des produits depuis l'application** : sur la page *Admin > Fournisseurs > Syncee* (jeton
+enregistré), collez les syncee_id choisis sur syncee.com, 250 au plus par envoi. Ils vont dans
+votre premier catalogue Syncee, créé sous le nom « Rickie Collection » s'il n'y en a aucun. La
+réponse de Syncee est affichée par liste : ajoutés, déjà présents, accès demandé, accès non accordé,
+code d'activation requis, au-delà de la limite de l'abonnement, introuvables. Rien n'est mis en
+vente : les produits arrivent avec la synchronisation ou le webhook, puis s'importent comme les
+autres.
 
+## Recevoir les webhooks Syncee
+
+1. Dans *Settings > Developer > Webhooks* de Syncee, ajoutez l'adresse
+   `https://<votre-api>/api/v1/webhooks/syncee` (https, joignable depuis Internet) avec les sujets
+   `product.created`, `product.updated`, `product.deleted`, `order.paid` et `order.fulfilled`.
+2. Copiez la clé de la page *HMAC key* des réglages du compte Syncee dans `SYNCEE_HMAC_KEY` sur le
+   serveur. Sans elle, chaque webhook est refusé (401).
+3. *Send test event* doit répondre `{"status": "IGNORED"}` : la signature est bonne.
+
+Ce que fait la route :
+
+- La signature `X-Webhook-Signature` (HMAC-SHA256 en base64 du corps brut) est vérifiée en temps
+  constant ; un appel mal signé ne change rien.
+- Chaque `X-Webhook-Id` n'est traité qu'une fois (table `webhook_events`) : un renvoi est ignoré.
+  Seuls l'identifiant de la commande ou du produit y sont gardés, jamais l'adresse du client.
+- L'événement dit seulement ce qui a changé : la commande ou le produit est relu chez Syncee. Un
+  événement arrivé en retard ou dans le désordre ne peut donc pas remettre un état plus ancien.
+- Commande payée ou expédiée : son statut et ses colis sont mis à jour, et le client reçoit le
+  courriel d'expédition, comme avec la lecture planifiée.
+- Produit créé ou modifié : ses variantes (prix, stock) sont mises à jour ; une variante disparue
+  passe en rupture. Produit retiré : toutes ses variantes passent en rupture.
+- Syncee injoignable pendant la relecture : la route répond 503 et Syncee renvoie l'événement plus
+  tard. La lecture planifiée des commandes et des catalogues continue de tourner en secours.
+
+**Rotation de la clé HMAC** : en créer une nouvelle sur Syncee remplace l'ancienne aussitôt.
+Mettez-la le même jour dans `SYNCEE_HMAC_KEY` et redémarrez l'API ; entre-temps les webhooks sont
+refusés puis renvoyés par Syncee.
 ## Changer ou retirer le jeton Syncee
 
 - **Rotation** : générez un nouveau jeton dans *Settings > Developer* ; l'ancien cesse aussitôt de

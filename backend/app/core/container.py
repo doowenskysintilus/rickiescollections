@@ -33,6 +33,7 @@ from app.application.services.supplier_access import SupplierAccess
 from app.application.services.supplier_profile_service import SupplierProfileService
 from app.application.services.supplier_service import SupplierService
 from app.application.services.supplier_sync_service import SupplierSyncService
+from app.application.services.syncee_webhook_service import SynceeWebhookService
 from app.application.services.user_admin_service import UserAdminService
 from app.core.config.settings import Settings
 from app.core.database.database import Database
@@ -66,6 +67,7 @@ class Container:
     account_service: AccountService
     seller_service: SellerService
     supplier_sync_service: SupplierSyncService
+    syncee_webhook_service: SynceeWebhookService
     quality_service: QualityService
     cosmetic_service: CosmeticService
     fulfillment_service: FulfillmentService
@@ -129,6 +131,8 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         settings.site_url,
         {"CAD": settings.shipping_flat_cad, "USD": settings.shipping_flat_usd},
     )
+    sync_service = SupplierSyncService(uow, access, fees)
+    fulfillment_service = FulfillmentService(uow, access)
     return Container(
         database=database,
         health_service=HealthService(probes=probes),
@@ -143,7 +147,10 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         brand_service=BrandService(uow),
         supplier_service=SupplierService(uow, access),
         supplier_profile_service=SupplierProfileService(uow),
-        supplier_sync_service=SupplierSyncService(uow, access, fees),
+        supplier_sync_service=sync_service,
+        syncee_webhook_service=SynceeWebhookService(
+            uow, settings.syncee_hmac_key.get_secret_value(), sync_service, fulfillment_service
+        ),
         quality_service=QualityService(
             uow,
             [
@@ -152,7 +159,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
             ],
         ),
         cosmetic_service=CosmeticService(uow),
-        fulfillment_service=FulfillmentService(uow, access),
+        fulfillment_service=fulfillment_service,
         order_service=OrderService(uow, checkout_service.gateway),
         adapters=adapters,
         media_service=MediaService(uow, media_store, encoder),

@@ -131,6 +131,19 @@ class ManualProducts(Input):
     items: list[ManualProduct] = Field(min_length=1, max_length=500)
 
 
+class SupplierCatalogAdd(Input):
+    """Product IDs of the supplier's marketplace (Syncee: syncee_id), at most 250 a call."""
+
+    product_ids: list[Annotated[str, Field(pattern=r"^[A-Za-z0-9_.:-]{1,100}$")]] = Field(
+        min_length=1, max_length=250
+    )
+
+    @field_validator("product_ids")
+    @classmethod
+    def _distinct(cls, ids: list[str]) -> list[str]:
+        return list(dict.fromkeys(ids))
+
+
 class PriceFileInput(Input):
     """Sent with the file itself (multipart form)."""
 

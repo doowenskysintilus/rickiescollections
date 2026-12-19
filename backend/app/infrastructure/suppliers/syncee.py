@@ -15,11 +15,15 @@
   is charged: each supplier's part is paid on syncee.com. Syncee asks for province_code for the
   United States and Canada.
 * No way to look an order up by our reference: an unanswered order is checked by hand.
-* Not used: webhooks (no route receives them yet; status is read with GET /v1/orders/{id}).
+* Webhooks (POST /api/v1/webhooks/syncee) only say what changed: the order or product is then
+  read again, so an event arriving late or out of order cannot put back an older state.
 """
 
+import base64
+import hashlib
+import hmac
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -47,6 +51,26 @@ MARKETS = frozenset({"CA", "US"})
 BUSY = frozenset({429, 500, 502, 503, 504})
 # Documented statuses that are safe to retry; anything else 4xx saved nothing.
 RETRYABLE_CODES = frozenset({"conflict", "upstream_unavailable", "orders_unavailable"})
+CATALOG_NAME = "Rickie Collection"
+MAX_ADD = 250  # documented maximum of syncee_ids per call
+ADD_RESULTS = (
+    "added",
+    "already_in_catalog",
+    "approval_requested",
+    "needs_activation_code",
+    "not_approved",
+    "not_found",
+    "over_limit",
+)
+
+
+def valid_signature(raw: bytes, signature: str, key: str) -> bool:
+    """X-Webhook-Signature: base64 HMAC-SHA256 of the exact body bytes with the HMAC key."""
+
+    if not key or not signature:
+        return False
+    digest = hmac.new(key.encode(), raw, hashlib.sha256).digest()
+    return hmac.compare_digest(base64.b64encode(digest).decode(), signature.strip())
 
 
 class SynceeAdapter(SupplierAdapter):
@@ -150,12 +174,47 @@ class SynceeAdapter(SupplierAdapter):
         return list(items.values())
 
     def get_product_details(self, sku: str) -> CatalogItem:
-        syncee_id = sku.split("/", 1)[0]
-        product = self._get(f"/products/{quote(syncee_id, safe='')}")
-        for item in _items(product):
+        for item in self.get_product_variants(sku.split("/", 1)[0]):
             if item.sku == sku:
                 return item
         raise SupplierRejected(f"syncee: unknown variant {sku}.")
+
+    def get_product_variants(self, product_id: str) -> list[CatalogItem]:
+        """The product as Syncee holds it now; a product no longer in the store has none."""
+
+        try:
+            status, data = self._call("GET", f"/products/{quote(product_id, safe='')}")
+        except ConnectionError as error:
+            raise SupplierUnavailable(f"syncee: {error}") from None
+        if status == 404:
+            return []
+        if status != 200 or not isinstance(data, dict):
+            raise _refusal(status, data)
+        if data.get("status") == "unavailable":
+            raise SupplierUnavailable("syncee: the product is briefly unavailable.")
+        return _items(data)
+
+    def add_to_catalog(self, syncee_ids: Sequence[str]) -> dict[str, list[str]]:
+        """Adds products to the first catalog, created if there is none. Syncee delivers them
+        in seconds to minutes; they reach the shop with the next catalog read or webhook."""
+
+        found = self._get("/catalogs?limit=1").get("data")
+        catalog = found[0] if isinstance(found, list) and found else None
+        if not isinstance(catalog, dict) or not catalog.get("id"):
+            status, catalog = self._send("POST", "/catalogs", {"name": CATALOG_NAME})
+            if status != 201 or not isinstance(catalog, dict) or not catalog.get("id"):
+                raise _refusal(status, catalog)
+        path = f"/catalogs/{quote(str(catalog['id']), safe='')}/products"
+        status, data = self._send("POST", path, {"syncee_ids": list(syncee_ids)})
+        if status != 200 or not isinstance(data, dict):
+            raise _refusal(status, data)
+        return {key: [str(i) for i in data.get(key) or []] for key in ADD_RESULTS}
+
+    def _send(self, method: str, path: str, payload: Mapping[str, object]) -> tuple[int, Any]:
+        try:
+            return self._call(method, path, payload)
+        except ConnectionError as error:
+            raise SupplierUnavailable(f"syncee: {error}") from None
 
     # -- orders -----------------------------------------------------------------
 

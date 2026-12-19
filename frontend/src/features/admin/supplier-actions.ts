@@ -321,3 +321,29 @@ export async function requestReturn(form: FormData) {
   });
   back(`/compte/commandes/${encodeURIComponent(text(form, "number"))}`, result);
 }
+
+export interface CatalogReport {
+  code: string;
+  sent?: string; // kept in the field: React empties a form after its action
+  lists?: Record<string, string[]>;
+}
+
+/** Syncee product IDs, one per line or separated by commas; returns Syncee's answer per ID. */
+export async function addToCatalog(
+  _previous: CatalogReport | null,
+  form: FormData,
+): Promise<CatalogReport> {
+  const sent = text(form, "product_ids");
+  const ids = [...new Set(sent.split(/[\s,;]+/).filter(Boolean))];
+  if (ids.length === 0) return { code: "no_product_ids" };
+  if (ids.length > 250) return { code: "too_many_product_ids", sent };
+  const result = await api<Record<string, string[]>>(
+    `/admin/suppliers/${id(form, "supplier_id")}/catalog`,
+    { method: "POST", body: { product_ids: ids } },
+  );
+  if (!result.ok) {
+    const code = result.code === "validation_error" ? "invalid_product_ids" : result.code;
+    return { code: code || "unknown", sent };
+  }
+  return { code: "ok", lists: result.data };
+}
