@@ -34,23 +34,23 @@ interface Unavailable {
   offers: number;
 }
 
+type Count =
+  | "active_products"
+  | "out_of_stock"
+  | "unavailable_variants"
+  | "active_suppliers"
+  | "pending_orders"
+  | "open_supplier_orders"
+  | "shipped_orders"
+  | "blocked_orders"
+  | "open_returns";
+
 interface Report {
   start: string;
   end: string;
   currency: string;
   missing_rates: string[];
-  counts: Record<
-    | "active_products"
-    | "out_of_stock"
-    | "unavailable_variants"
-    | "active_suppliers"
-    | "pending_orders"
-    | "open_supplier_orders"
-    | "shipped_orders"
-    | "blocked_orders"
-    | "open_returns",
-    number
-  >;
+  counts: Record<Count, number>;
   sales: { revenue: string; cost: string; margin: string; items_sold: number; orders: number };
   products: Line[];
   brands: Line[];
@@ -61,91 +61,110 @@ interface Report {
   return_reasons: { reason: string; requests: number }[];
 }
 
-const COUNTS = [
-  ["active_products", "Articles en vente", "/admin/produits"],
-  ["out_of_stock", "Articles en rupture", "#indisponibles"],
-  ["unavailable_variants", "Tailles ou couleurs indisponibles", "#indisponibles"],
-  ["active_suppliers", "Fournisseurs actifs", "/admin/fournisseurs"],
-  ["pending_orders", "Commandes à expédier", "/admin/commandes"],
-  ["open_supplier_orders", "Commandes fournisseurs en cours", "/admin/commandes"],
-  ["shipped_orders", "Commandes expédiées", "/admin/commandes"],
+// What needs someone today: shown only when it is not zero.
+const TO_DO: [Count, string, string][] = [
   ["blocked_orders", "Commandes bloquées", "/admin/commandes"],
   ["open_returns", "Retours à traiter", "/admin/commandes"],
-] as const;
-const ALARMS = new Set(["out_of_stock", "unavailable_variants", "blocked_orders", "open_returns"]);
+  ["pending_orders", "Commandes à expédier", "/admin/commandes"],
+  ["unavailable_variants", "Tailles ou couleurs indisponibles", "#indisponibles"],
+  ["out_of_stock", "Articles entièrement en rupture", "#indisponibles"],
+];
+const ACTIVITY: [Count, string][] = [
+  ["active_products", "Articles en vente"],
+  ["active_suppliers", "Fournisseurs actifs"],
+  ["open_supplier_orders", "Commandes fournisseurs en cours"],
+  ["shipped_orders", "Commandes expédiées"],
+];
+const URGENT = new Set<Count>(["blocked_orders", "open_returns"]);
 const COUNTRIES: Record<string, string> = { CA: "Canada", US: "États-Unis" };
+const SHOWN = 5; // rows per table until « Voir tout »
+const UNAVAILABLE_SHOWN = 10;
 
 function Table({
+  name,
   title,
   lines,
   money,
+  more,
   label = (line) => line.label,
   suppliers = false,
 }: {
+  name: string;
   title: string;
   lines: Line[];
   money: (value: string) => string;
+  more: { open: boolean; href: string };
   label?: (line: Line) => string;
   suppliers?: boolean;
 }) {
-  const id = `table-${title.toLowerCase().replace(/\W+/g, "-")}`;
+  const id = `table-${name}`;
+  const rows = more.open ? lines.slice(0, 50) : lines.slice(0, SHOWN);
   return (
-    <section aria-labelledby={id} className="card min-w-0">
+    <section aria-labelledby={id} id={name} className="card min-w-0 scroll-mt-24">
       <h2 id={id} className="titre-section px-4 pt-4">
         {title}
       </h2>
       {lines.length === 0 ? (
         <p className="px-4 pb-4 pt-2 text-sm text-muted">Aucune vente sur cette période.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="mt-2 w-full min-w-[30rem] text-sm">
-            <thead className="border-b border-line text-left text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-semibold">
-                  Nom
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-semibold">
-                  Vendus
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-semibold">
-                  Chiffre d’affaires
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-semibold">
-                  Marge brute
-                </th>
-                {suppliers && (
+        <>
+          <div className="overflow-x-auto">
+            <table className="mt-2 w-full min-w-[30rem] text-sm">
+              <thead className="border-b border-line text-left text-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-2 font-semibold">
+                    Nom
+                  </th>
                   <th scope="col" className="px-4 py-2 text-right font-semibold">
-                    Livrées / échecs
+                    Vendus
                   </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {lines.slice(0, 20).map((line, i) => (
-                <tr key={`${line.label}-${i}`}>
-                  <th scope="row" className="max-w-72 truncate px-4 py-2 text-left font-semibold">
-                    <span title={label(line)}>{label(line)}</span>
+                  <th scope="col" className="px-4 py-2 text-right font-semibold">
+                    Chiffre d’affaires
                   </th>
-                  <td className="px-4 py-2 text-right tabular-nums">{line.quantity}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(line.revenue)}</td>
-                  <td
-                    className={`px-4 py-2 text-right font-semibold tabular-nums ${Number(line.margin) < 0 ? "text-danger" : ""}`}
-                  >
-                    {money(line.margin)}
-                  </td>
+                  <th scope="col" className="px-4 py-2 text-right font-semibold">
+                    Marge brute
+                  </th>
                   {suppliers && (
-                    <td className="px-4 py-2 text-right tabular-nums">
-                      {line.delivered ?? 0} / {line.failed ?? 0}
-                      <span className="block text-xs text-muted">
-                        sur {line.supplier_orders ?? 0}
-                      </span>
-                    </td>
+                    <th scope="col" className="px-4 py-2 text-right font-semibold">
+                      Livrées / échecs
+                    </th>
                   )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((line, i) => (
+                  <tr key={`${line.label}-${i}`}>
+                    <th scope="row" className="max-w-72 truncate px-4 py-2 text-left font-semibold">
+                      <span title={label(line)}>{label(line)}</span>
+                    </th>
+                    <td className="px-4 py-2 text-right tabular-nums">{line.quantity}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{money(line.revenue)}</td>
+                    <td
+                      className={`px-4 py-2 text-right font-semibold tabular-nums ${Number(line.margin) < 0 ? "text-danger" : ""}`}
+                    >
+                      {money(line.margin)}
+                    </td>
+                    {suppliers && (
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {line.delivered ?? 0} / {line.failed ?? 0}
+                        <span className="block text-xs text-muted">
+                          sur {line.supplier_orders ?? 0}
+                        </span>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {lines.length > SHOWN && (
+            <p className="border-t border-line px-4 py-2 text-sm">
+              <Link href={more.href} scroll={false} className="lien inline-block py-1">
+                {more.open ? "Voir moins" : `Voir les ${Math.min(lines.length, 50)}`}
+              </Link>
+            </p>
+          )}
+        </>
       )}
     </section>
   );
@@ -178,42 +197,62 @@ export default async function FashionDashboardPage({
   }
   const report = result.data;
   const money = (value: string) => formatMoney(value, report.currency);
-  const totals = [
-    ["Chiffre d’affaires des articles", money(report.sales.revenue)],
-    ["Coût fournisseurs et port", money(report.sales.cost)],
-    ["Marge brute", money(report.sales.margin)],
-    ["Articles vendus", String(report.sales.items_sold)],
-    ["Commandes", String(report.sales.orders)],
-  ];
+  // One open table at a time, kept in the URL: the page stays server-rendered and shareable.
+  const more = (name: string) => {
+    const open = params.voir === name;
+    const next = new URLSearchParams(query);
+    if (!open) next.set("voir", name);
+    return { open, href: `/admin/mode?${next}#${name}` };
+  };
+  const todo = TO_DO.filter(([key]) => report.counts[key] > 0);
+  const sold = report.sales.orders > 0;
+  const unavailableOpen = params.voir === "indisponibles";
+  const unavailableRows = unavailableOpen
+    ? report.unavailable
+    : report.unavailable.slice(0, UNAVAILABLE_SHOWN);
 
   return (
     <>
       <PageHeader title="Mode" />
-      <ul className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
-        {COUNTS.map(([key, label, href]) => {
-          const value = report.counts[key];
-          const alarm = ALARMS.has(key) && value > 0;
-          return (
-            <li key={key}>
-              <Link
-                href={href}
-                className={`card block h-full p-4 sm:p-5 ${alarm ? "ring-2 ring-danger" : ""}`}
-              >
-                <span className="block text-sm font-semibold text-muted">{label}</span>
-                <span
-                  className={`mt-1 block font-display text-2xl font-bold tabular-nums sm:text-3xl ${alarm ? "text-danger" : ""}`}
+
+      <section aria-labelledby="a-traiter" className="mb-6">
+        <h2 id="a-traiter" className="titre-section">
+          À traiter
+        </h2>
+        {todo.length === 0 ? (
+          <p className="card mt-3 p-4 text-sm text-muted">
+            Rien en attente : aucune commande bloquée ni à expédier, aucun retour, et toutes les
+            tailles en vente sont en stock chez un fournisseur.
+          </p>
+        ) : (
+          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {todo.map(([key, label, href]) => (
+              <li key={key}>
+                <Link
+                  href={href}
+                  className={`card block h-full p-4 ${URGENT.has(key) ? "ring-2 ring-danger" : ""}`}
                 >
-                  {value}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="-mt-5 mb-8 text-xs text-muted">
-        Chiffres actuels, toutes dates confondues. Une variante est indisponible quand aucun de ses
-        fournisseurs ne l’a en stock.
-      </p>
+                  <span className="block text-sm font-semibold text-muted">{label}</span>
+                  <span
+                    className={`mt-1 block font-display text-2xl font-bold tabular-nums sm:text-3xl ${URGENT.has(key) ? "text-danger" : ""}`}
+                  >
+                    {report.counts[key]}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <dl className="mb-8 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        {ACTIVITY.map(([key, label]) => (
+          <div key={key} className="flex items-baseline gap-2">
+            <dt className="text-muted">{label}</dt>
+            <dd className="font-semibold tabular-nums">{report.counts[key]}</dd>
+          </div>
+        ))}
+      </dl>
 
       <PeriodForm
         path="/admin/mode"
@@ -224,58 +263,98 @@ export default async function FashionDashboardPage({
       />
       <MissingRates rates={report.missing_rates} currency={report.currency} />
 
-      <dl className="card mb-5 grid grid-cols-2 gap-4 p-4 sm:grid-cols-5 sm:p-5">
-        {totals.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd
-              className={`mt-1 font-display text-xl font-bold tabular-nums ${label === "Marge brute" && Number(report.sales.margin) < 0 ? "text-danger" : ""}`}
-            >
-              {value}
-            </dd>
+      {sold ? (
+        <>
+          <dl className="card mb-5 grid grid-cols-2 gap-4 p-4 sm:grid-cols-5 sm:p-5">
+            {[
+              ["Chiffre d’affaires des articles", money(report.sales.revenue)],
+              ["Coût fournisseurs et port", money(report.sales.cost)],
+              ["Marge brute", money(report.sales.margin)],
+              ["Articles vendus", String(report.sales.items_sold)],
+              ["Commandes", String(report.sales.orders)],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-sm text-muted">{label}</dt>
+                <dd
+                  className={`mt-1 font-display text-xl font-bold tabular-nums ${label === "Marge brute" && Number(report.sales.margin) < 0 ? "text-danger" : ""}`}
+                >
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Table
+              name="articles"
+              title="Articles les plus vendus"
+              lines={report.products}
+              money={money}
+              more={more("articles")}
+            />
+            <Table
+              name="marques"
+              title="Marques"
+              lines={report.brands}
+              money={money}
+              more={more("marques")}
+            />
+            <Table
+              name="categories"
+              title="Ventes par catégorie"
+              lines={report.categories}
+              money={money}
+              more={more("categories")}
+            />
+            <Table
+              name="pays"
+              title="Ventes par pays"
+              lines={report.countries}
+              money={money}
+              more={more("pays")}
+              label={(line) => COUNTRIES[line.label] ?? line.label}
+            />
+            <Table
+              name="fournisseurs"
+              title="Fournisseurs"
+              lines={report.suppliers}
+              money={money}
+              more={more("fournisseurs")}
+              suppliers
+            />
+            {report.return_reasons.length > 0 && (
+              <section aria-labelledby="motifs" className="card min-w-0 p-4">
+                <h2 id="motifs" className="titre-section">
+                  Motifs de retour
+                </h2>
+                <ul className="mt-2 divide-y divide-line text-sm">
+                  {report.return_reasons.map((row) => (
+                    <li key={row.reason} className="flex justify-between gap-4 py-2">
+                      <span>{RETURN_REASONS[row.reason] ?? row.reason}</span>
+                      <span className="font-semibold tabular-nums">{row.requests}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
-        ))}
-      </dl>
+        </>
+      ) : (
+        <p className="card p-4 text-sm text-muted">
+          Aucune vente de mode payée du {report.start} au {report.end}. Choisissez une période plus
+          longue pour voir les articles, marques, catégories et pays.
+        </p>
+      )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Table title="Articles les plus vendus" lines={report.products} money={money} />
-        <Table title="Marques" lines={report.brands} money={money} />
-        <Table title="Ventes par catégorie" lines={report.categories} money={money} />
-        <Table
-          title="Ventes par pays"
-          lines={report.countries}
-          money={money}
-          label={(line) => COUNTRIES[line.label] ?? line.label}
-        />
-        <Table title="Fournisseurs" lines={report.suppliers} money={money} suppliers />
-        <section aria-labelledby="motifs" className="card min-w-0 p-4">
-          <h2 id="motifs" className="titre-section">
-            Motifs de retour
+      {report.unavailable.length > 0 && (
+        <section
+          aria-labelledby="indisponibles-titre"
+          id="indisponibles"
+          className="card mt-5 min-w-0 scroll-mt-24"
+        >
+          <h2 id="indisponibles-titre" className="titre-section px-4 pt-4">
+            Tailles et couleurs indisponibles ({report.counts.unavailable_variants})
           </h2>
-          {report.return_reasons.length === 0 ? (
-            <p className="pt-2 text-sm text-muted">Aucune demande de retour sur cette période.</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-line text-sm">
-              {report.return_reasons.map((row) => (
-                <li key={row.reason} className="flex justify-between gap-4 py-2">
-                  <span>{RETURN_REASONS[row.reason] ?? row.reason}</span>
-                  <span className="font-semibold tabular-nums">{row.requests}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <section aria-labelledby="indisponibles-titre" id="indisponibles" className="card mt-5 min-w-0">
-        <h2 id="indisponibles-titre" className="titre-section px-4 pt-4">
-          Variantes indisponibles
-        </h2>
-        {report.unavailable.length === 0 ? (
-          <p className="px-4 pb-4 pt-2 text-sm text-muted">
-            Toutes les tailles et couleurs en vente sont en stock chez un fournisseur.
-          </p>
-        ) : (
           <div className="overflow-x-auto">
             <table className="mt-2 w-full min-w-[36rem] text-sm">
               <thead className="border-b border-line text-left text-muted">
@@ -301,7 +380,7 @@ export default async function FashionDashboardPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {report.unavailable.map((row) => (
+                {unavailableRows.map((row) => (
                   <tr key={row.sku}>
                     <th scope="row" className="px-4 py-2 text-left font-semibold">
                       <Link href={`/admin/produits/${row.product_id}`} className="lien">
@@ -320,13 +399,31 @@ export default async function FashionDashboardPage({
               </tbody>
             </table>
           </div>
-        )}
-      </section>
+          {report.unavailable.length > UNAVAILABLE_SHOWN && (
+            <p className="border-t border-line px-4 py-2 text-sm">
+              <Link
+                href={more("indisponibles").href}
+                scroll={false}
+                className="lien inline-block py-1"
+              >
+                {unavailableOpen ? "Voir moins" : `Voir les ${report.unavailable.length}`}
+              </Link>
+              {report.counts.unavailable_variants > report.unavailable.length && (
+                <span className="ml-2 text-muted">
+                  Les {report.unavailable.length} premières sur{" "}
+                  {report.counts.unavailable_variants}, par ordre alphabétique.
+                </span>
+              )}
+            </p>
+          )}
+        </section>
+      )}
 
       <p className="mt-4 text-xs text-muted">
-        Ventes de vêtements, chaussures, sacs et accessoires payées entre le {report.start} et le{" "}
-        {report.end}. La marge brute retire le fournisseur et son port, mais pas les frais de
-        paiement, les remboursements ni la publicité : ce n’est pas un bénéfice net.
+        Chiffres « À traiter » actuels, toutes dates confondues. Ventes de vêtements, chaussures,
+        sacs et accessoires payées sur la période. La marge brute retire le fournisseur et son port,
+        mais pas les frais de paiement, les remboursements ni la publicité : ce n’est pas un
+        bénéfice net.
       </p>
     </>
   );

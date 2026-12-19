@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.33.1
+
+- Tableaux de bord Statistiques, Parfums et Mode : les commandes de la période, les remboursements,
+  les nouveaux clients, les stocks, les commandes par statut et les retours sont filtrés et comptés
+  par la base de données au lieu d'être tous lus en mémoire. Les variantes, offres et fournisseurs
+  des lignes sont chargés en une fois : le nombre de requêtes ne grandit plus avec le nombre de
+  commandes (test à l'appui).
+- Tableau de bord Mode : chaque tableau renvoie ses 50 meilleures lignes au plus (les totaux restent
+  calculés sur tout) et la liste des variantes indisponibles 100 au plus, avec le total exact.
+- Écran allégé : « À traiter » ne montre que les compteurs non nuls, le reste tient sur une ligne ;
+  les tableaux montrent 5 lignes puis « Voir les N » ; une période sans vente affiche un seul
+  message au lieu de six tableaux vides.
+
 ## 0.33.0
 
 - Mode, phase 7 : tableau de bord *Admin > Mode* (`GET /api/v1/admin/stats/fashion`,

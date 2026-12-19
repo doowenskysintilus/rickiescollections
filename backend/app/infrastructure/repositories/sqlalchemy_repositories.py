@@ -1,12 +1,12 @@
 """SQLAlchemy implementations of the persistence contracts."""
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Collection, Generator
 from contextlib import AbstractContextManager, contextmanager
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
 from app.application.dto.catalog import ProductFilters
 from app.application.interfaces.unit_of_work import (
@@ -15,6 +15,7 @@ from app.application.interfaces.unit_of_work import (
     CatalogRepository,
     RateRepository,
     SellerRepository,
+    StatsRepository,
     UnitOfWork,
     UserRepository,
 )
@@ -25,6 +26,10 @@ from app.domain.value_objects.statuses import (
     FashionMaterial,
     OrderStatus,
     ProductStatus,
+    ProductType,
+    RefundStatus,
+    ReturnStatus,
+    SupplierOrderStatus,
 )
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
@@ -38,7 +43,9 @@ from app.infrastructure.persistence.models.catalog import (
     ProductVariant,
 )
 from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate, Order, OrderItem
-from app.infrastructure.persistence.models.identity import RevokedToken, Role, User
+from app.infrastructure.persistence.models.fulfillment import ReturnRequest, SupplierOrder
+from app.infrastructure.persistence.models.identity import Customer, RevokedToken, Role, User
+from app.infrastructure.persistence.models.payments import Payment, Refund
 from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
 from app.infrastructure.persistence.models.suppliers import (
     Supplier,
@@ -441,6 +448,223 @@ class SqlSellerRepository:
         )
 
 
+class SqlStatsRepository:
+    """Dashboard reads: the database filters and counts, so a large history stays fast."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._kept: list[object] = []
+
+    def paid_orders(self, start: date, end: date, statuses: Collection[OrderStatus]) -> list[Order]:
+        """Orders paid between start and end, both days included, with what their lines need."""
+
+        first = datetime.combine(start, time.min)
+        after = datetime.combine(end + timedelta(days=1), time.min)
+        orders = list(
+            self._session.scalars(
+                select(Order)
+                .where(Order.status.in_(statuses), Order.paid_at >= first, Order.paid_at < after)
+                .options(selectinload(Order.items), selectinload(Order.bundle_plans))
+            )
+        )
+        # Loaded once here, the variants and offers of every line are then read from the session.
+        # The session only holds weak references: keeping them here keeps them in its identity map.
+        lines = [item for order in orders for item in order.items]
+        for ids in _chunks(sorted({item.variant_id for item in lines})):
+            self._kept += self._session.scalars(
+                select(ProductVariant)
+                .where(ProductVariant.id.in_(ids))
+                .options(
+                    joinedload(ProductVariant.product).joinedload(Product.category),
+                    joinedload(ProductVariant.product).joinedload(Product.brand),
+                )
+            ).all()
+        offers: list[SupplierOffer] = []
+        for ids in _chunks(sorted({item.offer_id for item in lines})):
+            offers += self._session.scalars(
+                select(SupplierOffer)
+                .where(SupplierOffer.id.in_(ids))
+                .options(joinedload(SupplierOffer.supplier_product))
+            ).all()
+        self._kept += offers
+        for ids in _chunks(sorted({o.supplier_product.supplier_id for o in offers})):
+            self._kept += self._session.scalars(select(Supplier).where(Supplier.id.in_(ids))).all()
+        return orders
+
+    def supplier_orders(self, order_ids: Collection[int]) -> list[SupplierOrder]:
+        found: list[SupplierOrder] = []
+        for ids in _chunks(sorted(order_ids)):
+            query = select(SupplierOrder).where(SupplierOrder.order_id.in_(ids))
+            found.extend(self._session.scalars(query.order_by(SupplierOrder.id)))
+        return found
+
+    def refunds(self, first: datetime, last: datetime) -> list[tuple[Decimal, str]]:
+        rows = self._session.execute(
+            select(Refund.amount, Payment.currency)
+            .join(Payment, Payment.id == Refund.payment_id)
+            .where(
+                Refund.status == RefundStatus.SUCCEEDED,
+                Refund.created_at >= first,
+                Refund.created_at <= last,
+            )
+        )
+        return [(amount, currency) for amount, currency in rows]
+
+    def new_customers(self, first: datetime, last: datetime) -> int:
+        query = select(func.count(Customer.id)).where(
+            Customer.created_at >= first, Customer.created_at <= last
+        )
+        return self._session.scalar(query) or 0
+
+    def department_orders(
+        self, types: Collection[ProductType], open_statuses: Collection[SupplierOrderStatus]
+    ) -> tuple[dict[OrderStatus, int], int]:
+        """Orders with at least one line of these types, by status; their open supplier orders."""
+
+        orders = _lines_of(types).with_only_columns(OrderItem.order_id)
+        statuses = {
+            status: count
+            for status, count in self._session.execute(
+                select(Order.status, func.count(Order.id))
+                .where(Order.id.in_(orders))
+                .group_by(Order.status)
+            )
+        }
+        open_parts = self._session.scalar(
+            select(func.count(SupplierOrder.id)).where(
+                SupplierOrder.order_id.in_(orders), SupplierOrder.status.in_(open_statuses)
+            )
+        )
+        return statuses, open_parts or 0
+
+    def department_stock(
+        self, types: Collection[ProductType], limit: int
+    ) -> tuple[dict[str, int], list[dict[str, object]]]:
+        """Published items of these types; the sellable variants no supplier has in stock."""
+
+        live = and_(
+            Product.status == ProductStatus.PUBLISHED,
+            Product.deleted_at.is_(None),
+            Product.product_type.in_(types),
+        )
+        offers = (
+            select(
+                SupplierOffer.variant_id,
+                func.count(SupplierOffer.id).label("offers"),
+                func.max(SupplierOffer.stock_quantity).label("stock"),
+            )
+            .join(SupplierProduct, SupplierOffer.supplier_product_id == SupplierProduct.id)
+            .join(Supplier, SupplierProduct.supplier_id == Supplier.id)
+            .where(SupplierOffer.is_active, Supplier.is_active, Supplier.deleted_at.is_(None))
+            .group_by(SupplierOffer.variant_id)
+            .subquery()
+        )
+        stock = func.coalesce(offers.c.stock, 0)
+        sellable = (
+            select(Product.id)
+            .join(ProductVariant, ProductVariant.product_id == Product.id)
+            .outerjoin(offers, offers.c.variant_id == ProductVariant.id)
+            .where(live, ProductVariant.is_active, ProductVariant.deleted_at.is_(None))
+        )
+        count = func.count
+        products = self._session.scalar(select(count(Product.id)).where(live)) or 0
+        in_stock = sellable.where(stock > 0).subquery()
+        stocked = self._session.scalar(select(count(func.distinct(in_stock.c.id))))
+        missing = sellable.where(stock <= 0)
+        unavailable = self._session.scalar(select(count()).select_from(missing.subquery())) or 0
+        suppliers = self._session.scalar(
+            select(count(func.distinct(SupplierProduct.supplier_id)))
+            .select_from(SupplierOffer)
+            .join(SupplierProduct, SupplierOffer.supplier_product_id == SupplierProduct.id)
+            .join(Supplier, SupplierProduct.supplier_id == Supplier.id)
+            .join(ProductVariant, ProductVariant.id == SupplierOffer.variant_id)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(
+                live,
+                ProductVariant.is_active,
+                ProductVariant.deleted_at.is_(None),
+                SupplierOffer.is_active,
+                Supplier.is_active,
+                Supplier.deleted_at.is_(None),
+            )
+        )
+        rows = self._session.execute(
+            missing.with_only_columns(
+                Product.id,
+                Product.title,
+                ProductVariant.sku,
+                ProductVariant.name,
+                ProductVariant.attributes,
+                ProductVariant.color,
+                func.coalesce(offers.c.offers, 0),
+            )
+            .order_by(Product.title, ProductVariant.id)
+            .limit(limit)
+        )
+        counts = {
+            "active_products": products,
+            "out_of_stock": products - (stocked or 0),
+            "unavailable_variants": unavailable,
+            "active_suppliers": suppliers or 0,
+        }
+        return counts, [
+            {
+                "product_id": product_id,
+                "product": title,
+                "sku": sku,
+                "variant": name,
+                "size": (attributes or {}).get("size"),
+                "color": color,
+                "offers": offers_count,
+            }
+            for product_id, title, sku, name, attributes, color, offers_count in rows
+        ]
+
+    def department_returns(
+        self, types: Collection[ProductType], start: date, end: date
+    ) -> tuple[int, list[dict[str, object]]]:
+        """Requests still to decide, whatever their date; requests of the period by reason."""
+
+        lines = _lines_of(types).with_only_columns(OrderItem.id)
+        waiting = self._session.scalar(
+            select(func.count(ReturnRequest.id)).where(
+                ReturnRequest.order_item_id.in_(lines),
+                ReturnRequest.status == ReturnStatus.REQUESTED,
+            )
+        )
+        first = datetime.combine(start, time.min)
+        after = datetime.combine(end + timedelta(days=1), time.min)
+        reasons = self._session.execute(
+            select(ReturnRequest.reason, func.count(ReturnRequest.id))
+            .where(
+                ReturnRequest.order_item_id.in_(lines),
+                ReturnRequest.created_at >= first,
+                ReturnRequest.created_at < after,
+            )
+            .group_by(ReturnRequest.reason)
+        )
+        ranked = sorted(((reason.value, n) for reason, n in reasons), key=lambda r: (-r[1], r[0]))
+        return waiting or 0, [{"reason": reason, "requests": n} for reason, n in ranked]
+
+
+def _lines_of(types: Collection[ProductType]) -> Select[tuple[OrderItem]]:
+    """Order lines whose article is of one of these types."""
+
+    return (
+        select(OrderItem)
+        .join(ProductVariant, ProductVariant.id == OrderItem.variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .where(Product.product_type.in_(types))
+    )
+
+
+def _chunks(ids: list[int], size: int = 500) -> Generator[list[int]]:
+    """IN lists kept short: databases cap the number of bound parameters."""
+
+    for start in range(0, len(ids), size):
+        yield ids[start : start + size]
+
+
 class SqlUnitOfWork:
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -450,6 +674,7 @@ class SqlUnitOfWork:
         self.rates: RateRepository = SqlRateRepository(session)
         self.carts: CartRepository = SqlCartRepository(session)
         self.sellers: SellerRepository = SqlSellerRepository(session)
+        self.stats: StatsRepository = SqlStatsRepository(session)
 
     def add(self, entity: object) -> None:
         self._session.add(entity)

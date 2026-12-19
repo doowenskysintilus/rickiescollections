@@ -1,14 +1,16 @@
 """Persistence contracts the application services depend on."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from contextlib import AbstractContextManager
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 
 from app.application.dto.catalog import ProductFilters
+from app.domain.value_objects.statuses import OrderStatus, ProductType, SupplierOrderStatus
 from app.infrastructure.persistence.models.catalog import Brand, BrandAuthorization, Product
-from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate
+from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate, Order
+from app.infrastructure.persistence.models.fulfillment import SupplierOrder
 from app.infrastructure.persistence.models.identity import Role, User
 from app.infrastructure.persistence.models.sellers import Seller
 from app.infrastructure.persistence.models.suppliers import SupplierOffer
@@ -60,6 +62,26 @@ class SellerRepository(Protocol):
     def commission_percent(self) -> Decimal | None: ...
 
 
+class StatsRepository(Protocol):
+    """Dashboard reads, filtered and counted by the database."""
+
+    def paid_orders(
+        self, start: date, end: date, statuses: Collection[OrderStatus]
+    ) -> list[Order]: ...
+    def supplier_orders(self, order_ids: Collection[int]) -> list[SupplierOrder]: ...
+    def refunds(self, first: datetime, last: datetime) -> list[tuple[Decimal, str]]: ...
+    def new_customers(self, first: datetime, last: datetime) -> int: ...
+    def department_orders(
+        self, types: Collection[ProductType], open_statuses: Collection[SupplierOrderStatus]
+    ) -> tuple[dict[OrderStatus, int], int]: ...
+    def department_stock(
+        self, types: Collection[ProductType], limit: int
+    ) -> tuple[dict[str, int], list[dict[str, object]]]: ...
+    def department_returns(
+        self, types: Collection[ProductType], start: date, end: date
+    ) -> tuple[int, list[dict[str, object]]]: ...
+
+
 class UnitOfWork(Protocol):
     users: UserRepository
     catalog: CatalogRepository
@@ -67,6 +89,7 @@ class UnitOfWork(Protocol):
     rates: RateRepository
     carts: CartRepository
     sellers: SellerRepository
+    stats: StatsRepository
 
     def add(self, entity: object) -> None: ...
     def flush(self) -> None: ...

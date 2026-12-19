@@ -1,7 +1,7 @@
 """Sales figures for the dashboard: totals, a time series and one table per dimension."""
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -15,18 +15,17 @@ from app.domain.value_objects.statuses import (
     FASHION_TYPES,
     OrderStatus,
     ProductType,
-    RefundStatus,
     SupplierOrderStatus,
 )
 from app.infrastructure.persistence.models.catalog import Category, ProductVariant
 from app.infrastructure.persistence.models.commerce import Order, OrderItem
-from app.infrastructure.persistence.models.fulfillment import ReturnRequest, SupplierOrder
 from app.infrastructure.persistence.models.identity import Customer
-from app.infrastructure.persistence.models.payments import Payment
 from app.infrastructure.persistence.models.sellers import Seller
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierOffer
 
 ZERO = Decimal("0.00")
+TABLE_ROWS = 50  # rows per dashboard table; the page shows 5, then up to this
+UNAVAILABLE_SHOWN = 100  # the count stays exact; the list is for acting on, not for exporting
 DIMENSIONS = ("products", "categories", "families", "types", "brands", "suppliers", "countries")
 OPEN = (
     SupplierOrderStatus.PENDING,
@@ -91,11 +90,9 @@ class StatsService:
 
         with self._uow() as uow:
             money = _Converter(uow, currency)
-            # shortcut: reads every order, filter in SQL beyond ~20,000 orders
-            orders = [o for o in uow.list_all(Order) if o.status in EARNED and o.paid_at]
-            current = [o for o in orders if _within(o, start, end)]
+            current = uow.stats.paid_orders(start, end, EARNED)
             length = end - start + timedelta(days=1)
-            previous = [o for o in orders if _within(o, start - length, start - timedelta(1))]
+            previous = uow.stats.paid_orders(start - length, start - timedelta(1), EARNED)
             report = {
                 "start": start.isoformat(),
                 "end": end.isoformat(),
@@ -154,10 +151,9 @@ class StatsService:
 
         with self._uow() as uow:
             money = _Converter(uow, currency)
-            orders = [o for o in uow.list_all(Order) if o.status in EARNED and o.paid_at]
-            current = [o for o in orders if _within(o, start, end)]
+            current = uow.stats.paid_orders(start, end, EARNED)
             tables = _tables(uow, money, current, keep=_is_perfume)
-            counts, _ = _counts(uow, frozenset({ProductType.FRAGRANCE}), _is_perfume)
+            counts, _ = _counts(uow, {ProductType.FRAGRANCE}, limit=0)
             counts["active_perfumes"] = counts.pop("active_products")
             del counts["unavailable_variants"]
             report: dict[str, object] = {
@@ -175,12 +171,12 @@ class StatsService:
 
         with self._uow() as uow:
             money = _Converter(uow, currency)
-            orders = [o for o in uow.list_all(Order) if o.status in EARNED and o.paid_at]
-            current = [o for o in orders if _within(o, start, end)]
+            current = uow.stats.paid_orders(start, end, EARNED)
             tables = _tables(uow, money, current, keep=_is_fashion)
-            counts, unavailable = _counts(uow, FASHION_TYPES, _is_fashion)
-            returns = _fashion_returns(uow)
-            counts["open_returns"] = sum(r["status"] == "REQUESTED" for r in returns)
+            counts, unavailable = _counts(uow, FASHION_TYPES, limit=UNAVAILABLE_SHOWN)
+            counts["open_returns"], reasons = uow.stats.department_returns(
+                FASHION_TYPES, start, end
+            )
             products = tables["products"]
             assert isinstance(products, list)
             revenue = sum((Decimal(str(line["revenue"])) for line in products), ZERO)
@@ -198,12 +194,16 @@ class StatsService:
                     "items_sold": sum(int(str(line["quantity"])) for line in products),
                     "orders": sum(_has_items(uow, o, _is_fashion) for o in current),
                 },
+                # Totals above are over every line; each table keeps its best rows only.
                 **{
-                    name: tables[name] for name in ("products", "brands", "categories", "countries")
+                    name: _top(tables[name])
+                    for name in ("products", "brands", "categories", "countries")
                 },
-                "suppliers": _supplier_performance(uow, current, tables["suppliers"], _is_fashion),
-                "unavailable": unavailable[:100],
-                "return_reasons": _return_reasons(returns, start, end),
+                "suppliers": _top(
+                    _supplier_performance(uow, current, tables["suppliers"], _is_fashion)
+                ),
+                "unavailable": unavailable,
+                "return_reasons": reasons,
             }
             return report | {"missing_rates": sorted(money.missing)}
 
@@ -279,14 +279,10 @@ def _summary(
                 packaging += money.cost(
                     order, each * plan.quantity, str(row.get("cost_currency", order.currency))
                 )
-    refunds = ZERO
     first, last = datetime.combine(start, time.min), datetime.combine(end, time.max)
-    for payment in uow.list_all(Payment):
-        for refund in payment.refunds:
-            if refund.status is RefundStatus.SUCCEEDED and first <= refund.created_at <= last:
-                refunds += money(refund.amount, payment.currency)
+    refunds = sum((money(amount, code) for amount, code in uow.stats.refunds(first, last)), ZERO)
     gross = goods - cost - shipping
-    customers = sum(1 for c in uow.list_all(Customer) if first <= c.created_at <= last)
+    customers = uow.stats.new_customers(first, last)
     return {
         "revenue": f"{revenue:.2f}",
         "orders": len(orders),
@@ -337,6 +333,13 @@ def _series(
     return [{"period": key, "revenue": f"{totals[key]:.2f}"} for key in keys]
 
 
+def _top(lines: object) -> list[dict[str, object]]:
+    """The TABLE_ROWS best-selling rows: already sorted by revenue."""
+
+    assert isinstance(lines, list)
+    return lines[:TABLE_ROWS]
+
+
 def _is_perfume(variant: ProductVariant) -> bool:
     return variant.product.product_type is ProductType.FRAGRANCE
 
@@ -353,89 +356,23 @@ def _has_items(uow: UnitOfWork, order: Order, keep: Callable[[ProductVariant], b
 
 
 def _counts(
-    uow: UnitOfWork, types: frozenset[ProductType], keep: Callable[[ProductVariant], bool]
+    uow: UnitOfWork, types: Collection[ProductType], limit: int
 ) -> tuple[dict[str, int], list[dict[str, object]]]:
-    """Figures of now, and the sellable variants that no supplier has in stock."""
+    """Figures of now, and up to limit sellable variants that no supplier has in stock."""
 
-    products = [p for p in uow.catalog.all_published() if p.product_type in types]
-    out = 0
-    suppliers: set[int] = set()
-    unavailable: list[dict[str, object]] = []
-    for product in products:
-        stocked = False
-        for variant in product.variants:
-            if not variant.is_active or variant.deleted_at is not None:
-                continue
-            offers = uow.catalog.active_offers(variant.id)
-            suppliers |= {o.supplier_product.supplier_id for o in offers}
-            if any(o.stock_quantity > 0 for o in offers):
-                stocked = True
-                continue
-            unavailable.append(
-                {
-                    "product_id": product.id,
-                    "product": product.title,
-                    "sku": variant.sku,
-                    "variant": variant.name,
-                    "size": (variant.attributes or {}).get("size"),
-                    "color": variant.color,
-                    "offers": len(offers),
-                }
-            )
-        out += not stocked
-    # shortcut: reads every order, filter in SQL beyond ~20,000 orders
-    orders = [o for o in uow.list_all(Order) if _has_items(uow, o, keep)]
-    statuses = [o.status for o in orders]
-    supplier_orders = [s for o in orders for s in uow.find(SupplierOrder, order_id=o.id)]
-    return {
-        "active_products": len(products),
-        "out_of_stock": out,
-        "unavailable_variants": len(unavailable),
-        "active_suppliers": len(suppliers),
-        "pending_orders": sum(s in (OrderStatus.PAID, OrderStatus.PROCESSING) for s in statuses),
-        "shipped_orders": sum(
-            s in (OrderStatus.PARTIALLY_SHIPPED, OrderStatus.SHIPPED) for s in statuses
-        ),
+    counts, unavailable = uow.stats.department_stock(types, limit)
+    statuses, open_parts = uow.stats.department_orders(types, OPEN)
+
+    def total(*wanted: OrderStatus) -> int:
+        return sum(statuses.get(status, 0) for status in wanted)
+
+    return counts | {
+        "pending_orders": total(OrderStatus.PAID, OrderStatus.PROCESSING),
+        "shipped_orders": total(OrderStatus.PARTIALLY_SHIPPED, OrderStatus.SHIPPED),
         # Payment refused before an order exists is not counted: nothing was charged.
-        "blocked_orders": sum(s is OrderStatus.REQUIRES_ATTENTION for s in statuses),
-        "open_supplier_orders": sum(s.status in OPEN for s in supplier_orders),
+        "blocked_orders": total(OrderStatus.REQUIRES_ATTENTION),
+        "open_supplier_orders": open_parts,
     }, unavailable
-
-
-def _fashion_returns(uow: UnitOfWork) -> list[dict[str, object]]:
-    """Return requests on fashion lines, whatever their date."""
-
-    # shortcut: reads every return request, filter in SQL beyond ~20,000 requests
-    found: list[dict[str, object]] = []
-    for request in uow.list_all(ReturnRequest):
-        item = uow.get(OrderItem, request.order_item_id)
-        variant = uow.get(ProductVariant, item.variant_id) if item else None
-        if variant is not None and _is_fashion(variant):
-            found.append(
-                {
-                    "status": request.status.value,
-                    "reason": request.reason.value,
-                    "day": request.created_at.date(),
-                }
-            )
-    return found
-
-
-def _return_reasons(
-    returns: list[dict[str, object]], start: date, end: date
-) -> list[dict[str, object]]:
-    """Requests made over the period, by reason: most frequent first."""
-
-    counts: dict[str, int] = defaultdict(int)
-    for row in returns:
-        day = row["day"]
-        assert isinstance(day, date)
-        if start <= day <= end:
-            counts[str(row["reason"])] += 1
-    return [
-        {"reason": reason, "requests": n}
-        for reason, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
-    ]
 
 
 def _supplier_performance(
@@ -448,16 +385,14 @@ def _supplier_performance(
 
     names = {s.id: s.name for s in uow.list_all(Supplier)}
     counts: dict[str, dict[str, int]] = {}
-    for order in orders:
-        if not _has_items(uow, order, keep):
-            continue
-        for sub in uow.find(SupplierOrder, order_id=order.id):
-            row = counts.setdefault(
-                names.get(sub.supplier_id, ""), {"supplier_orders": 0, "delivered": 0, "failed": 0}
-            )
-            row["supplier_orders"] += 1
-            row["delivered"] += sub.status is SupplierOrderStatus.DELIVERED
-            row["failed"] += sub.status in FAILED
+    kept = {order.id for order in orders if _has_items(uow, order, keep)}
+    for sub in uow.stats.supplier_orders(kept):
+        row = counts.setdefault(
+            names.get(sub.supplier_id, ""), {"supplier_orders": 0, "delivered": 0, "failed": 0}
+        )
+        row["supplier_orders"] += 1
+        row["delivered"] += sub.status is SupplierOrderStatus.DELIVERED
+        row["failed"] += sub.status in FAILED
     assert isinstance(sales, list)
     empty = {"supplier_orders": 0, "delivered": 0, "failed": 0}
     return [line | counts.get(str(line["label"]), empty) for line in sales]

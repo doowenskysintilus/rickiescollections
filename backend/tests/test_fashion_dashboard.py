@@ -1,6 +1,8 @@
 """Fashion dashboard: stock-outs per variant, orders, returns, sales by category and country."""
 
-from app.domain.value_objects.statuses import ReturnReason
+from sqlalchemy import event
+
+from app.domain.value_objects.statuses import FASHION_TYPES, ReturnReason
 from app.infrastructure.persistence.models.catalog import ProductVariant
 from app.infrastructure.persistence.models.commerce import OrderItem
 from app.infrastructure.persistence.models.fulfillment import ReturnRequest
@@ -9,6 +11,37 @@ from tests.test_checkout import checkout, stripe, webhook  # noqa: F401
 from tests.test_fashion import categories, item  # noqa: F401  (fixture)
 
 URL = "/api/v1/admin/stats/fashion"
+
+
+def buy(shop, stripe, slug: str, number: int) -> None:  # noqa: F811
+    """The number-th paid order of the test, of one unit of the item."""
+
+    shop.headers.pop("X-Cart-Token", None)
+    variant = shop.client.get(f"/api/v1/products/{slug}").json["variants"][0]["id"]
+    added = shop.client.post(
+        "/api/v1/cart/items", json={"variant_id": variant, "quantity": 1}, headers=shop.headers
+    )
+    shop.headers["X-Cart-Token"] = added.json["token"]
+    assert checkout(shop, key=f"key-{number:08d}").status_code == 201
+    assert webhook(shop, stripe.pay(f"cs_{number}")).status_code == 204
+
+
+def statements(app, call) -> int:
+    """SQL statements run by call."""
+
+    count = 0
+
+    def tick(*_args) -> None:
+        nonlocal count
+        count += 1
+
+    engine = app.extensions["container"].database.engine
+    event.listen(engine, "before_cursor_execute", tick)
+    try:
+        call()
+    finally:
+        event.remove(engine, "before_cursor_execute", tick)
+    return count
 
 
 def test_the_fashion_dashboard_counts_stock_orders_returns_and_sales(
@@ -28,13 +61,7 @@ def test_the_fashion_dashboard_counts_stock_orders_returns_and_sales(
         for offer in session.query(SupplierOffer).filter_by(variant_id=boot.id):
             offer.stock_quantity = 0
 
-    variant = shop.client.get("/api/v1/products/robe-stats").json["variants"][0]["id"]
-    added = shop.client.post(
-        "/api/v1/cart/items", json={"variant_id": variant, "quantity": 1}, headers=shop.headers
-    )
-    shop.headers["X-Cart-Token"] = added.json["token"]
-    assert checkout(shop).status_code == 201
-    assert webhook(shop, stripe.pay()).status_code == 204
+    buy(shop, stripe, "robe-stats", 1)
     with database.session() as session:
         line = session.query(OrderItem).one()
         session.add(ReturnRequest(order_item_id=line.id, reason=ReturnReason.WRONG_SIZE))
@@ -63,3 +90,31 @@ def test_the_fashion_dashboard_needs_the_orders_permission(shop):
         shop.client.get(f"{URL}?start=2026-02-01&end=2026-01-01", headers=shop.headers).status_code
         == 422
     )
+
+
+def test_the_dashboard_cost_does_not_grow_with_the_orders(shop, app, categories, stripe):  # noqa: F811
+    for slug in ("robe-a", "robe-b"):
+        assert shop.publish(item(shop, categories, "APPAREL", slug)).status_code == 204
+    report = lambda: shop.client.get(URL, headers=shop.headers)  # noqa: E731
+    buy(shop, stripe, "robe-a", 1)
+    once = statements(app, report)
+    for number in range(2, 6):
+        buy(shop, stripe, "robe-b" if number % 2 else "robe-a", number)
+    assert report().json["sales"]["orders"] == 5
+    # Loaded in bulk: five orders cost the same number of queries as one.
+    assert statements(app, report) <= once
+
+
+def test_the_unavailable_list_is_capped_but_the_count_is_exact(app, shop, categories):  # noqa: F811
+    for slug in ("veste-a", "veste-b", "veste-c"):
+        product = item(shop, categories, "APPAREL", slug)
+        assert shop.publish(product).status_code == 204
+    with app.extensions["container"].database.session() as session:
+        for offer in session.query(SupplierOffer):
+            offer.stock_quantity = 0
+    with app.extensions["container"].database.session() as session:
+        from app.infrastructure.repositories.sqlalchemy_repositories import SqlStatsRepository
+
+        counts, rows = SqlStatsRepository(session).department_stock(FASHION_TYPES, limit=2)
+    assert counts["unavailable_variants"] == 3 and counts["out_of_stock"] == 3
+    assert [row["product"] for row in rows] == ["Article veste-a", "Article veste-b"]
