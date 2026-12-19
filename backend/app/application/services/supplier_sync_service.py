@@ -34,6 +34,7 @@ from app.domain.services.pricing import CostInputs, minimum_selling_price
 from app.domain.services.text_search import fold
 from app.domain.value_objects.statuses import (
     COSMETIC_TYPES,
+    FASHION_TYPES,
     AuthorizationStatus,
     IntegrationState,
     ProductStatus,
@@ -376,11 +377,12 @@ class SupplierSyncService:
                 ProductImage(url=url, alt_text=product.title, position=i)
                 for i, url in enumerate(images)
             ]
+            fashion = data.product_type in FASHION_TYPES
             product.variants = [
                 ProductVariant(
                     sku=f"{supplier.code}-{row.supplier_sku}".upper()[:80],
                     name=(row.option_label or "Taille unique")[:150],
-                    attributes={"finish": row.finish} if row.finish else {},
+                    **_variant_facts(row, fashion),
                     gtin=_barcode(row),
                     price=price,
                     currency=data.price_currency,
@@ -662,9 +664,51 @@ def _file_item(row: PriceRow, known: SupplierProduct | None) -> CatalogItem | Ro
     )
 
 
-def _barcode(row: SupplierProduct) -> str | None:
+# The supplier's own option names (Syncee "option_Size", ...), English or French.
+_OPTION_FIELDS = {
+    "size": "size",
+    "taille": "size",
+    "pointure": "size",
+    "shoe size": "size",
+    "color": "color",
+    "colour": "color",
+    "couleur": "color",
+    "width": "width",
+    "largeur": "width",
+}
+_GRAMS = {"g": Decimal(1), "kg": Decimal(1000), "lb": Decimal("453.592"), "oz": Decimal("28.3495")}
+
+
+def _variant_facts(row: SupplierProduct, fashion: bool) -> dict[str, object]:
+    """What the supplier states for one variant: its weight and, for fashion, which option is
+    the colour, the size or the width. An option it does not name stays in the variant name."""
+
+    specifications = row.specifications or {}
+    facts: dict[str, object] = {"attributes": {"finish": row.finish} if row.finish else {}}
+    amount, _, unit = str(specifications.get("weight") or "").strip().partition(" ")
     try:
-        return TypeAdapter(Gtin).validate_python((row.specifications or {}).get("ean"))
+        grams = Decimal(amount.replace(",", ".")) * _GRAMS[unit.strip().lower()]
+        if 0 < grams <= 1_000_000:
+            facts["weight_g"] = int(grams.to_integral_value())
+    except (KeyError, ArithmeticError):
+        pass  # no weight, or a unit we do not know: entered by hand
+    if fashion:
+        for key, value in specifications.items():
+            field = _OPTION_FIELDS.get(key.removeprefix("option_").strip().lower())
+            if key.startswith("option_") and field and str(value).strip():
+                if field == "color":
+                    facts["color"] = str(value).strip()[:60]
+                else:
+                    facts["attributes"][field] = str(value).strip()[:100]  # type: ignore[index]
+    return facts
+
+
+def _barcode(row: SupplierProduct) -> str | None:
+    specifications = row.specifications or {}
+    try:
+        return TypeAdapter(Gtin).validate_python(
+            specifications.get("ean") or specifications.get("barcode")
+        )
     except ValidationError:
         return None  # unknown or mistyped: entered by hand on the product's page
 

@@ -62,6 +62,17 @@ code d'activation requis, au-delà de la limite de l'abonnement, introuvables. R
 vente : les produits arrivent avec la synchronisation ou le webhook, puis s'importent comme les
 autres.
 
+## Importer un article de mode
+
+Sur la page du fournisseur, *Importer* avec le type Vêtements, Chaussures, Sacs et maroquinerie ou
+Accessoires de mode crée un brouillon. Chaque variante reprend du fournisseur :
+
+- la couleur, la taille et la largeur, quand ses options s'appellent Color/Couleur,
+  Size/Taille/Pointure ou Width/Largeur (une autre option reste dans le nom de la variante) ;
+- le poids, s'il est donné en g, kg, lb ou oz, et le code-barres.
+
+La composition, le pays d'origine, l'entretien et le public ne sont jamais déduits d'un titre ou
+d'une photo : remplissez la fiche mode du brouillon avec la source où ils sont écrits.
 ## Recevoir les webhooks Syncee
 
 1. Dans *Settings > Developer > Webhooks* de Syncee, ajoutez l'adresse

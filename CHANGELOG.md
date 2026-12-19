@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.30.0
+
+- Mode, phase 4 : un article de fournisseur s'importe comme vêtement, chaussure, sac ou accessoire
+  de mode. Les options nommées par le fournisseur (Size, Taille, Pointure, Color, Couleur, Width,
+  Largeur) remplissent la taille, la couleur et la largeur de chaque variante ; une autre option
+  reste dans le nom de la variante. Le poids donné (g, kg, lb, oz) et le code-barres (champ
+  `barcode` de Syncee) sont repris. La composition, l'origine et l'entretien ne sont jamais déduits :
+  ils se saisissent dans la fiche mode, avec leur source.
 ## 0.29.0
 
 - Webhooks Syncee : `POST /api/v1/webhooks/syncee`, signature HMAC vérifiée avec

@@ -28,6 +28,8 @@ import { api } from "@/services/api";
 import { getBrands, getCategories } from "@/services/catalog";
 import { requirePermission } from "@/services/session";
 import type { PackagingOption } from "@/types/bundles";
+import { PRODUCT_TYPES } from "@/types/catalog";
+import { FASHION_TYPES } from "@/types/fashion";
 import type {
   CosmeticItem,
   SupplierDetail,
@@ -353,7 +355,7 @@ export default async function SupplierPage({
                 id="type"
                 name="product_type"
                 defaultValue={
-                  ["FRAGRANCE", "MAKEUP"].find((t) => s.product_types.includes(t)) ??
+                  ["FRAGRANCE", "MAKEUP", ...FASHION_TYPES].find((t) => s.product_types.includes(t)) ??
                   (s.cosmetics ? "MAKEUP" : "JEWELRY")
                 }
                 className="input"
@@ -361,6 +363,11 @@ export default async function SupplierPage({
                 <option value="JEWELRY">Bijou</option>
                 <option value="MAKEUP">Maquillage</option>
                 <option value="FRAGRANCE">Parfum</option>
+                {FASHION_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {PRODUCT_TYPES[type]}
+                  </option>
+                ))}
               </select>
             </div>
             <p className="text-sm text-muted sm:col-span-2">

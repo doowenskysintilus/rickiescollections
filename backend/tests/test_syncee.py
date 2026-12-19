@@ -18,6 +18,8 @@ from app.application.interfaces.supplier_adapter import (
     SupplierRejected,
     SupplierUnavailable,
 )
+from app.application.services.supplier_sync_service import _variant_facts
+from app.infrastructure.persistence.models.catalog import ProductVariant
 from app.infrastructure.persistence.models.fulfillment import SupplierOrder
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierProduct
 from app.infrastructure.suppliers.syncee import SynceeAdapter
@@ -404,3 +406,50 @@ def test_order_webhooks_refresh_that_order_from_syncee(app, client, admin, shop,
     event = {"id": "e7", "topic": "order.fulfilled", "data": {"id": external}}
     assert deliver(client, event).json == {"status": "PROCESSED"}
     assert refreshed == [part["id"]]
+
+
+def test_a_syncee_shoe_is_imported_with_its_size_colour_weight_and_barcode(
+    app, client, shop, syncee, fake
+):
+    fake.products["1"][0]["variants"][0] |= {"weight": "0.5", "weight_unit": "kg"}
+    headers = shop.headers
+    assert client.post(f"/api/v1/admin/suppliers/{syncee}/sync", headers=headers).status_code == 200
+    category = shop.post("/categories", {"name": "Bottines", "slug": "bottines"})
+    response = client.post(
+        f"/api/v1/admin/suppliers/{syncee}/imports",
+        json={
+            "external_id": "7_10_boots",
+            "brand_id": shop.brand(slug="boots-co"),
+            "category_id": category,
+            "product_type": "FOOTWEAR",
+            "price": "89.00",
+            "shipping_cost": "12.00",
+            "destination_countries": ["CA", "US"],
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.json
+    with app.extensions["container"].database.session() as session:
+        variants = session.query(ProductVariant).filter_by(product_id=response.json["id"]).all()
+        facts = {(v.name, v.color, v.attributes.get("size"), v.gtin, v.weight_g) for v in variants}
+    assert facts == {
+        ("38 / Noir", "Noir", "38", "0012345678905", 500),
+        ("39 / Noir", "Noir", "39", None, None),
+    }
+
+
+@pytest.mark.parametrize(
+    ("weight", "grams"),
+    [("500 g", 500), ("1,2 lb", 544), ("3 oz", 85), ("12 stone", None), ("", None)],
+)
+def test_variant_weight_units_and_options_only_for_fashion(weight, grams):
+    row = SupplierProduct(
+        supplier_sku="x/1",
+        title="x",
+        finish="",
+        specifications={"weight": weight, "option_Couleur": "Rouge", "option_Matière": "Coton"},
+    )
+    assert _variant_facts(row, fashion=True).get("weight_g") == grams
+    assert _variant_facts(row, fashion=True)["color"] == "Rouge"
+    assert _variant_facts(row, fashion=True)["attributes"] == {}  # Matière is not an option field
+    assert "color" not in _variant_facts(row, fashion=False)
