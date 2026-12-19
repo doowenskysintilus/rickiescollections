@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     dropfragrance_api_key: SecretStr = SecretStr("")
     cj_api_base_url: str = "https://developers.cjdropshipping.com/api2.0/v1"
     cj_api_key: SecretStr = SecretStr("")
+    syncee_api_base_url: str = "https://connect.syncee.com/v1"
+    syncee_api_token: SecretStr = SecretStr("")
     # Ship-from country (e.g. US for the US warehouse) and carrier name, as CJ's freight
     # calculation gives them for the products sold. Orders are refused while either is empty.
     cj_from_country: str = ""

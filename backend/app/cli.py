@@ -487,8 +487,102 @@ FASHION_CATEGORIES = {
 }
 
 
+FASHION_TYPES = ["APPAREL", "FOOTWEAR", "BAG", "FASHION_ACCESSORY"]
+# What each supplier's own pages say: see docs/suppliers/MODE.md.
+FASHION_READ_ON = date(2026, 12, 19)
+FASHION_SUPPLIERS: dict[str, tuple[str, dict[str, object]]] = {
+    "syncee": (
+        "Syncee",
+        {
+            "website": "https://syncee.com/",
+            "product_types": FASHION_TYPES,
+            "api_docs_url": "https://connect.syncee.com/v1/docs",
+            "api_authentication": "En-tête Authorization: Bearer sk_…, jeton d'une boutique "
+            "« Custom store (API) » (Settings > Developer).",
+            "api_limits": "Requêtes par minute selon la formule (rate_limit_per_minute).",
+            "access_fees": "Abonnement Syncee qui inclut la Custom store (API) ; prix non lu.",
+            "notes": "Place de marché de fournisseurs. Connecteur : catalogue, commandes "
+            "(clé d'idempotence), suivi. Les commandes se paient sur syncee.com. Livraison au "
+            "Canada et aux États-Unis à vérifier fournisseur par fournisseur. Que le prix de "
+            "variante soit le prix facturé n'est pas écrit : à confirmer à la première commande.",
+        },
+    ),
+    "brandsgateway": (
+        "BrandsGateway",
+        {
+            "website": "https://brandsgateway.com/",
+            "product_types": FASHION_TYPES,
+            "api_docs_url": "https://nova.shopwoo.com/api/v1/docs",
+            "api_authentication": "En-tête Authorization: Bearer, jeton du compte (Basic en "
+            "cours de retrait).",
+            "access_fees": "Formule « REST API/CSV » requise, 395 € par mois affichés, plus "
+            "l'abonnement dropshipping de la boutique.",
+            "notes": "API documentée : catalogue, commandes, paiement par portefeuille protégé "
+            "par request_key, suivi, mode test. Non connecté : la devise des prix du catalogue, "
+            "le sens de regular_price (prix d'achat ou prix conseillé) et les pays livrés ne "
+            "sont pas documentés. À demander au support avant de brancher.",
+        },
+    ),
+    "bigbuy": (
+        "BigBuy",
+        {
+            "website": "https://www.bigbuy.eu/",
+            "product_types": FASHION_TYPES,
+            "api_docs_url": "https://api.bigbuy.eu/rest/doc",
+            "api_authentication": "En-tête Authorization: Bearer (JWT).",
+            "api_limits": "Limite par route, par exemple 10 lectures de prix par heure.",
+            "warehouses": "Europe",
+            "notes": "API documentée : catalogue, prix de gros, stock, commandes, frais de port "
+            "par pays, suivi. Non connecté : livraison au Canada et aux États-Unis et offre mode "
+            "à vérifier. Le site public refuse la lecture automatique.",
+        },
+    ),
+    "trendsi": (
+        "Trendsi",
+        {
+            "website": "https://www.trendsi.com/",
+            "product_types": FASHION_TYPES,
+            "warehouses": "États-Unis et entrepôts à l'étranger",
+            "delivery_countries": ["CA", "US"],
+            "dropshipping_policy": "Dropshipping gratuit jusqu'à 500 produits listés (annoncé).",
+            "notes": "Aucune API publique : intégrations Shopify et TikTok Shop seulement.",
+        },
+    ),
+    "fashiongo": (
+        "FashionGo",
+        {
+            "website": "https://www.fashiongo.net/",
+            "product_types": FASHION_TYPES,
+            "notes": "Place de marché de gros : inscription avec permis de revendeur, validée "
+            "en 1 à 2 jours ouvrés. Aucun dropshipping ni API pour les détaillants trouvés.",
+        },
+    ),
+    "spocket": (
+        "Spocket",
+        {
+            "website": "https://www.spocket.co/",
+            "product_types": FASHION_TYPES,
+            "notes": "Aucune documentation d'API officielle trouvée (developers.spocket.co "
+            "n'existe pas). Ne pas brancher sans documentation officielle.",
+        },
+    ),
+    "avasam": (
+        "Avasam",
+        {
+            "website": "https://www.avasam.com/",
+            "product_types": FASHION_TYPES,
+            "api_docs_url": "https://help.avasam.com/api",
+            "api_authentication": "Jeton demandé avec la consumer key et la secret key du "
+            "compte vendeur.",
+            "notes": "API vendeur documentée : catalogue, stock, création de commande. Exemples "
+            "au Royaume-Uni en livres ; livraison au Canada et aux États-Unis non indiquée.",
+        },
+    ),
+}
+
+
 def seed_fashion(session: Session) -> None:
-    """Idempotent. Categories only: no brand, supplier or garment is assumed."""
+    """Idempotent. No brand or garment is assumed, and every supplier starts unverified."""
 
     category = _categories(session)
     root = category("mode", "Mode", None)
@@ -496,6 +590,14 @@ def seed_fashion(session: Session) -> None:
         family = category(slug, name, root)
         for child, label in children.items():
             category(f"{slug}-{child}", label, family)
+
+    suppliers = _suppliers(session, {code: name for code, (name, _) in FASHION_SUPPLIERS.items()})
+    known = set(session.scalars(select(SupplierProfile.supplier_id)))
+    for code, (_, facts) in FASHION_SUPPLIERS.items():
+        if suppliers[code].id not in known:  # never overwrites what the team typed
+            session.add(
+                SupplierProfile(supplier_id=suppliers[code].id, read_on=FASHION_READ_ON, **facts)
+            )
 
 
 def seed_jewelry(session: Session) -> None:

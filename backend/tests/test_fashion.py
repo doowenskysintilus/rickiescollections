@@ -4,9 +4,10 @@ import pytest
 
 from app.application.dto.suppliers import ReturnInput
 from app.application.services.order_service import _DAYS
-from app.cli import seed_fashion
-from app.domain.value_objects.statuses import ReturnReason
+from app.cli import FASHION_SUPPLIERS, seed_fashion
+from app.domain.value_objects.statuses import ReturnReason, SupplierStatus
 from app.infrastructure.persistence.models.catalog import Category
+from app.infrastructure.persistence.models.suppliers import Supplier, SupplierProfile
 
 RECORD = {
     "audience": "WOMEN",
@@ -78,6 +79,25 @@ def test_categories_are_seeded_once_under_three_levels(app, categories):
             )
     # The same name in two families keeps two slugs.
     assert {"chaussures-femme-sneakers", "chaussures-homme-sneakers"} <= categories.keys()
+
+
+def test_fashion_suppliers_start_disabled_unverified_and_only_syncee_is_connected(app, categories):
+    container = app.extensions["container"]
+    with container.database.session() as session:
+        seed_fashion(session)  # a second run adds nothing
+        rows = {
+            s.code: s for s in session.query(Supplier).filter(Supplier.code.in_(FASHION_SUPPLIERS))
+        }
+        profiles = {p.supplier_id: p for p in session.query(SupplierProfile)}
+        assert set(rows) == set(FASHION_SUPPLIERS) and len(rows) == 7
+        for supplier in rows.values():
+            assert not supplier.is_active
+            profile = profiles[supplier.id]
+            assert profile.status is SupplierStatus.NOT_VERIFIED and profile.read_on
+        assert profiles[rows["trendsi"].id].delivery_countries == ["CA", "US"]
+    registry = container.adapters
+    connected = {code for code in FASHION_SUPPLIERS if registry.build(code, {})}
+    assert connected == {"syncee"}
 
 
 def test_unknown_facts_stay_empty_and_the_record_is_replaced(shop, categories):

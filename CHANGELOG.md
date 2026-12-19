@@ -1,5 +1,17 @@
 ﻿# Changelog
 
+## 0.28.0
+
+- Mode, phase 3 : fournisseurs étudiés dans leur documentation officielle (relevé du 2026-12-19,
+  `docs/suppliers/MODE.md`). `flask seed-fashion` crée les fiches de Syncee, BrandsGateway, BigBuy,
+  Trendsi, FashionGo, Spocket et Avasam, désactivées et « Non vérifié ».
+- Connecteur Syncee (Connector API v1) : catalogues lus page par page, une ligne par variante (prix,
+  devise, stock) ; commande envoyée après le paiement du client avec une clé d'idempotence, renvoyée
+  une fois avec la même clé si la réponse se perd ; statut et suivi. Rien n'est débité : les
+  commandes se paient sur syncee.com. Jeton dans *Admin > Fournisseurs* ou `SYNCEE_API_TOKEN`.
+- Pas de connecteur pour BrandsGateway ni BigBuy malgré leur API : la devise et le sens des prix
+  (BrandsGateway) ou la livraison au Canada et aux États-Unis (BigBuy) ne sont pas documentés.
+
 ## 0.27.0
 
 - Mode, phase 2 : guides des tailles (*Admin > Guides des tailles*), un par marque et par

@@ -13,6 +13,7 @@ from app.infrastructure.suppliers.pending import (
     BranvasAdapter,
     MerryshineAdapter,
 )
+from app.infrastructure.suppliers.syncee import SynceeAdapter
 
 # Suppliers whose items need a cosmetic compliance record (INCI, markets...).
 COSMETIC_ADAPTERS = frozenset({"cosmeticwholesale", "beautydropshipping", "jubilee"})
@@ -30,6 +31,7 @@ class AdapterRegistry:
             "cosmeticwholesale": {"token": settings.cosmetic_wholesale_token},
             "dropfragrance": {"api_key": settings.dropfragrance_api_key},
             "cjdropshipping": {"api_key": settings.cj_api_key},
+            "syncee": {"token": settings.syncee_api_token},
         }.get(adapter_key, {})
         return {k: v.get_secret_value() for k, v in values.items() if v.get_secret_value()}
 
@@ -56,6 +58,8 @@ class AdapterRegistry:
                 logistic_name=self._settings.cj_logistic_name,
                 sandbox=self._settings.cj_sandbox,
             )
+        if adapter_key == "syncee":
+            return SynceeAdapter(credentials, self._settings.syncee_api_base_url, self.transport)
         pending: dict[str, type[SupplierAdapter]] = {
             "branvas": BranvasAdapter,
             "merryshine": MerryshineAdapter,
