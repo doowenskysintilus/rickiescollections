@@ -6,6 +6,7 @@ import { MissingRates, PeriodForm, StatTiles, type Tile } from "@/components/sta
 import { RevenueChart } from "@/components/stats/revenue-chart";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
+import { Pagination } from "@/components/ui/pagination";
 import { formatMoney } from "@/lib/format";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
@@ -65,7 +66,7 @@ type Report = {
   series: { period: string; revenue: string }[];
 } & Record<View, Line[]>;
 
-const ROWS = 100;
+const ROWS = 20;
 const COUNTRIES: Record<string, string> = { CA: "Canada", US: "États-Unis" };
 
 export default async function StatsPage({ searchParams }: { searchParams: SearchParams }) {
@@ -172,6 +173,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
 
   const lines = report[view];
   const people = view === "sellers" || view === "customers";
+  const pages = Math.max(1, Math.ceil(lines.length / ROWS));
+  const page = Math.min(Math.max(Number(params.page) || 1, 1), pages);
   const total = lines.reduce((sum, line) => sum + Number(line.revenue), 0);
   const name = (line: Line) =>
     view === "types"
@@ -208,7 +211,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
         {(Object.keys(VIEWS) as View[]).map((key) => (
           <Link
             key={key}
-            href={href({ vue: key })}
+            href={href({ vue: key, page: "1" })}
             aria-current={key === view ? "page" : undefined}
             scroll={false}
             className="-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted hover:text-ink aria-[current=page]:border-prune aria-[current=page]:text-prune"
@@ -269,7 +272,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {lines.slice(0, ROWS).map((line, i) => {
+              {lines.slice((page - 1) * ROWS, page * ROWS).map((line, i) => {
                 const share = total > 0 ? (Number(line.revenue) / total) * 100 : 0;
                 return (
                   <tr key={`${line.label}-${i}`} className="hover:bg-canvas">
@@ -322,11 +325,17 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
           </table>
           {lines.length > ROWS && (
             <p className="border-t border-line px-4 py-3 text-sm text-muted">
-              Les {ROWS} premiers sur {lines.length}, classés par chiffre d’affaires.
+              {lines.length} lignes, classées par chiffre d’affaires.
             </p>
           )}
         </div>
       )}
+      <Pagination
+        path="/admin/statistiques"
+        params={{ ...params, vue: view }}
+        total={lines.length}
+        pageSize={ROWS}
+      />
       <p className="mt-4 text-xs text-muted">
         Commandes payées entre le {report.start} et le {report.end} (heure UTC). La marge des
         tableaux retire le fournisseur et son port, au taux de change du jour de la commande. Aucune

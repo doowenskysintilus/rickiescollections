@@ -225,7 +225,11 @@ export function PackagingProfile({
         annonce reste à confirmer. {unverified.length} sur {Object.keys(CAPABILITIES).length} non
         vérifiées.
       </p>
-      <ul className="card divide-y divide-line">
+      <details className="card">
+        <summary className="cursor-pointer p-4 text-sm font-semibold">
+          Voir les {Object.keys(CAPABILITIES).length} capacités ({options.length} vérifiées)
+        </summary>
+      <ul className="divide-y divide-line border-t border-line">
         {(Object.entries(CAPABILITIES) as [Capability, string][]).map(([capability, label]) => {
           const option = known.get(capability);
           return (
@@ -266,6 +270,7 @@ export function PackagingProfile({
           );
         })}
       </ul>
+      </details>
       <details className="card mt-3 p-4 text-sm">
         <summary className="cursor-pointer font-semibold">
           Questions à envoyer au fournisseur

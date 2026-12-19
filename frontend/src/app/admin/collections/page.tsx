@@ -32,12 +32,16 @@ export default async function CollectionsAdminPage({ searchParams }: { searchPar
           detail="Réunissez des articles par style ou par saison, ou composez un look que le client achète pièce par pièce."
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="card divide-y divide-line">
           {items.map((c) => (
-            <li key={c.id} className="card flex flex-wrap items-center gap-4 p-4">
-              <div className="min-w-0 flex-1 basis-64">
-                <h2 className="font-semibold">{c.title}</h2>
-                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate font-semibold">
+                  <Link href={`/admin/collections/${c.id}`} className="hover:underline">
+                    {c.title}
+                  </Link>
+                </h2>
+                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                   <span
                     className={`badge ${c.is_published && c.on_sale ? "badge-succes" : "badge-neutre"}`}
                   >
@@ -47,7 +51,7 @@ export default async function CollectionsAdminPage({ searchParams }: { searchPar
                   vente sur {c.items}
                 </p>
               </div>
-              <Link href={`/admin/collections/${c.id}`} className="btn btn-secondary btn-sm">
+              <Link href={`/admin/collections/${c.id}`} className="btn btn-ghost btn-sm hidden shrink-0 sm:inline-flex">
                 Modifier <span className="sr-only">{c.title}</span>
               </Link>
             </li>

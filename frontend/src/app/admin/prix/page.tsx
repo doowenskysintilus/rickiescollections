@@ -11,9 +11,13 @@ import {
   setRates,
 } from "@/features/admin/price-actions";
 import { formatDay, formatMoney } from "@/lib/format";
+
+import { Pagination } from "@/components/ui/pagination";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requirePermission } from "@/services/session";
+
+const PAGE_SIZE = 10;
 
 export const metadata: Metadata = { title: "Prix et marges" };
 
@@ -46,7 +50,8 @@ const PAIRS = ["USD/CAD", "EUR/CAD", "CAD/USD", "EUR/USD"];
 
 export default async function PricesPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("pricing.manage");
-  const { m } = await readParams(searchParams);
+  const params = await readParams(searchParams);
+  const { m } = params;
   const [rates, margins, suggestions] = await Promise.all([
     api<Rates>("/admin/exchange-rates"),
     api<{ items: CategoryMargin[] }>("/admin/pricing/categories"),
@@ -100,7 +105,11 @@ export default async function PricesPage({ searchParams }: { searchParams: Searc
   const usd = byPair.get("USD/CAD");
   const eur = byPair.get("EUR/CAD");
   const items = suggestions.data.items;
-  const changes = items.filter((s) => s.recommended && s.recommended !== s.price);
+  const changes = items
+    .filter((s) => s.recommended && s.recommended !== s.price)
+    .sort((a, b) => Number(b.below_minimum) - Number(a.below_minimum));
+  const pages = Math.max(1, Math.ceil(changes.length / PAGE_SIZE));
+  const page = Math.min(Math.max(Number(params.page) || 1, 1), pages);
   const losing = items.filter((s) => s.below_minimum);
   const unknown = items.filter((s) => s.reason);
 
@@ -275,7 +284,7 @@ export default async function PricesPage({ searchParams }: { searchParams: Searc
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {changes.map((s) => {
+                  {changes.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((s) => {
                     const up = Number(s.recommended) > Number(s.price);
                     return (
                       <tr key={s.variant_id} className="hover:bg-canvas">
@@ -335,6 +344,13 @@ export default async function PricesPage({ searchParams }: { searchParams: Searc
             </div>
           </form>
         )}
+        <Pagination
+          path="/admin/prix"
+          params={params}
+          total={changes.length}
+          pageSize={PAGE_SIZE}
+          anchor="suggestions"
+        />
         {unknown.length > 0 && (
           <p className="mt-4 text-sm text-muted">
             Sans prix conseillé : {unknown.length} article{unknown.length > 1 ? "s" : ""} sans

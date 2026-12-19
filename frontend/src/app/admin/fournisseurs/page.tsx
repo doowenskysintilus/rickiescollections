@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ListTools, PAGE_SIZE, pageOf } from "@/components/admin/list-tools";
 import { PageHeader } from "@/components/layout/page-header";
 import { SupplierBadges } from "@/components/admin/supplier-badges";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Notice } from "@/components/ui/form";
+import { Pagination } from "@/components/ui/pagination";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { createSupplier } from "@/features/admin/supplier-actions";
 import { readParams, type SearchParams } from "@/lib/params";
@@ -14,12 +16,28 @@ import type { SupplierCard } from "@/types/suppliers";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
+const STATES: [string, string][] = [
+  ["", "Tous"],
+  ["true", "Activés"],
+  ["false", "Désactivés"],
+];
+const COLUMNS = [
+  ["products_imported", "Importés"],
+  ["products_active", "En vente"],
+  ["pending_orders", "À envoyer"],
+  ["failed_orders", "En échec"],
+  ["tracked_orders", "Suivi en cours"],
+] as const;
+
 export default async function SuppliersPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("suppliers.manage");
-  const { m } = await readParams(searchParams);
+  const params = await readParams(searchParams);
+  const { m } = params;
   const result = await api<{ items: SupplierCard[] }>("/admin/supplier-dashboard");
   if (!result.ok) return <Notice code={result.code} />;
   const { items } = result.data;
+  const kept = params.etat ? items.filter((s) => String(s.is_active) === params.etat) : items;
+  const { rows, total } = pageOf(kept, params, (s) => `${s.name} ${s.code}`);
 
   return (
     <>
@@ -40,38 +58,61 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
       {items.length === 0 ? (
         <EmptyState title="Aucun fournisseur" detail="Ajoutez le premier ci-dessus." />
       ) : (
-        <ul className="cascade space-y-4">
-          {items.map((s) => (
-            <li key={s.id} className="card p-5 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <h2 className="titre-section">{s.name}</h2>
-                <Link href={`/admin/fournisseurs/${s.id}`} className="btn btn-secondary btn-sm">
-                  Gérer <span className="sr-only">{s.name}</span>
-                </Link>
-              </div>
-              <div className="mt-3">
-                <SupplierBadges supplier={s} />
-              </div>
-              <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-                {[
-                  ["Importés", s.products_imported],
-                  ["En vente", s.products_active],
-                  ["Commandes à envoyer", s.pending_orders],
-                  ["En échec", s.failed_orders],
-                  ["Suivi en cours", s.tracked_orders],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-muted">{label}</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-                  </div>
+        <>
+          <ListTools
+            path="/admin/fournisseurs"
+            params={params}
+            total={total}
+            placeholder="Nom ou code"
+            filter={{ name: "etat", options: STATES }}
+          />
+          <div className="card overflow-x-auto">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead className="border-b border-line text-left text-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-2 font-semibold">
+                    Fournisseur
+                  </th>
+                  {COLUMNS.map(([, label]) => (
+                    <th key={label} scope="col" className="px-3 py-2 text-right font-semibold">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((s) => (
+                  <tr key={s.id} className="align-top">
+                    <th scope="row" className="px-4 py-3 text-left font-normal">
+                      <Link href={`/admin/fournisseurs/${s.id}`} className="font-semibold hover:underline">
+                        {s.name}
+                      </Link>
+                      <div className="mt-1">
+                        {s.is_active ? (
+                          <SupplierBadges supplier={s} />
+                        ) : (
+                          <span className="badge badge-neutre">Désactivé</span>
+                        )}
+                      </div>
+                      {s.last_sync_error && (
+                        <p className="mt-1 break-words text-xs text-danger">{s.last_sync_error}</p>
+                      )}
+                    </th>
+                    {COLUMNS.map(([key, label]) => (
+                      <td
+                        key={label}
+                        className={`px-3 py-3 text-right tabular-nums ${key === "failed_orders" && s[key] > 0 ? "font-semibold text-danger" : s[key] ? "font-semibold" : "text-muted"}`}
+                      >
+                        {s[key]}
+                      </td>
+                    ))}
+                  </tr>
                 ))}
-              </dl>
-              {s.last_sync_error && (
-                <p className="mt-3 break-words text-sm text-danger">{s.last_sync_error}</p>
-              )}
-            </li>
-          ))}
-        </ul>
+              </tbody>
+            </table>
+          </div>
+          <Pagination path="/admin/fournisseurs" params={params} total={total} pageSize={PAGE_SIZE} />
+        </>
       )}
     </>
   );

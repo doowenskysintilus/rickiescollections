@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ListTools, PAGE_SIZE, pageOf } from "@/components/admin/list-tools";
 import { PageHeader } from "@/components/layout/page-header";
+import { Pagination } from "@/components/ui/pagination";
 import { ArticleSaleFields, GroupSaleFields } from "@/components/admin/sale-calculator";
 import { StatTile } from "@/components/admin/stat-tile";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -30,7 +32,8 @@ function period(article: Article): string {
 
 export default async function SalesPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("pricing.manage");
-  const { m, vue } = await readParams(searchParams);
+  const params = await readParams(searchParams);
+  const { m, vue } = params;
   const [articles, alerts, brands, categories] = await Promise.all([
     api<ArticleList>("/admin/articles"),
     api<{ items: { variant_id: number }[] }>("/admin/pricing/alerts"),
@@ -58,7 +61,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
     alertes: all.filter((a) => losing.has(a.variant_id)),
   };
   const view = vue && vue in views ? (vue as keyof typeof views) : "tous";
-  const shown = views[view];
+  const { rows: shown, total } = pageOf(
+    views[view],
+    params,
+    (a) => `${a.product_title} ${a.name}`,
+  );
   const tiles = [
     ["tous", "Articles", "text-ink"],
     ["actives", "Promos actives", "text-prune"],
@@ -69,9 +76,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
   return (
     <>
       <PageHeader title="Articles en promo" />
-      <form action={setGroupSale} className="card mb-6 p-5 sm:p-6">
-        <h2 className="titre-section">Mettre un groupe en promo</h2>
-        <p className="mt-1 text-sm text-muted">
+      <details className="card mb-6 p-5 sm:p-6">
+        <summary className="titre-section cursor-pointer">Mettre un groupe en promo</summary>
+      <form action={setGroupSale}>
+        <p className="mt-2 text-sm text-muted">
           Le même rabais pour tous les articles du groupe ; une famille comprend toutes ses
           catégories. Les articles ajoutés plus tard au groupe ne sont pas inclus : appliquez de
           nouveau pour eux.
@@ -136,6 +144,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
           </ConfirmButton>
         </div>
       </form>
+      </details>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map(([key, label, tone], index) => (
           <StatTile
@@ -150,6 +159,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
         ))}
       </div>
       <Notice code={m} />
+      <ListTools
+        path="/admin/promos"
+        params={params}
+        total={total}
+        placeholder="Produit ou modèle"
+      />
 
       {shown.length === 0 ? (
         <EmptyState
@@ -163,10 +178,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
       ) : (
         <ul className="cascade card divide-y divide-line">
           {shown.map((article) => (
-            <li
-              key={article.variant_id}
-              className="grid gap-4 p-4 sm:p-5 xl:grid-cols-[1fr_37rem] xl:items-center"
-            >
+            <li key={article.variant_id} className="px-4 py-3 sm:px-5">
               <div className="min-w-0">
                 <p className="font-semibold">{article.product_title}</p>
                 <p className="text-sm text-muted">
@@ -195,7 +207,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
                 )}
               </div>
 
-              <div className="flex flex-wrap items-end gap-3 xl:justify-end">
+              <details className="mt-1">
+                <summary className="lien cursor-pointer text-sm font-semibold">
+                  {article.sale_price ? "Modifier la promo" : "Mettre en promo"}
+                  <span className="sr-only"> : {article.product_title}</span>
+                </summary>
+              <div className="mt-3 flex flex-wrap items-end gap-3">
                 <form
                   action={setSale}
                   className="grid flex-1 grid-cols-2 items-end gap-3 sm:grid-cols-[6rem_1fr_1fr_auto]"
@@ -239,10 +256,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
                   </form>
                 )}
               </div>
+              </details>
             </li>
           ))}
         </ul>
       )}
+      <Pagination path="/admin/promos" params={params} total={total} pageSize={PAGE_SIZE} />
       <p className="mt-3 text-sm text-muted">
         Les dates sont en temps universel (UTC). Le prix promo est calculé à partir du rabais et
         arrondi au cent ; si le prix courant change, le rabais en pourcentage est conservé. La marge

@@ -11,6 +11,7 @@ import { SupplierBadges } from "@/components/admin/supplier-badges";
 import { SynceeCatalogForm } from "@/components/admin/syncee-catalog-form";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Notice } from "@/components/ui/form";
+import { Pagination } from "@/components/ui/pagination";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   addDocument,
@@ -41,6 +42,7 @@ export const metadata: Metadata = { title: "Fournisseur" };
 
 // A price list can hold thousands of SKUs; the page shows one slice at a time.
 const SHOWN = 40;
+const QUALITY_PAGE = 10;
 const QUALITY = {
   PENDING_VERIFICATION: "À vérifier",
   DOCUMENTATION_RECEIVED: "Documents reçus",
@@ -66,7 +68,8 @@ export default async function SupplierPage({
   const me = await requirePermission("suppliers.manage");
   const supplierId = Number((await params).id);
   if (!Number.isInteger(supplierId)) notFound();
-  const { m, q = "", shipping, country, qty } = await readParams(searchParams);
+  const query = await readParams(searchParams);
+  const { m, q = "", shipping, country, qty } = query;
   const base = `/admin/suppliers/${supplierId}`;
   // Shipping data is read live from the supplier (rate-limited), so only when asked.
   const [detail, products, brands, categories, cosmetics, packaging, destinations, quote] =
@@ -92,6 +95,8 @@ export default async function SupplierPage({
   const all = products.data.items;
   const needle = q.toLowerCase();
   const matches = all.filter((p) => `${p.sku} ${p.title}`.toLowerCase().includes(needle));
+  const pages = Math.max(1, Math.ceil(matches.length / QUALITY_PAGE));
+  const page = Math.min(Math.max(Number(query.page) || 1, 1), pages);
   const importable = [...new Map(all.filter((p) => !p.imported).map((p) => [p.external_id, p]))];
   const canVerify = me.permissions.includes("quality.verify");
   const hidden = <input type="hidden" name="supplier_id" value={s.id} />;
@@ -444,9 +449,9 @@ export default async function SupplierPage({
           </form>
         )}
         {matches.length === 0 && <p className="card p-5 text-sm text-muted">Aucun article.</p>}
-        <ul className="space-y-3">
-          {matches.slice(0, SHOWN).map((item) => (
-            <li key={item.id} className="card p-4 sm:p-5">
+        <ul className={matches.length ? "card divide-y divide-line" : ""}>
+          {matches.slice((page - 1) * QUALITY_PAGE, page * QUALITY_PAGE).map((item) => (
+            <li key={item.id} className="px-4 py-3 sm:px-5">
               <p className="flex flex-wrap items-center gap-2 font-semibold">
                 {item.title} {item.option}
                 <span
@@ -534,11 +539,13 @@ export default async function SupplierPage({
             </li>
           ))}
         </ul>
-        {matches.length > SHOWN && (
-          <p className="mt-3 text-sm text-muted">
-            {SHOWN} sur {matches.length} affichés. Précisez la recherche.
-          </p>
-        )}
+        <Pagination
+          path={`/admin/fournisseurs/${s.id}`}
+          params={query}
+          total={matches.length}
+          pageSize={QUALITY_PAGE}
+          anchor="qualite"
+        />
       </section>
 
       {s.return_policy && (

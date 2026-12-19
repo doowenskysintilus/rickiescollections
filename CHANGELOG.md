@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.33.2
+
+- Administration allégée, écran par écran :
+  - Produits : une ligne compacte par produit, une recherche (titre ou marque), un filtre par statut
+    et des pages de 20.
+  - Fournisseurs : un tableau avec recherche, filtre Activés / Désactivés et pages de 20 ; un
+    fournisseur désactivé n'affiche plus qu'un badge.
+  - Fiche fournisseur : les 15 capacités d'emballage sont repliées sous un seul lien qui indique
+    combien sont vérifiées ; la qualité des articles tient dans une liste de 10 par page.
+  - Promos : le formulaire de groupe est replié ; chaque article tient sur deux lignes, son
+    formulaire s'ouvre avec « Mettre en promo » ou « Modifier la promo » ; recherche et pages de
+    20.
+  - Prix : les prix conseillés vont par pages de 10, les articles sous la marge minimale en
+    premier.
+  - Statistiques : le tableau détaillé va par pages de 20.
+  - Parfums : même présentation que Mode (compteurs non nuls seulement, tableaux de 5 lignes puis
+    « Voir les N », un seul message sans vente).
+  - Collections : une ligne compacte par collection.
+- La recherche, les filtres et la page restent dans l'adresse : l'écran reste rendu par le serveur
+  et peut être partagé.
+
 ## 0.33.1
 
 - Tableaux de bord Statistiques, Parfums et Mode : les commandes de la période, les remboursements,
