@@ -2,6 +2,7 @@
 
 from app.application.dto.catalog import (
     CategoryInput,
+    FashionInput,
     FragranceInput,
     ProductFilters,
     ProductInput,
@@ -21,10 +22,16 @@ from app.application.services.publication_service import (
 from app.application.services.shipping_compliance import destinations
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.scent import likeness
-from app.domain.value_objects.statuses import COSMETIC_TYPES, ProductStatus, ProductType
+from app.domain.value_objects.statuses import (
+    COSMETIC_TYPES,
+    FASHION_TYPES,
+    ProductStatus,
+    ProductType,
+)
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
     Category,
+    FashionProfile,
     FragranceProfile,
     Product,
     ProductImage,
@@ -82,6 +89,26 @@ class CatalogService:
             for field, value in data.model_dump().items():
                 setattr(product.fragrance, field, value)
             audit.record(uow, actor_id, "product.fragrance_saved", "product", product_id)
+
+    def save_fashion(self, product_id: int, data: FashionInput, actor_id: int) -> None:
+        """Replaces the whole record: a field left out is no longer stated."""
+
+        with self._uow() as uow:
+            product = self._require(uow, product_id)
+            if product.product_type not in FASHION_TYPES:
+                raise ApplicationError(
+                    "not_fashion", "This product is not a fashion item.", status_code=409
+                )
+            bag = (data.closure, data.compartments, data.strap_drop_mm)
+            if product.product_type is not ProductType.BAG and any(v is not None for v in bag):
+                raise ApplicationError(
+                    "bag_fields", "Closure, compartments and strap are for bags.", status_code=422
+                )
+            if product.fashion is None:
+                product.fashion = FashionProfile()
+            for field, value in data.model_dump().items():
+                setattr(product.fashion, field, value)
+            audit.record(uow, actor_id, "product.fashion_saved", "product", product_id)
 
     def admin_view(self, product_id: int) -> dict[str, object]:
         with self._uow() as uow:
@@ -296,6 +323,7 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
         "variants": variants,
         "cosmetic": _cosmetic(uow, product),
         "fragrance": _fragrance(product),
+        "fashion": _fashion(product),
     }
 
 
@@ -309,6 +337,12 @@ def _fragrance(product: Product) -> dict[str, object] | None:
     if product.product_type is not ProductType.FRAGRANCE or product.fragrance is None:
         return None
     return {field: getattr(product.fragrance, field) for field in FragranceInput.model_fields}
+
+
+def _fashion(product: Product) -> dict[str, object] | None:
+    if product.product_type not in FASHION_TYPES or product.fashion is None:
+        return None
+    return {field: getattr(product.fashion, field) for field in FashionInput.model_fields}
 
 
 def _cosmetic(uow: UnitOfWork, product: Product) -> dict[str, object] | None:

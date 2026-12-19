@@ -180,6 +180,9 @@ export default async function OrderPage({
                       <option value="WRONG_ITEM">Mauvais article</option>
                       <option value="LOST">Colis jamais reçu</option>
                       <option value="CHANGE_OF_MIND">J’ai changé d’avis</option>
+                      <option value="WRONG_SIZE">La taille ne me va pas</option>
+                      <option value="WRONG_COLOR">La couleur ne me convient pas</option>
+                      <option value="NOT_AS_DESCRIBED">Ne correspond pas à la description</option>
                       <option value="WRONG_SHADE">Mauvaise teinte (maquillage)</option>
                       <option value="ADVERSE_REACTION">
                         Réaction cutanée (maquillage, parfum)

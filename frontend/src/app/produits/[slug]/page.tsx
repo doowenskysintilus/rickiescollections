@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { ProductCard } from "@/components/catalog/ProductCard";
+import { FashionFacts } from "@/components/product/fashion-facts";
 import { FragranceFacts } from "@/components/product/fragrance-facts";
 import { Gallery } from "@/components/product/gallery";
 import { ReviewSection, type Reviews } from "@/components/product/reviews";
@@ -102,6 +103,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
           </p>
 
           {product.fragrance && <FragranceFacts fragrance={product.fragrance} />}
+          {product.fashion && <FashionFacts fashion={product.fashion} />}
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
             <h2 className="titre-section">Options</h2>

@@ -1,3 +1,4 @@
+import type { Fashion } from "@/types/fashion";
 import type { Fragrance } from "@/types/fragrance";
 
 export type Currency = "CAD" | "USD";
@@ -37,6 +38,7 @@ export interface Product {
     approved_markets: string[];
   } | null;
   fragrance: Fragrance | null;
+  fashion: Fashion | null;
 }
 
 export interface ProductPage {
@@ -67,4 +69,8 @@ export const PRODUCT_TYPES = {
   JEWELRY: "Bijoux",
   MAKEUP: "Maquillage",
   FRAGRANCE: "Parfums",
+  APPAREL: "Vêtements",
+  FOOTWEAR: "Chaussures",
+  BAG: "Sacs et maroquinerie",
+  FASHION_ACCESSORY: "Accessoires de mode",
 } as const;

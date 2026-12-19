@@ -74,6 +74,9 @@ const REASON: Record<string, string> = {
   ADVERSE_REACTION: "Réaction cutanée",
   EXPIRED: "Produit périmé",
   DEFECTIVE_PACKAGING: "Emballage défectueux",
+  WRONG_SIZE: "Taille qui ne convient pas",
+  WRONG_COLOR: "Couleur qui ne convient pas",
+  NOT_AS_DESCRIBED: "Non conforme à la description",
 };
 
 function Hidden({ part, action }: { part: Part; action: string }) {

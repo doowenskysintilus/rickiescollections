@@ -1,5 +1,21 @@
 ﻿# Changelog
 
+## 0.26.0
+
+- Mode, phase 1 : quatre types d'article (vêtement, chaussures, sac, accessoire de mode) et la
+  catégorie « Mode » (`flask seed-fashion`, 3 niveaux : femme, homme, unisexe, enfant, chaussures
+  femme et homme, sacs, accessoires).
+- Fiche *Mode* d'un article (admin) : public visé, composition par partie (extérieur, doublure,
+  semelle…), pays d'origine, entretien, coupe, système de tailles, saisons ; pour un sac, fermeture,
+  compartiments et longueur de bandoulière. Une matière ou une origine exige sa source (fiche du
+  fournisseur, étiquette) ; les parts d'une même partie ne dépassent jamais 100 %. Le cuir
+  synthétique est une matière distincte du cuir véritable. Une information inconnue reste vide.
+- Page article : section *Matières et entretien* quand la fiche existe.
+- Retours : nouveaux motifs *Taille qui ne convient pas*, *Couleur qui ne convient pas* et *Non
+  conforme à la description* (mêmes délais qu'un changement d'avis, ou qu'une erreur d'article
+  pour le dernier).
+- Mise à jour : `alembic upgrade head` (migration 0016), puis `flask seed-fashion`.
+
 ## 0.25.0
 
 - Recherche par SKU et par code-barres : la barre de recherche trouve un article par son SKU ou

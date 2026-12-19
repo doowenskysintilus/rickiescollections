@@ -331,6 +331,173 @@ def seed_fragrance(session: Session) -> None:
             )
 
 
+FASHION_CATEGORIES = {
+    "mode-femme": (
+        "Vêtements femme",
+        {
+            "robes-courtes": "Robes courtes",
+            "robes-longues": "Robes longues",
+            "robes-de-soiree": "Robes de soirée",
+            "robes-de-ceremonie": "Robes de cérémonie",
+            "robes-de-cocktail": "Robes de cocktail",
+            "ensembles-deux-pieces": "Ensembles deux pièces",
+            "tops-et-chemisiers": "Tops et chemisiers",
+            "t-shirts": "T-shirts",
+            "bodys": "Bodys",
+            "pulls-et-cardigans": "Pulls et cardigans",
+            "sweats-et-hoodies": "Sweats et hoodies",
+            "jeans": "Jeans",
+            "pantalons": "Pantalons",
+            "leggings": "Leggings",
+            "jupes": "Jupes",
+            "shorts": "Shorts",
+            "combinaisons": "Combinaisons",
+            "vestes": "Vestes",
+            "blazers": "Blazers",
+            "manteaux": "Manteaux",
+            "trench-coats": "Trench-coats",
+            "vetements-de-sport": "Vêtements de sport",
+            "vetements-de-plage": "Vêtements de plage",
+            "lingerie-et-vetements-de-nuit": "Lingerie et vêtements de nuit",
+        },
+    ),
+    "mode-homme": (
+        "Vêtements homme",
+        {
+            "t-shirts": "T-shirts",
+            "chemises": "Chemises",
+            "polos": "Polos",
+            "sweats": "Sweats",
+            "hoodies": "Hoodies",
+            "pulls": "Pulls",
+            "jeans": "Jeans",
+            "pantalons": "Pantalons",
+            "shorts": "Shorts",
+            "costumes": "Costumes",
+            "blazers": "Blazers",
+            "vestes": "Vestes",
+            "manteaux": "Manteaux",
+            "survetements": "Survêtements",
+            "vetements-de-sport": "Vêtements de sport",
+            "vetements-de-plage": "Vêtements de plage",
+            "sous-vetements": "Sous-vêtements",
+            "vetements-de-nuit": "Vêtements de nuit",
+        },
+    ),
+    "mode-unisexe": (
+        "Mode unisexe",
+        {
+            "t-shirts": "T-shirts",
+            "hoodies": "Hoodies",
+            "sweats": "Sweats",
+            "joggers": "Joggers",
+            "jeans": "Jeans",
+            "vestes": "Vestes",
+            "survetements": "Survêtements",
+            "collections-streetwear": "Collections streetwear",
+            "collections-minimalistes": "Collections minimalistes",
+        },
+    ),
+    "mode-enfant": (
+        "Mode enfant",
+        {
+            "bebe": "Bébé",
+            "fille": "Fille",
+            "garcon": "Garçon",
+            "vetements-scolaires": "Vêtements scolaires",
+            "vetements-de-ceremonie": "Vêtements de cérémonie",
+            "chaussures-enfant": "Chaussures enfant",
+            "accessoires-enfant": "Accessoires enfant",
+        },
+    ),
+    "chaussures-femme": (
+        "Chaussures femme",
+        {
+            "escarpins": "Escarpins",
+            "talons-hauts": "Talons hauts",
+            "talons-moyens": "Talons moyens",
+            "ballerines": "Ballerines",
+            "mocassins": "Mocassins",
+            "sneakers": "Sneakers",
+            "baskets": "Baskets",
+            "bottines": "Bottines",
+            "bottes": "Bottes",
+            "sandales": "Sandales",
+            "claquettes": "Claquettes",
+            "mules": "Mules",
+            "chaussures-de-soiree": "Chaussures de soirée",
+            "chaussures-de-ceremonie": "Chaussures de cérémonie",
+            "chaussures-de-sport": "Chaussures de sport",
+        },
+    ),
+    "chaussures-homme": (
+        "Chaussures homme",
+        {
+            "sneakers": "Sneakers",
+            "baskets": "Baskets",
+            "chaussures-habillees": "Chaussures habillées",
+            "mocassins": "Mocassins",
+            "derbies": "Derbies",
+            "richelieus": "Richelieus",
+            "bottes": "Bottes",
+            "bottines": "Bottines",
+            "sandales": "Sandales",
+            "claquettes": "Claquettes",
+            "chaussures-de-sport": "Chaussures de sport",
+        },
+    ),
+    "sacs": (
+        "Sacs à main et maroquinerie",
+        {
+            "sacs-a-main": "Sacs à main",
+            "sacs-bandouliere": "Sacs bandoulière",
+            "sacs-portes-epaule": "Sacs portés épaule",
+            "sacs-cabas": "Sacs cabas",
+            "tote-bags": "Tote bags",
+            "mini-sacs": "Mini-sacs",
+            "sacs-de-soiree": "Sacs de soirée",
+            "pochettes": "Pochettes",
+            "sacs-a-dos": "Sacs à dos",
+            "sacs-de-voyage": "Sacs de voyage",
+            "sacs-de-travail": "Sacs de travail",
+            "portefeuilles": "Portefeuilles",
+            "porte-cartes": "Porte-cartes",
+            "porte-monnaie": "Porte-monnaie",
+            "sacs-de-plage": "Sacs de plage",
+        },
+    ),
+    "accessoires-mode": (
+        "Accessoires de mode",
+        {
+            "ceintures": "Ceintures",
+            "lunettes-de-soleil": "Lunettes de soleil",
+            "echarpes": "Écharpes",
+            "foulards": "Foulards",
+            "bonnets": "Bonnets",
+            "casquettes": "Casquettes",
+            "chapeaux": "Chapeaux",
+            "gants": "Gants",
+            "cravates": "Cravates",
+            "noeuds-papillon": "Nœuds papillon",
+            "chaussettes": "Chaussettes",
+            "accessoires-de-cheveux": "Accessoires de cheveux",
+            "accessoires-de-maroquinerie": "Accessoires de maroquinerie",
+        },
+    ),
+}
+
+
+def seed_fashion(session: Session) -> None:
+    """Idempotent. Categories only: no brand, supplier or garment is assumed."""
+
+    category = _categories(session)
+    root = category("mode", "Mode", None)
+    for slug, (name, children) in FASHION_CATEGORIES.items():
+        family = category(slug, name, root)
+        for child, label in children.items():
+            category(f"{slug}-{child}", label, family)
+
+
 def seed_jewelry(session: Session) -> None:
     """Idempotent. Suppliers start disabled: none is connected until tested."""
 
@@ -473,6 +640,12 @@ def register_commands(app: Flask) -> None:
         with app.extensions["container"].database.session() as session:
             seed_fragrance(session)
         click.echo("Perfume categories and suppliers are up to date.")
+
+    @app.cli.command("seed-fashion")
+    def seed_fashion_command() -> None:
+        with app.extensions["container"].database.session() as session:
+            seed_fashion(session)
+        click.echo("Fashion categories are up to date.")
 
     @app.cli.command("seed-rbac")
     def seed_command() -> None:

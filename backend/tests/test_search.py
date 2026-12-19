@@ -171,9 +171,9 @@ def test_a_barcode_in_a_photo_names_the_product(catalog, shop, app):
 
     # A UPC-A label finds the same code stored as an EAN-13 with its leading zero.
     with app.extensions["container"].database.session() as session:
-        session.query(ProductVariant).filter_by(product_id=catalog["necklace"]).one().gtin = (
-            "0036000291452"
-        )
+        session.query(ProductVariant).filter_by(
+            product_id=catalog["necklace"]
+        ).one().gtin = "0036000291452"
     found = by_photo(shop, label("036000291452", zxingcpp.BarcodeFormat.UPCA))
     assert [p["title"] for p in found.json["items"]] == ["Collier doré"]
 

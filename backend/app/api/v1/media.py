@@ -6,6 +6,7 @@ from werkzeug.exceptions import BadRequest, NotFound
 
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.catalog import (
+    FashionInput,
     FragranceInput,
     MediaColor,
     ProductEdit,
@@ -48,6 +49,13 @@ def list_products() -> ResponseReturnValue:
 @require_permission("catalog.write")
 def edit_product(product_id: int) -> ResponseReturnValue:
     container().media_service.edit_product(product_id, body(ProductEdit), current_user_id())
+    return "", 204
+
+
+@media_blueprint.put(f"{_PRODUCT}/fashion")
+@require_permission("catalog.write")
+def save_fashion(product_id: int) -> ResponseReturnValue:
+    container().catalog_service.save_fashion(product_id, body(FashionInput), current_user_id())
     return "", 204
 
 

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.domain.value_objects.statuses import (
     AuthorizationStatus,
     BrandType,
+    FashionAudience,
     FragranceAudience,
     FragranceConcentration,
     FragranceFamily,
@@ -111,6 +112,7 @@ class Product(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
         cascade="all, delete-orphan", order_by="ProductImage.position"
     )
     fragrance: Mapped["FragranceProfile | None"] = relationship(cascade="all, delete-orphan")
+    fashion: Mapped["FashionProfile | None"] = relationship(cascade="all, delete-orphan")
 
 
 class FragranceProfile(IdMixin, TimestampMixin, Base):
@@ -138,6 +140,32 @@ class FragranceProfile(IdMixin, TimestampMixin, Base):
     base_notes: Mapped[list[str]] = mapped_column(JSON, default=list)
     occasions: Mapped[list[str]] = mapped_column(JSON, default=list)
     seasons: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+
+class FashionProfile(IdMixin, TimestampMixin, Base):
+    """What the brand or the supplier states about a garment, shoe, bag or accessory."""
+
+    __tablename__ = "fashion_profiles"
+
+    product_id: Mapped[int] = mapped_column(
+        BigIntId, ForeignKey("products.id", ondelete="CASCADE"), unique=True
+    )
+    audience: Mapped[FashionAudience | None] = mapped_column(
+        enum_type(FashionAudience, "fashion_audience")
+    )
+    # [{"part": "Tige", "material": "GENUINE_LEATHER", "percent": 100}]; part may be "".
+    composition: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
+    # Where the composition and the origin are stated: required as soon as either is given.
+    source: Mapped[str | None] = mapped_column(String(300))
+    origin_country: Mapped[str | None] = mapped_column(String(2))
+    care: Mapped[str] = mapped_column(Text, default="")
+    fit: Mapped[str | None] = mapped_column(String(20))
+    size_system: Mapped[str | None] = mapped_column(String(10))
+    seasons: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Bags only.
+    closure: Mapped[str | None] = mapped_column(String(60))
+    compartments: Mapped[int | None] = mapped_column(Integer)
+    strap_drop_mm: Mapped[int | None] = mapped_column(Integer)
 
 
 class ProductVariant(IdMixin, TimestampMixin, SoftDeleteMixin, Base):

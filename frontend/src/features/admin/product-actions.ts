@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { slugify } from "@/lib/slug";
 import { api, type ApiResult } from "@/services/api";
+import { COMPOSITION_ROWS } from "@/types/fashion";
 
 // Authorization is enforced by the API on every call; these actions only forward the form.
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -157,6 +158,41 @@ export async function saveFragrance(form: FormData) {
     },
   });
   back(productPage(form), result);
+}
+
+export async function saveFashion(form: FormData) {
+  const optional = (name: string) => text(form, name) || null;
+  const count = (name: string) => (text(form, name) === "" ? null : Number(text(form, name)));
+  const composition = Array.from({ length: COMPOSITION_ROWS }, (_, i) => ({
+    part: text(form, `part_${i}`),
+    material: text(form, `material_${i}`),
+    percent: count(`percent_${i}`),
+  })).filter((line) => line.material);
+  const bag = form.has("closure");
+  const result = await api(`/admin/products/${id(form, "product_id")}/fashion`, {
+    method: "PUT",
+    body: {
+      audience: optional("audience"),
+      composition,
+      source: optional("source"),
+      origin_country: optional("origin_country")?.toUpperCase() ?? null,
+      care: text(form, "care"),
+      fit: optional("fit"),
+      size_system: optional("size_system"),
+      seasons: form.getAll("seasons").map(String),
+      ...(bag && {
+        closure: optional("closure"),
+        compartments: count("compartments"),
+        strap_drop_mm: count("strap_drop_mm"),
+      }),
+    },
+  });
+  back(
+    productPage(form),
+    !result.ok && result.code === "validation_error"
+      ? { ...result, code: "invalid_fashion" }
+      : result,
+  );
 }
 
 export async function saveShippingReview(form: FormData) {

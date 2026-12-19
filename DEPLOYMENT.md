@@ -35,6 +35,12 @@ three suppliers, all disabled). Set `COSMETIC_WHOLESALE_TOKEN` only once the acc
 subscribed and its wallet funded. Cosmetic Wholesale bills in EUR: record an EUR to CAD exchange
 rate first. See `docs/suppliers/COSMETIC_WHOLESALE.md`.
 
+## Mode
+
+Après la mise à jour : `alembic upgrade head` (0016). `flask seed-fashion` ajoute la catégorie « Mode »
+et ses 120 sous-catégories (femme, homme, unisexe, enfant, chaussures, sacs, accessoires). Il ne crée
+aucun article ni aucun fournisseur.
+
 ## Parfums
 
 Après la mise à jour : `alembic upgrade head` (0011). `flask seed-fragrance` ajoute les catégories et six

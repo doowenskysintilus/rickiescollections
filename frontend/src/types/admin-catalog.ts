@@ -1,3 +1,4 @@
+import type { Fashion } from "@/types/fashion";
 import type { Fragrance } from "@/types/fragrance";
 
 export interface AdminProductRow {
@@ -18,6 +19,7 @@ export interface AdminProduct {
   status: string;
   publication_violations: string[];
   fragrance: Fragrance | null;
+  fashion: Fashion | null;
   media: {
     id: number;
     url: string;

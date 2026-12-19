@@ -51,10 +51,63 @@ class ProductType(StrEnum):
     JEWELRY = "JEWELRY"
     MAKEUP = "MAKEUP"
     FRAGRANCE = "FRAGRANCE"
+    APPAREL = "APPAREL"
+    FOOTWEAR = "FOOTWEAR"
+    BAG = "BAG"
+    FASHION_ACCESSORY = "FASHION_ACCESSORY"
 
 
 # Sold only with a cosmetic compliance record; opened items are never restocked.
 COSMETIC_TYPES = frozenset({ProductType.MAKEUP, ProductType.FRAGRANCE})
+# The fashion department: clothes, shoes, bags and leather goods, fashion accessories.
+FASHION_TYPES = frozenset(
+    {ProductType.APPAREL, ProductType.FOOTWEAR, ProductType.BAG, ProductType.FASHION_ACCESSORY}
+)
+
+
+class FashionAudience(StrEnum):
+    WOMEN = "WOMEN"
+    MEN = "MEN"
+    UNISEX = "UNISEX"
+    GIRLS = "GIRLS"
+    BOYS = "BOYS"
+    BABY = "BABY"
+
+
+class FashionMaterial(StrEnum):
+    """Only materials a supplier or the brand names; never inferred from a photo."""
+
+    COTTON = "COTTON"
+    ORGANIC_COTTON = "ORGANIC_COTTON"
+    POLYESTER = "POLYESTER"
+    RECYCLED_POLYESTER = "RECYCLED_POLYESTER"
+    LINEN = "LINEN"
+    WOOL = "WOOL"
+    CASHMERE = "CASHMERE"
+    SILK = "SILK"
+    VISCOSE = "VISCOSE"
+    ELASTANE = "ELASTANE"
+    NYLON = "NYLON"
+    ACRYLIC = "ACRYLIC"
+    DENIM = "DENIM"
+    GENUINE_LEATHER = "GENUINE_LEATHER"
+    SUEDE = "SUEDE"
+    NUBUCK = "NUBUCK"
+    SYNTHETIC_LEATHER = "SYNTHETIC_LEATHER"  # also called faux leather or PU leather
+    TEXTILE = "TEXTILE"
+    MESH = "MESH"
+    CANVAS = "CANVAS"
+    RUBBER = "RUBBER"
+    SYNTHETIC = "SYNTHETIC"
+    RECYCLED = "RECYCLED"
+    METAL = "METAL"
+    OTHER = "OTHER"
+
+
+# Animal leathers: a claim that must name where it is stated.
+LEATHERS = frozenset(
+    {FashionMaterial.GENUINE_LEATHER, FashionMaterial.SUEDE, FashionMaterial.NUBUCK}
+)
 
 
 class FragranceAudience(StrEnum):
@@ -179,6 +232,10 @@ class ReturnReason(StrEnum):
     ADVERSE_REACTION = "ADVERSE_REACTION"
     EXPIRED = "EXPIRED"
     DEFECTIVE_PACKAGING = "DEFECTIVE_PACKAGING"
+    # Fashion: the size or colour chosen does not suit (the right item was sent).
+    WRONG_SIZE = "WRONG_SIZE"
+    WRONG_COLOR = "WRONG_COLOR"
+    NOT_AS_DESCRIBED = "NOT_AS_DESCRIBED"
 
 
 class PackageState(StrEnum):

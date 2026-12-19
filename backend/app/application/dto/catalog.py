@@ -10,6 +10,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 from app.domain.value_objects.statuses import (
     AuthorizationStatus,
     BrandType,
+    FashionAudience,
+    FashionMaterial,
     FragranceAudience,
     FragranceConcentration,
     FragranceFamily,
@@ -167,6 +169,46 @@ class FragranceInput(Input):
     seasons: list[Literal["SPRING", "SUMMER", "AUTUMN", "WINTER"]] = Field(
         default_factory=list, max_length=4
     )
+
+
+class CompositionLine(Input):
+    """One material of one part, as stated: {"part": "Doublure", "material": "COTTON"}."""
+
+    part: str = Field(default="", max_length=40)
+    material: FashionMaterial
+    percent: int | None = Field(default=None, ge=1, le=100)
+
+
+class FashionInput(Input):
+    """Only what the brand or the supplier states. Leave a field empty rather than guessing it."""
+
+    audience: FashionAudience | None = None
+    composition: list[CompositionLine] = Field(default_factory=list, max_length=12)
+    # Where the composition and the origin are written (supplier sheet, label, brand page).
+    source: str | None = Field(default=None, min_length=3, max_length=300)
+    origin_country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+    care: str = Field(default="", max_length=1000)
+    fit: Literal["SLIM", "REGULAR", "RELAXED", "OVERSIZED"] | None = None
+    size_system: Literal["ALPHA", "NUMERIC", "EU", "US", "UK", "BRAND"] | None = None
+    seasons: list[Literal["SPRING", "SUMMER", "AUTUMN", "WINTER"]] = Field(
+        default_factory=list, max_length=4
+    )
+    closure: str | None = Field(default=None, min_length=1, max_length=60)
+    compartments: int | None = Field(default=None, ge=0, le=50)
+    strap_drop_mm: int | None = Field(default=None, ge=1, le=2000)
+
+    @model_validator(mode="after")
+    def _stated(self) -> "FashionInput":
+        if (self.composition or self.origin_country) and not self.source:
+            raise ValueError("say where the composition or the origin is stated (source)")
+        parts: dict[str, list[int | None]] = {}
+        for line in self.composition:
+            parts.setdefault(line.part.strip().lower(), []).append(line.percent)
+        for shares in parts.values():
+            given = [s for s in shares if s is not None]
+            if sum(given) > 100 or (len(given) == len(shares) and sum(given) != 100):
+                raise ValueError("the shares of one part must add up to 100")
+        return self
 
 
 class VariantEdit(VariantMeasures):

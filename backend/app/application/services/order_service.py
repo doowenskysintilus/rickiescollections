@@ -56,6 +56,10 @@ _DAYS = {
     ReturnReason.WRONG_SHADE: "wrong_item_claim_days",
     ReturnReason.EXPIRED: "defect_claim_days",
     ReturnReason.DEFECTIVE_PACKAGING: "defect_claim_days",
+    # A size or colour chosen by the customer is a change of mind; a wrong one sent is WRONG_ITEM.
+    ReturnReason.WRONG_SIZE: "change_of_mind_days",
+    ReturnReason.WRONG_COLOR: "change_of_mind_days",
+    ReturnReason.NOT_AS_DESCRIBED: "wrong_item_claim_days",
     # ADVERSE_REACTION: no supplier deadline is assumed; a person decides.
 }
 

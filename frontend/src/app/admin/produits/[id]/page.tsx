@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { FashionForm } from "@/components/admin/fashion-form";
 import { FragranceForm } from "@/components/admin/fragrance-form";
 import { MediaInput } from "@/components/admin/media-input";
 import { ShippingReviews, type ShippingReview } from "@/components/admin/shipping-reviews";
@@ -29,6 +30,7 @@ import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requirePermission } from "@/services/session";
 import type { AdminProduct } from "@/types/admin-catalog";
+import { isFashion } from "@/types/fashion";
 
 export const metadata: Metadata = { title: "Modifier le produit" };
 
@@ -482,6 +484,13 @@ export default async function EditProductPage({ params, searchParams }: Props) {
         </section>
       </div>
 
+      {isFashion(product.product_type) && (
+        <FashionForm
+          productId={product.id}
+          fashion={product.fashion}
+          bag={product.product_type === "BAG"}
+        />
+      )}
       {product.product_type === "FRAGRANCE" && (
         <FragranceForm productId={product.id} fragrance={product.fragrance} />
       )}

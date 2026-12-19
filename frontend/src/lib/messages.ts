@@ -65,6 +65,10 @@ const MESSAGES: Record<string, string> = {
     "Modèle non enregistré. Le code-barres compte 8, 12, 13 ou 14 chiffres et le dernier doit être exact ; la longueur est en pouces entiers (1 à 60), le volume en ml, le poids en grammes, les dimensions en millimètres entiers.",
   no_combination: "Cochez au moins une combinaison à créer.",
   not_a_fragrance: "Cet article n’est pas un parfum.",
+  not_fashion: "Cet article n’est pas un article de mode.",
+  bag_fields: "La fermeture, les compartiments et la bandoulière ne concernent que les sacs.",
+  invalid_fashion:
+    "Vérifiez la fiche : indiquez la source dès qu’une matière ou une origine est donnée, et des parts qui font 100 % pour chaque partie.",
   invalid_supplier:
     "Fiche non enregistrée. Vérifiez les adresses web (https://…), les codes de pays à deux lettres et la date ; un statut « Vérifié » exige une preuve.",
   api_docs_required:

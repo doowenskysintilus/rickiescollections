@@ -54,6 +54,7 @@ from app.application.dto.commerce import SaleInput, SellerRegistration  # noqa: 
 from app.application.dto.suppliers import ManualProducts  # noqa: E402
 from app.cli import (  # noqa: E402
     create_admin_user,
+    seed_fashion,
     seed_fragrance,
     seed_jewelry,
     seed_makeup,
@@ -194,6 +195,7 @@ def seed(app) -> None:
         seed_packaging(session)
         seed_makeup(session)  # categories and suppliers only: no fictitious cosmetic is sold
         seed_fragrance(session)
+        seed_fashion(session)  # categories only: no fictitious garment or brand is sold
 
 
 def seed_jewelry_demo(services, actor: int) -> None:
