@@ -19,6 +19,7 @@ from app.application.services.bundle_rules import (
     packers,
     worth,
 )
+from app.application.services.catalog_service import volume_text
 from app.application.services.currency_service import convert, find_rate, require_rate
 from app.application.services.price_view import current_price, price_in
 from app.application.services.pricing_service import FeeSchedule
@@ -422,6 +423,12 @@ def _public(uow: UnitOfWork, bundle: Bundle, currency: str) -> dict[str, object]
                     "title": variant.product.title,
                     "name": variant.name,
                     "slug": variant.product.slug,
+                    # What the shop's option picker asks about.
+                    "texture": variant.texture,
+                    "length_inches": variant.length_inches,
+                    "color": variant.color,
+                    "volume_ml": volume_text(variant),
+                    "attributes": dict(variant.attributes or {}),
                     "image_url": images[0] if images else None,
                     "separate_price": str(worth(uow, [line], currency)[0]),
                     "in_stock": in_stock(uow, bundle, [line], 1),

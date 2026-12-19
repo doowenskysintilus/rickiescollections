@@ -3,10 +3,12 @@
 
 import { useState } from "react";
 
+import { OptionPicker } from "@/components/product/option-picker";
 import { BagIcon } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { addBundleToCart } from "@/features/cart/actions";
 import { formatMoney } from "@/lib/format";
+import { dimensions } from "@/lib/variant-options";
 import type { PublicBundle } from "@/types/bundles";
 
 const cents = (amount: string) => Math.round(Number(amount) * 100);
@@ -24,12 +26,17 @@ export function BundleConfigurator({ bundle }: { bundle: PublicBundle }) {
   const selected = bundle.items.map((item, i) =>
     item.choices.find((choice) => choice.variant_id === chosen[i]),
   );
+  const pickable = bundle.items.map((item) =>
+    item.choices.map((c) => ({ ...c, id: c.variant_id })),
+  );
   const available = bundle.items.length > 0 && selected.every((choice) => choice?.in_stock);
   const separate = selected.reduce((sum, c) => sum + cents(c?.separate_price ?? "0"), 0);
   const price =
     bundle.discount_percent === null
       ? cents(bundle.price ?? "0")
-      : Math.round((separate * (10000 - Math.round(Number(bundle.discount_percent) * 100))) / 10000);
+      : Math.round(
+          (separate * (10000 - Math.round(Number(bundle.discount_percent) * 100))) / 10000,
+        );
   const packaging = bundle.packaging.filter((p) => p.included || extras.includes(p.id));
   const total = price + packaging.reduce((sum, p) => sum + cents(p.price), 0);
   const money = (value: number) => formatMoney((value / 100).toFixed(2), bundle.currency);
@@ -65,31 +72,31 @@ export function BundleConfigurator({ bundle }: { bundle: PublicBundle }) {
                     <input type="hidden" name="variant_ids" value={item.choices[0].variant_id} />
                   </>
                 ) : (
-                  <label className="label !mb-0">
-                    {item.quantity} × {item.label || `Article ${i + 1}, au choix`}
-                    <select
-                      name="variant_ids"
-                      value={chosen[i]}
-                      onChange={(event) =>
-                        setChosen(chosen.map((v, k) => (k === i ? Number(event.target.value) : v)))
-                      }
-                      className="input mt-1.5 font-normal"
-                    >
-                      {item.choices.map((choice) => (
-                        <option
-                          key={choice.variant_id}
-                          value={choice.variant_id}
-                          disabled={!choice.in_stock}
-                        >
-                          {choice.title} ({choice.name}){!choice.in_stock && " : épuisé"}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <>
+                    <p className="font-semibold">
+                      {item.quantity} × {item.label || `Article ${i + 1}, au choix`}
+                    </p>
+                    {current && (
+                      <p className="text-sm text-muted">
+                        {current.title} ({current.name})
+                      </p>
+                    )}
+                    <input type="hidden" name="variant_ids" value={chosen[i]} />
+                    {current && (
+                      <div className="mt-3">
+                        <OptionPicker
+                          items={pickable[i]}
+                          dims={dimensions(pickable[i])}
+                          current={{ ...current, id: current.variant_id }}
+                          onChange={(next) =>
+                            setChosen(chosen.map((v, k) => (k === i ? next.id : v)))
+                          }
+                        />
+                      </div>
+                    )}
+                  </>
                 )}
-                {current && !current.in_stock && (
-                  <p className="badge badge-danger mt-2">Épuisé</p>
-                )}
+                {current && !current.in_stock && <p className="badge badge-danger mt-2">Épuisé</p>}
               </div>
             </li>
           );

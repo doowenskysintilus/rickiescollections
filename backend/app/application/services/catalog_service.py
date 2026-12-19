@@ -99,7 +99,7 @@ class CatalogService:
                         "other_price": None if v.other_price is None else str(v.other_price),
                         "currency": v.currency,
                         **{f: getattr(v, f) for f in VariantMeasures.model_fields},
-                        "volume_ml": _volume(v),
+                        "volume_ml": volume_text(v),
                         "offers": [
                             {
                                 "id": o.id,
@@ -258,7 +258,7 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
                 "length_inches": variant.length_inches,
                 "color": variant.color,
                 "attributes": dict(variant.attributes or {}),
-                "volume_ml": _volume(variant),
+                "volume_ml": volume_text(variant),
                 "price": str(price.current),
                 "compare_at_price": str(price.regular) if on_sale(variant) else None,
                 "currency": code,
@@ -287,7 +287,7 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
     }
 
 
-def _volume(variant: ProductVariant) -> str | None:
+def volume_text(variant: ProductVariant) -> str | None:
     """ "50", "7.5": without a useless ".0"."""
 
     return None if variant.volume_ml is None else f"{variant.volume_ml:f}".removesuffix(".0")

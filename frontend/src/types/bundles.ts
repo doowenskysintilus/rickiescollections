@@ -6,6 +6,11 @@ export interface BundleChoice {
   image_url: string | null;
   separate_price: string;
   in_stock: boolean;
+  texture: string | null;
+  length_inches: number | null;
+  color: string | null;
+  volume_ml: string | null;
+  attributes: Partial<Record<string, string>>;
 }
 
 /** What a shopper sees. `physical` is true only when one supplier assembles a single parcel. */
