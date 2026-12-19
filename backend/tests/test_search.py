@@ -217,5 +217,27 @@ def test_supplier_addresses_never_reach_the_internal_network(url, monkeypatch):
     def refuse(*args):
         raise AssertionError("must not connect")
 
-    monkeypatch.setattr(remote_image, "build_opener", refuse)
+    monkeypatch.setattr(remote_image, "_PinnedConnection", refuse)
     assert remote_image.fetch_image(url, 1000) is None
+
+
+def test_the_address_checked_is_the_address_connected_to(monkeypatch):
+    """DNS rebinding: a second lookup answering an internal address is never made."""
+
+    answers = iter(["93.184.216.34", "10.0.0.5"])
+    lookups, reached = [], []
+
+    def resolve(host, port, **kwargs):
+        lookups.append(host)
+        return [(2, 1, 6, "", (next(answers), port))]
+
+    def connect(address, timeout=None):
+        reached.append(address)
+        raise OSError("stop before any byte is sent")
+
+    monkeypatch.setattr(remote_image.socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(remote_image.socket, "create_connection", connect)
+    with pytest.raises(OSError):
+        remote_image.fetch_image("https://photos.example.com/a.jpg", 1000)
+    assert lookups == ["photos.example.com"]
+    assert reached == [("93.184.216.34", 443)]

@@ -20,7 +20,10 @@
   Syncee event only names what changed: the state is read again from Syncee, so a replayed or
   late event cannot restore an older state. Bodies are capped at 256 KB.
 - Supplier photos are fetched server-side only over https on port 443, from hosts that resolve
-  to public addresses, without following redirects, and within a size limit.
+  only to public addresses, within a size limit. The connection goes to the address that was
+  checked (TLS still verifies the certificate for the host name), so a second DNS answer cannot
+  point it elsewhere. Product pages read for link import follow at most 3 redirects, each one
+  checked the same way.
 - Links typed in the back office and shown on the storefront (return labels, evidence, images)
   must be http or https; a size-guide source is a link only when it starts with http(s).
 - Customers reach only their own orders (an unknown and a foreign order number answer the same
@@ -34,10 +37,6 @@ The API accepts tokens only in the `Authorization` header, so it is not exposed 
 
 ## Missing before production
 
-- DNS pinning for supplier photo downloads: the host is resolved once to check it and again to
-  connect, so a supplier controlling its DNS could in theory point the second lookup to an
-  internal https service (blind GET, response used only as an image). Connect to the checked
-  address before accepting supplier catalogs from untrusted sources.
 - Account lockout, email verification, password reset, administrator MFA.
 - Encryption key rotation.
 - Purge of expired revoked tokens.

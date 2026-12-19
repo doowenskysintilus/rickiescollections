@@ -5,13 +5,16 @@ import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from urllib.error import HTTPError
 from urllib.parse import urljoin
-from urllib.request import Request, build_opener
 
-from app.infrastructure.vision.remote_image import _NoRedirect, is_public_https
+from app.infrastructure.vision.remote_image import get
 
 PAGE_LIMIT = 3_000_000
+REDIRECTS = (301, 302, 303, 307, 308)
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (compatible; catalog-import)",
+    "Accept": "text/html,application/xhtml+xml",
+}
 MAX_IMAGES = 10
 
 
@@ -41,31 +44,21 @@ def fetch_page(url: str) -> tuple[str, str]:
 
     for _ in range(4):
         try:
-            if not is_public_https(url):
-                raise PageError("Only public https addresses can be read.")
-            request = Request(  # noqa: S310 - the scheme and host are checked just above
-                url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (compatible; catalog-import)",
-                    "Accept": "text/html,application/xhtml+xml",
-                },
-            )
-            with build_opener(_NoRedirect).open(request, timeout=10) as response:
-                body: bytes = response.read(PAGE_LIMIT + 1)
-                charset = response.headers.get_content_charset() or "utf-8"
-        except HTTPError as error:
-            location = (
-                error.headers.get("Location") if error.code in (301, 302, 303, 307, 308) else None
-            )
-            if location:
-                url = urljoin(url, location)
-                continue
-            raise PageError(f"The site answered {error.code}.") from error
+            answer = get(url, PAGE_LIMIT, HEADERS, timeout=10)
         except OSError as error:
             raise PageError("The site could not be reached.") from error
-        if len(body) > PAGE_LIMIT:
+        if answer is None:
+            raise PageError("Only public https addresses can be read.")
+        location = answer.headers.get("Location") if answer.status in REDIRECTS else None
+        if location:
+            url = urljoin(url, location)
+            continue
+        if answer.status != 200:
+            raise PageError(f"The site answered {answer.status}.")
+        if len(answer.body) > PAGE_LIMIT:
             raise PageError("The page is too large.")
-        return url, body.decode(charset, errors="replace")
+        charset = answer.headers.get_content_charset() or "utf-8"
+        return url, answer.body.decode(charset, errors="replace")
     raise PageError("Too many redirects.")
 
 

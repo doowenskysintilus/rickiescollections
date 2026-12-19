@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.2
+
+- Photos fournisseurs et pages produit : la connexion se fait vers l'adresse déjà vérifiée comme
+  publique (le certificat reste vérifié pour le nom du site). Une seconde réponse DNS ne peut plus
+  diriger le téléchargement vers une adresse interne. Les redirections des pages produit (3 au plus)
+  sont vérifiées une à une.
+
 ## 0.34.1
 
 - Mode, phase 9 : documentation et revue de sécurité ciblée du module Mode.
