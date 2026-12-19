@@ -9,7 +9,7 @@ import {
 
 const COUNTRIES = new Intl.DisplayNames(["fr-CA"], { type: "region" });
 
-function country(code: string): string {
+export function country(code: string): string {
   try {
     return COUNTRIES.of(code) ?? code;
   } catch {
@@ -18,7 +18,7 @@ function country(code: string): string {
 }
 
 /** Materials grouped by part: "Tige : cuir véritable 100 %". */
-function composition(fashion: Fashion): [string, string][] {
+export function composition(fashion: Fashion): [string, string][] {
   const parts = new Map<string, string[]>();
   for (const line of fashion.composition) {
     const text = `${MATERIALS[line.material]}${line.percent ? ` ${line.percent} %` : ""}`;

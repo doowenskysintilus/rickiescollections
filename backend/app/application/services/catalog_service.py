@@ -262,6 +262,9 @@ class CatalogService:
                 season=query.season,
                 note=query.note,
                 volume_ml=query.volume,
+                gender=query.gender,
+                size=query.size,
+                material=query.material,
                 rates=tuple(
                     (code, find_rate(uow, code, query.currency)) for code in ("CAD", "USD")
                 ),

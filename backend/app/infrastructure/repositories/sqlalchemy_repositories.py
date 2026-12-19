@@ -20,12 +20,18 @@ from app.application.interfaces.unit_of_work import (
 )
 from app.core.database.database import Database
 from app.domain.services.text_search import matches, terms
-from app.domain.value_objects.statuses import OrderStatus, ProductStatus
+from app.domain.value_objects.statuses import (
+    FashionAudience,
+    FashionMaterial,
+    OrderStatus,
+    ProductStatus,
+)
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import (
     Brand,
     BrandAuthorization,
     Category,
+    FashionProfile,
     FragranceProfile,
     Product,
     ProductImage,
@@ -79,6 +85,25 @@ def _category_tree(slug: str) -> Select[tuple[int]]:
     return select(Category.id).where(
         or_(Category.id.in_(root), Category.id.in_(children), Category.id.in_(grandchildren))
     )
+
+
+# Where the team files items for each gender, for records that do not state it.
+GENDER_CATEGORIES = {
+    FashionAudience.WOMEN: ("mode-femme", "chaussures-femme"),
+    FashionAudience.MEN: ("mode-homme", "chaussures-homme"),
+    FashionAudience.UNISEX: ("mode-unisexe",),
+    FashionAudience.GIRLS: ("mode-enfant-fille",),
+    FashionAudience.BOYS: ("mode-enfant-garcon",),
+    FashionAudience.BABY: ("mode-enfant-bebe",),
+}
+
+
+def _for_gender(gender: FashionAudience) -> ColumnElement[bool]:
+    """Stated for this gender, or stated for none and filed under one of its categories."""
+
+    filed = or_(*(Product.category_id.in_(_category_tree(s)) for s in GENDER_CATEGORIES[gender]))
+    unstated = ~Product.fashion.has(FashionProfile.audience.is_not(None))
+    return or_(Product.fashion.has(FashionProfile.audience == gender), and_(unstated, filed))
 
 
 class SqlUserRepository:
@@ -150,6 +175,10 @@ class SqlCatalogRepository:
             query = query.where(Product.product_type == filters.product_type)
         if filters.scented():
             query = query.where(Product.id.in_(self._scent_matches(filters)))
+        if filters.gender:
+            query = query.where(_for_gender(filters.gender))
+        if filters.material:
+            query = query.where(Product.id.in_(self._material_matches(filters.material)))
 
         sale_active = _sale_active()
         shown = _shown_price(filters, sale_active)
@@ -162,6 +191,9 @@ class SqlCatalogRepository:
             variant_conditions.append(ProductVariant.length_inches == filters.length_inches)
         if filters.volume_ml is not None:
             variant_conditions.append(ProductVariant.volume_ml == filters.volume_ml)
+        if filters.size:
+            size = func.lower(ProductVariant.attributes["size"].as_string())
+            variant_conditions.append(size == filters.size.lower())
         if filters.color:
             # Partial match: shoppers type "rouge" for "Rouge cerise".
             variant_conditions.append(ProductVariant.color.contains(filters.color, autoescape=True))
@@ -234,6 +266,16 @@ class SqlCatalogRepository:
                 continue
             found.append(profile.product_id)
         return found
+
+    def _material_matches(self, material: FashionMaterial) -> list[int]:
+        """Items whose stated composition names this material, in any part."""
+
+        # shortcut: reads every fashion record, move to SQL beyond ~5,000 items
+        return [
+            profile.product_id
+            for profile in self._session.scalars(select(FashionProfile))
+            if any(line.get("material") == material for line in profile.composition)
+        ]
 
     def _text_matches(self, query: str) -> tuple[list[int], list[int]]:
         """Products matching every word, and those whose title alone does."""

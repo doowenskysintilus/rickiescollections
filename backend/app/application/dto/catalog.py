@@ -403,6 +403,10 @@ class ProductQuery(BaseModel):
     season: Literal["SPRING", "SUMMER", "AUTUMN", "WINTER"] | None = None
     note: str | None = Field(default=None, max_length=60)
     volume: Decimal | None = Field(default=None, gt=0, le=1000)
+    # Fashion. Gender: as the record states it, else as the item is filed (Women's clothing...).
+    gender: FashionAudience | None = None
+    size: str | None = Field(default=None, max_length=20)  # a size or a shoe size
+    material: FashionMaterial | None = None
     # Default: best matches first for a text search, newest first otherwise.
     sort: Literal["recent", "price_asc", "price_desc", "popular"] | None = None
     page: int = Field(default=1, ge=1, le=10000)
@@ -435,6 +439,9 @@ class ProductFilters:
     season: str | None = None
     note: str | None = None
     volume_ml: Decimal | None = None
+    gender: FashionAudience | None = None
+    size: str | None = None
+    material: FashionMaterial | None = None
 
     def scented(self) -> bool:
         return any(

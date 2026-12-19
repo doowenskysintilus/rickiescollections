@@ -4,6 +4,8 @@ export const REFRESH = "hc_refresh";
 export const CART = "hc_cart";
 // Up to four perfume slugs, comma-separated.
 export const COMPARE = "hc_comparer";
+// Up to four clothes, shoes, bags or accessories, the same way.
+export const COMPARE_FASHION = "hc_comparer_mode";
 
 export { API_URL } from "@/lib/env";
 

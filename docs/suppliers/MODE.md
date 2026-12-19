@@ -87,6 +87,15 @@ Un article non publié reste dans la liste de l'admin mais n'apparaît pas en bo
 collection dont aucun article n'est publié ne peut pas être publiée et disparaît de la boutique si
 son dernier article est retiré.
 
+## Rayons et filtres de la boutique
+
+Les rayons Femme, Homme, Unisexe et Enfant prennent le public indiqué sur la fiche Mode ; un
+article dont la fiche ne l'indique pas compte pour le rayon de sa catégorie (un article rangé sous
+*Vêtements femme* ou *Chaussures femme* va dans Femme). Renseignez « Pour » sur la fiche quand la
+marque le dit : il passe avant la catégorie. Les filtres Taille et Pointure lisent l'option
+`size` des variantes, telle que le fournisseur l'écrit ; le filtre Matière lit la composition de
+la fiche. Un article sans composition indiquée n'apparaît sous aucune matière.
+
 ## Recevoir les webhooks Syncee
 
 1. Dans *Settings > Developer > Webhooks* de Syncee, ajoutez l'adresse

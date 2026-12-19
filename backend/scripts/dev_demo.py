@@ -299,6 +299,9 @@ def main() -> None:
     if fresh:
         seed(app)
         write_images()
+    else:  # a kept database still gets the categories and collections added since
+        with app.extensions["container"].database.session() as session:
+            seed_fashion(session)
     app.extensions["container"].photo_search_service.index_missing()
     app.run(host="127.0.0.1", port=5077)
 

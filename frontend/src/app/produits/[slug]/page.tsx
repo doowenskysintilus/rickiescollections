@@ -19,6 +19,7 @@ import { api } from "@/services/api";
 import { getProduct, getSimilar } from "@/services/catalog";
 import { getMe } from "@/services/session";
 import type { Product } from "@/types/catalog";
+import { isFashion } from "@/types/fashion";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: SearchParams };
 
@@ -92,9 +93,10 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                 {isFavorite ? "Dans mes favoris" : "Ajouter aux favoris"}
               </SubmitButton>
             </form>
-            {perfume && (
+            {(perfume || isFashion(product.product_type)) && (
               <form action={addToCompare}>
                 <input type="hidden" name="slug" value={product.slug} />
+                <input type="hidden" name="kind" value={perfume ? "parfum" : "mode"} />
                 <SubmitButton className="btn btn-secondary btn-sm">Comparer</SubmitButton>
               </form>
             )}

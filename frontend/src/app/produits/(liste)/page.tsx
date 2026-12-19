@@ -24,6 +24,7 @@ import {
   OCCASIONS,
   SEASONS,
 } from "@/types/fragrance";
+import { FASHION_AUDIENCES, MATERIALS, SIZE_HINTS, isFashion } from "@/types/fashion";
 
 export const metadata: Metadata = { title: "Boutique" };
 
@@ -55,6 +56,9 @@ const FILTERS = [
   "season",
   "note",
   "volume",
+  "gender",
+  "size",
+  "material",
   "max_price",
   "on_sale",
 ] as const;
@@ -100,6 +104,14 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   const options = categories
     .map((category) => ({ ...category, path: categoryPath(category, categories) }))
     .sort((a, b) => a.path.localeCompare(b.path, "fr"));
+  let root = categories.find((c) => c.slug === params.category);
+  while (root?.parent_id) root = categories.find((c) => c.id === root?.parent_id);
+  // Clothes, shoes, bags: sizes and materials instead of hair textures and lengths.
+  const fashion =
+    isFashion(params.type) ||
+    Boolean(params.gender || params.size || params.material) ||
+    root?.slug === "mode";
+  const kept = perfume || isFashion(params.type) ? params.type : "";
 
   const labelFor = (key: (typeof FILTERS)[number]) => {
     const value = params[key];
@@ -112,6 +124,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     if (key === "on_sale") return "En promo";
     if (key === "note") return `Note « ${value} »`;
     if (key === "volume") return `${value} ml`;
+    if (key === "gender") return FASHION_AUDIENCES[value as keyof typeof FASHION_AUDIENCES] ?? value;
+    if (key === "material") return MATERIALS[value as keyof typeof MATERIALS] ?? value;
+    if (key === "size") return `${params.type === "FOOTWEAR" ? "Pointure" : "Taille"} ${value}`;
     if (key in SCENT) {
       const options: Record<string, string> = SCENT[key as keyof typeof SCENT][1];
       return options[value] ?? value;
@@ -128,7 +143,15 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   return (
     <>
       <PageHeader
-        title={params.on_sale === "true" ? "Promotions" : perfume ? "Parfums" : "Boutique"}
+        title={
+          params.on_sale === "true"
+            ? "Promotions"
+            : perfume
+              ? "Parfums"
+              : fashion
+                ? "Mode"
+                : "Boutique"
+        }
         count={total}
       />
 
@@ -174,7 +197,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           <FilterPanel count={active.length}>
             {/* A plain GET form: the URL carries the filters and can be shared. */}
             <form id={FORM} action="/produits" className="card space-y-4 p-5">
-              {perfume && <input type="hidden" name="type" value="FRAGRANCE" />}
+              {kept && <input type="hidden" name="type" value={kept} />}
               <Select label="Catégorie" name="category" value={params.category}>
                 <option value="">Toutes les catégories</option>
                 {options.map((category) => (
@@ -226,6 +249,60 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       </option>
                     ))}
                   </Select>
+                </>
+              ) : fashion ? (
+                <>
+                  <Select label="Pour" name="gender" value={params.gender}>
+                    <option value="">Tous</option>
+                    {Object.entries(FASHION_AUDIENCES).map(([value, text]) => (
+                      <option key={value} value={value}>
+                        {text}
+                      </option>
+                    ))}
+                  </Select>
+                  <div>
+                    <label htmlFor="filtre-taille" className="label">
+                      {params.type === "FOOTWEAR" ? "Pointure" : "Taille ou pointure"}
+                    </label>
+                    <input
+                      id="filtre-taille"
+                      name="size"
+                      list="tailles"
+                      autoComplete="off"
+                      maxLength={20}
+                      defaultValue={params.size}
+                      key={params.size}
+                      placeholder={params.type === "FOOTWEAR" ? "38, 42…" : "M, 38…"}
+                      className="input"
+                    />
+                    <datalist id="tailles">
+                      {SIZE_HINTS.map((size) => (
+                        <option key={size} value={size} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <Select label="Matière" name="material" value={params.material}>
+                    <option value="">Toutes les matières</option>
+                    {Object.entries(MATERIALS).map(([value, text]) => (
+                      <option key={value} value={value}>
+                        {text}
+                      </option>
+                    ))}
+                  </Select>
+                  <div>
+                    <label htmlFor="filtre-teinte" className="label">
+                      Couleur
+                    </label>
+                    <input
+                      id="filtre-teinte"
+                      name="color"
+                      autoComplete="off"
+                      defaultValue={params.color}
+                      key={params.color}
+                      placeholder="Noir, beige…"
+                      className="input"
+                    />
+                  </div>
                 </>
               ) : (
                 <>
@@ -316,7 +393,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               ))}
               <li>
                 <Link
-                  href={perfume ? "/produits?type=FRAGRANCE" : "/produits"}
+                  href={kept ? `/produits?type=${kept}` : "/produits"}
                   className="lien px-2 py-2 text-sm"
                 >
                   Tout effacer

@@ -118,6 +118,23 @@ export interface StoredSizeGuide extends SizeGuide {
   brand: string;
 }
 
+/** The Mode departments: the shop query behind each, and the category families it lists. */
+export const DEPARTMENTS: Record<
+  string,
+  { title: string; query: Record<string, string>; families: string[] }
+> = {
+  femme: { title: "Femme", query: { category: "mode", gender: "WOMEN" }, families: ["mode-femme", "chaussures-femme"] },
+  homme: { title: "Homme", query: { category: "mode", gender: "MEN" }, families: ["mode-homme", "chaussures-homme"] },
+  unisexe: { title: "Unisexe", query: { category: "mode", gender: "UNISEX" }, families: ["mode-unisexe"] },
+  enfant: { title: "Enfant", query: { category: "mode-enfant" }, families: ["mode-enfant"] },
+  chaussures: { title: "Chaussures", query: { type: "FOOTWEAR" }, families: ["chaussures-femme", "chaussures-homme"] },
+  sacs: { title: "Sacs", query: { type: "BAG" }, families: ["sacs"] },
+  accessoires: { title: "Accessoires", query: { type: "FASHION_ACCESSORY" }, families: ["accessoires-mode"] },
+};
+
+// Suggestions only: a size is matched as the supplier writes it.
+export const SIZE_HINTS = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", ...Array.from({ length: 14 }, (_, i) => String(34 + i))];
+
 export function isFashion(type: string): boolean {
   return (FASHION_TYPES as readonly string[]).includes(type);
 }

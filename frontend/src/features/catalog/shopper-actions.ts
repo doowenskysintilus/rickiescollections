@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { COMPARE } from "@/lib/cookies";
+import { COMPARE, COMPARE_FASHION } from "@/lib/cookies";
 import { api } from "@/services/api";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -34,26 +34,38 @@ export async function saveReview(form: FormData) {
   redirect(`/produits/${slug}?m=${result.ok ? "ok" : result.code}#avis`);
 }
 
-async function compared(): Promise<string[]> {
-  const raw = (await cookies()).get(COMPARE)?.value ?? "";
+// Perfumes and fashion items are compared apart: each list has its own cookie and page.
+const LISTS = {
+  parfum: [COMPARE, "/parfums/comparer"],
+  mode: [COMPARE_FASHION, "/mode/comparer"],
+} as const;
+
+function list(form: FormData) {
+  return LISTS[text(form, "kind") === "mode" ? "mode" : "parfum"];
+}
+
+async function compared(cookie: string): Promise<string[]> {
+  const raw = (await cookies()).get(cookie)?.value ?? "";
   return raw.split(",").filter(Boolean).slice(0, COMPARE_MAX);
 }
 
 export async function addToCompare(form: FormData) {
+  const [cookie, page] = list(form);
   const slug = text(form, "slug");
-  const list = [slug, ...(await compared()).filter((s) => s !== slug)].slice(0, COMPARE_MAX);
-  (await cookies()).set(COMPARE, list.join(","), {
+  const slugs = [slug, ...(await compared(cookie)).filter((s) => s !== slug)].slice(0, COMPARE_MAX);
+  (await cookies()).set(cookie, slugs.join(","), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     maxAge: 30 * 24 * 60 * 60,
   });
-  redirect("/parfums/comparer");
+  redirect(page);
 }
 
 export async function removeFromCompare(form: FormData) {
+  const [cookie, page] = list(form);
   const slug = text(form, "slug");
-  const list = (await compared()).filter((s) => s !== slug);
-  (await cookies()).set(COMPARE, list.join(","), { httpOnly: true, sameSite: "lax", path: "/" });
-  redirect("/parfums/comparer");
+  const slugs = (await compared(cookie)).filter((s) => s !== slug);
+  (await cookies()).set(cookie, slugs.join(","), { httpOnly: true, sameSite: "lax", path: "/" });
+  redirect(page);
 }

@@ -18,7 +18,7 @@ tokens 30 days and work once.
 | POST `/auth/refresh` | Send the refresh token; returns a new pair |
 | POST `/auth/logout` | Revokes the token sent; call for access and refresh |
 | GET `/auth/me` | Current user, roles, permissions |
-| GET `/products` | `q, brand, category, type, texture, length, color, on_sale, currency, min_price, max_price, sort (recent, price_asc, price_desc, popular), page, page_size`; perfumes: `audience, family, concentration, intensity, occasion, season, note, volume` |
+| GET `/products` | `q, brand, category, type, texture, length, color, on_sale, currency, min_price, max_price, sort (recent, price_asc, price_desc, popular), page, page_size`; perfumes: `audience, family, concentration, intensity, occasion, season, note, volume`; fashion: `gender` (stated, else filed under the gender's categories), `size` (variant size or shoe size, case-insensitive), `material` (stated composition) |
 | GET `/products/{slug}/similar` | `currency`; up to 4 products |
 | GET `/products/{slug}/reviews` | Visible reviews, average; `can_review` and `mine` when signed in |
 | GET `/products/{slug}` | `currency` |

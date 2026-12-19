@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.32.0
+
+- Mode, phase 6 : page *Mode* (rayons, looks, nouveautés, meilleures ventes) et pages de rayon
+  `/mode/femme`, `homme`, `unisexe`, `enfant`, `chaussures`, `sacs`, `accessoires`, avec leurs
+  sous-catégories. Lien *Mode* dans l'en-tête et le pied de page.
+- Recherche : filtres `gender` (le genre indiqué sur la fiche Mode, sinon celui de la catégorie où
+  l'article est rangé), `size` (taille ou pointure de la variante, sans tenir compte de la casse)
+  et `material` (matière de la composition indiquée ; le cuir synthétique ne sort jamais pour le
+  cuir véritable). La boutique montre ces filtres dès qu'on regarde de la mode.
+- Comparaison des articles de mode (`/mode/comparer`, bouton *Comparer* sur leur fiche), séparée de
+  celle des parfums : tailles et prix, matières, coupe, origine, entretien, et pour les sacs
+  fermeture, compartiments et bandoulière. Un fait non indiqué s'affiche « Non communiqué ».
+- Démo : `--keep` relance `seed-fashion`, pour qu'une base gardée reçoive les nouvelles catégories
+  et collections.
+- Aucune migration.
+
 ## 0.31.0
 
 - Mode, phase 5 : collections et looks (*Admin > Collections*, pages *Collections* de la
