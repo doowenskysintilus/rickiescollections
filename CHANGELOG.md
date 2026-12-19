@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.33.0
+
+- Mode, phase 7 : tableau de bord *Admin > Mode* (`GET /api/v1/admin/stats/fashion`,
+  permission `orders.manage`). Chiffres actuels : articles en vente, en rupture, tailles ou
+  couleurs indisponibles (aucun fournisseur ne les a en stock, liste par variante), fournisseurs
+  actifs, commandes à expédier, en cours chez les fournisseurs, expédiées, bloquées, retours à
+  traiter. Sur la période : chiffre d'affaires des articles, coût fournisseurs et port, marge brute,
+  articles les plus vendus, marques, ventes par catégorie et par pays, fournisseurs, motifs de
+  retour.
+- Les libellés des motifs de retour sont partagés entre *Commandes* et le tableau de bord Mode.
+- Aucune migration.
+
 ## 0.32.0
 
 - Mode, phase 6 : page *Mode* (rayons, looks, nouveautés, meilleures ventes) et pages de rayon

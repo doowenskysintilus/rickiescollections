@@ -59,6 +59,14 @@ def fragrance_stats() -> ResponseReturnValue:
     return container().stats_service.fragrance_report(query.start, query.end, query.currency)
 
 
+@sellers_blueprint.get("/admin/stats/fashion")
+@require_permission("orders.manage")
+def fashion_stats() -> ResponseReturnValue:
+    query = StatsQuery.model_validate(request.args.to_dict())
+    assert query.start is not None and query.end is not None  # set by the validator
+    return container().stats_service.fashion_report(query.start, query.end, query.currency)
+
+
 @sellers_blueprint.get("/admin/sellers")
 @require_permission("sellers.manage")
 def list_sellers() -> ResponseReturnValue:

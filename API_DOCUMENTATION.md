@@ -75,6 +75,7 @@ bundle (`/admin/bundles`).
 | GET `/admin/articles`; PUT, DELETE `/admin/variants/{id}/sale` | pricing.manage |
 | GET `/admin/reviews`; PUT `/admin/reviews/{id}/visibility` `{visible}` | catalog.write |
 | GET `/admin/stats/fragrance?start=&end=&currency=` | orders.manage |
+| GET `/admin/stats/fashion?start=&end=&currency=` (counts, unavailable variants, sales, products, brands, categories, countries, suppliers, return reasons) | orders.manage |
 
 Catalog variants carry `price` (what is paid now) and `compare_at_price` (set during a sale).
 `GET /products?on_sale=true` lists sale items.

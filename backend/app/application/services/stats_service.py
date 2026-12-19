@@ -12,6 +12,7 @@ from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_service import EARNED
 from app.core.exceptions.errors import NotFoundError
 from app.domain.value_objects.statuses import (
+    FASHION_TYPES,
     OrderStatus,
     ProductType,
     RefundStatus,
@@ -19,7 +20,7 @@ from app.domain.value_objects.statuses import (
 )
 from app.infrastructure.persistence.models.catalog import Category, ProductVariant
 from app.infrastructure.persistence.models.commerce import Order, OrderItem
-from app.infrastructure.persistence.models.fulfillment import SupplierOrder
+from app.infrastructure.persistence.models.fulfillment import ReturnRequest, SupplierOrder
 from app.infrastructure.persistence.models.identity import Customer
 from app.infrastructure.persistence.models.payments import Payment
 from app.infrastructure.persistence.models.sellers import Seller
@@ -156,13 +157,53 @@ class StatsService:
             orders = [o for o in uow.list_all(Order) if o.status in EARNED and o.paid_at]
             current = [o for o in orders if _within(o, start, end)]
             tables = _tables(uow, money, current, keep=_is_perfume)
+            counts, _ = _counts(uow, frozenset({ProductType.FRAGRANCE}), _is_perfume)
+            counts["active_perfumes"] = counts.pop("active_products")
+            del counts["unavailable_variants"]
             report: dict[str, object] = {
                 "start": start.isoformat(),
                 "end": end.isoformat(),
                 "currency": currency,
-                "counts": _perfume_counts(uow),
+                "counts": counts,
                 **{name: tables[name] for name in ("products", "brands", "countries")},
                 "suppliers": _supplier_performance(uow, current, tables["suppliers"]),
+            }
+            return report | {"missing_rates": sorted(money.missing)}
+
+    def fashion_report(self, start: date, end: date, currency: str) -> dict[str, object]:
+        """Clothes, shoes, bags, accessories: stock and orders now, sales over the period."""
+
+        with self._uow() as uow:
+            money = _Converter(uow, currency)
+            orders = [o for o in uow.list_all(Order) if o.status in EARNED and o.paid_at]
+            current = [o for o in orders if _within(o, start, end)]
+            tables = _tables(uow, money, current, keep=_is_fashion)
+            counts, unavailable = _counts(uow, FASHION_TYPES, _is_fashion)
+            returns = _fashion_returns(uow)
+            counts["open_returns"] = sum(r["status"] == "REQUESTED" for r in returns)
+            products = tables["products"]
+            assert isinstance(products, list)
+            revenue = sum((Decimal(str(line["revenue"])) for line in products), ZERO)
+            cost = sum((Decimal(str(line["cost"])) for line in products), ZERO)
+            report: dict[str, object] = {
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "currency": currency,
+                "counts": counts,
+                # Articles only: shipping charged to the customer, fees and refunds are left out.
+                "sales": {
+                    "revenue": f"{revenue:.2f}",
+                    "cost": f"{cost:.2f}",
+                    "margin": f"{revenue - cost:.2f}",
+                    "items_sold": sum(int(str(line["quantity"])) for line in products),
+                    "orders": sum(_has_items(uow, o, _is_fashion) for o in current),
+                },
+                **{
+                    name: tables[name] for name in ("products", "brands", "categories", "countries")
+                },
+                "suppliers": _supplier_performance(uow, current, tables["suppliers"], _is_fashion),
+                "unavailable": unavailable[:100],
+                "return_reasons": _return_reasons(returns, start, end),
             }
             return report | {"missing_rates": sorted(money.missing)}
 
@@ -300,33 +341,56 @@ def _is_perfume(variant: ProductVariant) -> bool:
     return variant.product.product_type is ProductType.FRAGRANCE
 
 
-def _perfume_items(uow: UnitOfWork, order: Order) -> bool:
+def _is_fashion(variant: ProductVariant) -> bool:
+    return variant.product.product_type in FASHION_TYPES
+
+
+def _has_items(uow: UnitOfWork, order: Order, keep: Callable[[ProductVariant], bool]) -> bool:
     return any(
-        (variant := uow.get(ProductVariant, item.variant_id)) is not None and _is_perfume(variant)
+        (variant := uow.get(ProductVariant, item.variant_id)) is not None and keep(variant)
         for item in order.items
     )
 
 
-def _perfume_counts(uow: UnitOfWork) -> dict[str, int]:
-    perfumes = [p for p in uow.catalog.all_published() if p.product_type is ProductType.FRAGRANCE]
+def _counts(
+    uow: UnitOfWork, types: frozenset[ProductType], keep: Callable[[ProductVariant], bool]
+) -> tuple[dict[str, int], list[dict[str, object]]]:
+    """Figures of now, and the sellable variants that no supplier has in stock."""
+
+    products = [p for p in uow.catalog.all_published() if p.product_type in types]
     out = 0
     suppliers: set[int] = set()
-    for product in perfumes:
-        offers = [
-            offer
-            for variant in product.variants
-            if variant.is_active and variant.deleted_at is None
-            for offer in uow.catalog.active_offers(variant.id)
-        ]
-        suppliers |= {o.supplier_product.supplier_id for o in offers}
-        out += not any(o.stock_quantity > 0 for o in offers)
+    unavailable: list[dict[str, object]] = []
+    for product in products:
+        stocked = False
+        for variant in product.variants:
+            if not variant.is_active or variant.deleted_at is not None:
+                continue
+            offers = uow.catalog.active_offers(variant.id)
+            suppliers |= {o.supplier_product.supplier_id for o in offers}
+            if any(o.stock_quantity > 0 for o in offers):
+                stocked = True
+                continue
+            unavailable.append(
+                {
+                    "product_id": product.id,
+                    "product": product.title,
+                    "sku": variant.sku,
+                    "variant": variant.name,
+                    "size": (variant.attributes or {}).get("size"),
+                    "color": variant.color,
+                    "offers": len(offers),
+                }
+            )
+        out += not stocked
     # shortcut: reads every order, filter in SQL beyond ~20,000 orders
-    orders = [o for o in uow.list_all(Order) if _perfume_items(uow, o)]
+    orders = [o for o in uow.list_all(Order) if _has_items(uow, o, keep)]
     statuses = [o.status for o in orders]
     supplier_orders = [s for o in orders for s in uow.find(SupplierOrder, order_id=o.id)]
     return {
-        "active_perfumes": len(perfumes),
+        "active_products": len(products),
         "out_of_stock": out,
+        "unavailable_variants": len(unavailable),
         "active_suppliers": len(suppliers),
         "pending_orders": sum(s in (OrderStatus.PAID, OrderStatus.PROCESSING) for s in statuses),
         "shipped_orders": sum(
@@ -335,18 +399,57 @@ def _perfume_counts(uow: UnitOfWork) -> dict[str, int]:
         # Payment refused before an order exists is not counted: nothing was charged.
         "blocked_orders": sum(s is OrderStatus.REQUIRES_ATTENTION for s in statuses),
         "open_supplier_orders": sum(s.status in OPEN for s in supplier_orders),
-    }
+    }, unavailable
+
+
+def _fashion_returns(uow: UnitOfWork) -> list[dict[str, object]]:
+    """Return requests on fashion lines, whatever their date."""
+
+    # shortcut: reads every return request, filter in SQL beyond ~20,000 requests
+    found: list[dict[str, object]] = []
+    for request in uow.list_all(ReturnRequest):
+        item = uow.get(OrderItem, request.order_item_id)
+        variant = uow.get(ProductVariant, item.variant_id) if item else None
+        if variant is not None and _is_fashion(variant):
+            found.append(
+                {
+                    "status": request.status.value,
+                    "reason": request.reason.value,
+                    "day": request.created_at.date(),
+                }
+            )
+    return found
+
+
+def _return_reasons(
+    returns: list[dict[str, object]], start: date, end: date
+) -> list[dict[str, object]]:
+    """Requests made over the period, by reason: most frequent first."""
+
+    counts: dict[str, int] = defaultdict(int)
+    for row in returns:
+        day = row["day"]
+        assert isinstance(day, date)
+        if start <= day <= end:
+            counts[str(row["reason"])] += 1
+    return [
+        {"reason": reason, "requests": n}
+        for reason, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
 
 
 def _supplier_performance(
-    uow: UnitOfWork, orders: list[Order], sales: object
+    uow: UnitOfWork,
+    orders: list[Order],
+    sales: object,
+    keep: Callable[[ProductVariant], bool] = _is_perfume,
 ) -> list[dict[str, object]]:
-    """Sales of perfumes per supplier, with how its orders of the period ended."""
+    """Sales of the department per supplier, with how its orders of the period ended."""
 
     names = {s.id: s.name for s in uow.list_all(Supplier)}
     counts: dict[str, dict[str, int]] = {}
     for order in orders:
-        if not _perfume_items(uow, order):
+        if not _has_items(uow, order, keep):
             continue
         for sub in uow.find(SupplierOrder, order_id=order.id):
             row = counts.setdefault(
