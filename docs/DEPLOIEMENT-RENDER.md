@@ -61,7 +61,7 @@ Les adresses `/media/…` du site continuent de fonctionner : l'API redirige ver
    - `CORS_ORIGINS` : la même adresse (sans `/` final).
    - `TRUSTED_HOSTS` : le nom d'hôte de l'API, par exemple `rickie-api.onrender.com`.
    - `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` : plus tard, voir [PAIEMENT.md](PAIEMENT.md).
-   - Courriels aux clients (colis expédié, colis livré) : `SMTP_HOST`, `SMTP_USERNAME`,
+   - Courriels aux clients (mot de passe, confirmation d'adresse, colis) : `SMTP_HOST`, `SMTP_USERNAME`,
      `SMTP_PASSWORD` et `MAIL_FROM` (l'adresse d'envoi, sur un domaine vérifié chez le service).
      Tout service SMTP convient (Resend, Brevo, SendGrid, Mailgun…). Le plan gratuit de Render peut
      bloquer les ports 25, 465 et 587 : gardez `SMTP_PORT=2587` (Resend) ou mettez `2525`

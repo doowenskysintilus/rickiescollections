@@ -19,6 +19,7 @@ export async function requireUser(): Promise<Me> {
 export async function requirePermission(permission: string): Promise<Me> {
   const me = await requireUser();
   if (!me.permissions.includes(permission)) redirect("/compte");
+  if (me.mfa_missing) redirect("/compte/securite?m=mfa_setup_required");
   return me;
 }
 

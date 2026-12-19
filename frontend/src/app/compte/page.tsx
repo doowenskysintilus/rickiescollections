@@ -5,7 +5,12 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Field, Notice } from "@/components/ui/form";
 import { PasswordField } from "@/components/ui/password-field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { changePassword, logout, updateProfile } from "@/features/authentication/actions";
+import {
+  changePassword,
+  logout,
+  resendVerification,
+  updateProfile,
+} from "@/features/authentication/actions";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requireUser } from "@/services/session";
@@ -27,6 +32,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         </form>
       </PageHeader>
       <Notice code={m} />
+      {!me.email_verified && (
+        <form
+          action={resendVerification}
+          className="card mb-5 flex flex-wrap items-center justify-between gap-3 p-6"
+        >
+          <p>Votre adresse n’est pas encore confirmée. Ouvrez le lien reçu par courriel.</p>
+          <SubmitButton className="btn btn-secondary btn-sm">Renvoyer le courriel</SubmitButton>
+        </form>
+      )}
 
       <div className="cascade space-y-5">
         <Link
@@ -49,6 +63,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         >
           <span className="titre-section">Espace vendeur</span>
           <span className="lien">Gagnez sur chaque vente avec votre lien</span>
+        </Link>
+        <Link
+          href="/compte/securite"
+          className="card flex flex-wrap items-center justify-between gap-3 p-6"
+        >
+          <span className="titre-section">Connexion en deux étapes</span>
+          <span className="lien">{me.mfa_enabled ? "Activée" : "Protéger mon compte"}</span>
         </Link>
         {profile.ok ? (
           <form action={updateProfile} className="card p-6 sm:p-8">

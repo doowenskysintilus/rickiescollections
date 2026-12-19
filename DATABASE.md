@@ -17,6 +17,7 @@ erDiagram
     users }o--o{ roles : user_roles
     roles }o--o{ permissions : role_permissions
     users ||--o{ revoked_tokens : has
+    users ||--o{ account_tokens : has
     customers ||--o{ addresses : has
     customers ||--o{ carts : owns
     carts ||--o{ cart_items : contains
@@ -141,6 +142,13 @@ figés au paiement pour les statistiques. NULL sur les commandes antérieures.
 
 `product_images.kind` vaut `IMAGE` ou `VIDEO`. La base ne contient que l'adresse ; les fichiers sont dans
 `MEDIA_ROOT`.
+
+## Sécurité des comptes (migration 0020)
+
+`users` gagne `failed_logins`, `locked_until`, `email_verified_at`, `totp_secret` (chiffré),
+`totp_enabled_at` et `totp_last_step`. `account_tokens` garde l'empreinte SHA-256 des liens envoyés
+par courriel (`reset` ou `verify`), leur expiration et leur usage ; les lignes expirées sont
+supprimées chaque jour.
 
 ## Mode (migrations 0016 à 0019)
 

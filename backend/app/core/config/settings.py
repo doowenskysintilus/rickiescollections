@@ -8,7 +8,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     secret_key: SecretStr
     jwt_secret_key: SecretStr
     credential_encryption_key: SecretStr
+    # Rotation: the previous keys, comma separated, still read until `flask rotate-credentials`.
+    credential_encryption_keys_old: SecretStr = SecretStr("")
+    # Staff accounts (any permission) must sign in with an authenticator code. Unset: required in
+    # production only.
+    admin_mfa_required: bool | None = None
     database_url: SecretStr
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
     celery_broker_url: SecretStr = SecretStr("redis://localhost:6379/1")
@@ -131,16 +136,26 @@ class Settings(BaseSettings):
             raise ValueError("placeholder secrets are not accepted")
         return value
 
-    @field_validator("credential_encryption_key")
+    @field_validator("credential_encryption_key", "credential_encryption_keys_old")
     @classmethod
-    def validate_credential_key(cls, value: SecretStr) -> SecretStr:
-        try:
-            decoded = base64.urlsafe_b64decode(value.get_secret_value().encode("ascii"))
-        except (UnicodeEncodeError, binascii.Error) as exc:
-            raise ValueError("must be a URL-safe base64-encoded 32-byte key") from exc
-        if len(decoded) != 32:
-            raise ValueError("must decode to exactly 32 bytes")
+    def validate_credential_key(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
+        keys = cls.parse_csv(value.get_secret_value())
+        if info.field_name == "credential_encryption_key" and len(keys) != 1:
+            raise ValueError("must be one URL-safe base64-encoded 32-byte key")
+        for key in keys:
+            try:
+                decoded = base64.urlsafe_b64decode(key.encode("ascii"))
+            except (UnicodeEncodeError, binascii.Error) as exc:
+                raise ValueError("must be a URL-safe base64-encoded 32-byte key") from exc
+            if len(decoded) != 32:
+                raise ValueError("must decode to exactly 32 bytes")
         return value
+
+    @property
+    def mfa_enforced(self) -> bool:
+        if self.admin_mfa_required is None:
+            return self.app_env == "production"
+        return self.admin_mfa_required
 
     @model_validator(mode="after")
     def validate_production_controls(self) -> Settings:

@@ -49,6 +49,10 @@ celery_app.conf.update(
             "task": "app.workers.tasks.catalog.index_photos",
             "schedule": 60 * 60,
         },
+        "purge-expired-tokens": {
+            "task": "app.workers.tasks.catalog.purge_tokens",
+            "schedule": 24 * 60 * 60,
+        },
         "refresh-exchange-rates": {
             "task": "app.workers.tasks.catalog.refresh_rates",
             "schedule": 24 * 60 * 60,

@@ -2,7 +2,16 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Table
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Table,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.persistence.base import Base
@@ -57,6 +66,15 @@ class User(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     # Incremented to invalidate every token issued before (password change).
     auth_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Wrong passwords in a row; at the limit the account is locked until locked_until.
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Authenticator secret, encrypted like supplier credentials. Set but not yet enabled while
+    # the person has not typed a first code.
+    totp_secret: Mapped[bytes | None] = mapped_column(LargeBinary(512))
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime)
+    totp_last_step: Mapped[int | None] = mapped_column(Integer)  # a code works once
     roles: Mapped[list[Role]] = relationship(secondary=user_roles)
     customer: Mapped["Customer | None"] = relationship(back_populates="user")
 
@@ -98,3 +116,15 @@ class RevokedToken(IdMixin, Base):
     jti: Mapped[str] = mapped_column(String(36), unique=True)
     user_id: Mapped[int] = fk("users.id", ondelete="CASCADE")
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class AccountToken(IdMixin, Base):
+    """Single-use link sent by e-mail (password reset, address check). Only its SHA-256 is kept."""
+
+    __tablename__ = "account_tokens"
+
+    user_id: Mapped[int] = fk("users.id", ondelete="CASCADE")
+    purpose: Mapped[str] = mapped_column(String(20))  # "reset" or "verify"
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)

@@ -33,13 +33,25 @@ The API accepts tokens only in the `Authorization` header, so it is not exposed 
 
 - Storefront sessions in `httpOnly`, `SameSite=Lax` cookies; Next.js server actions check the
   request origin. Set `COOKIE_SECURE=true` on the storefront behind HTTPS.
-- Password change and account deactivation end existing sessions.
+- Password change, password reset, account deactivation and any change of two-step sign-in end
+  existing sessions.
+- Lockout: 10 wrong passwords or codes in a row block the account for 15 minutes. A password
+  reset unlocks it.
+- Password reset (1 hour) and address check (2 days) by e-mailed link: random, used once, only the
+  SHA-256 is kept once the e-mail has left; a new link cancels the previous one. Asking for a reset
+  gives the same answer whether or not the address has an account.
+- Two-step sign-in (TOTP, RFC 6238), open to everyone and mandatory for staff in production
+  (`ADMIN_MFA_REQUIRED`): every admin route refuses a session opened without a code. A code works
+  once; the secret is encrypted like supplier credentials. A staff account without it can only
+  reach the page that turns it on: turn it on as soon as the account is created.
+- Encryption key rotation (`flask rotate-credentials`, see DEPLOYMENT.md) and daily purge of
+  expired revoked tokens and links.
 
 ## Missing before production
 
-- Account lockout, email verification, password reset, administrator MFA.
-- Encryption key rotation.
-- Purge of expired revoked tokens.
+- An SMTP service: without it, no reset or confirmation link leaves.
+- Sign-up says when an address is already registered, and an unconfirmed address can still order:
+  both are choices to review.
 - Penetration test and privacy/legal review. No compliance claim is made.
 
 ## Checks

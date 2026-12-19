@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager, contextmanager
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, case, delete, func, or_, select
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
 from app.application.dto.catalog import ProductFilters
@@ -44,7 +44,13 @@ from app.infrastructure.persistence.models.catalog import (
 )
 from app.infrastructure.persistence.models.commerce import Cart, ExchangeRate, Order, OrderItem
 from app.infrastructure.persistence.models.fulfillment import ReturnRequest, SupplierOrder
-from app.infrastructure.persistence.models.identity import Customer, RevokedToken, Role, User
+from app.infrastructure.persistence.models.identity import (
+    AccountToken,
+    Customer,
+    RevokedToken,
+    Role,
+    User,
+)
 from app.infrastructure.persistence.models.payments import Payment, Refund
 from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
 from app.infrastructure.persistence.models.suppliers import (
@@ -148,6 +154,11 @@ class SqlUserRepository:
 
     def revoke_token(self, jti: str, user_id: int, expires_at: datetime) -> None:
         self._session.add(RevokedToken(jti=jti, user_id=user_id, expires_at=expires_at))
+
+    def purge_expired(self, now: datetime) -> int:
+        revoked = self._session.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
+        links = self._session.execute(delete(AccountToken).where(AccountToken.expires_at < now))
+        return int(revoked.rowcount or 0) + int(links.rowcount or 0)
 
 
 class SqlCatalogRepository:

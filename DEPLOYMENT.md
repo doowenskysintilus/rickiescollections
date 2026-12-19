@@ -20,6 +20,22 @@ certificate, and keep the original `Host` header through the reverse proxy.
 On an existing installation run `alembic upgrade head`, then `flask seed-rbac` so that
 administrators get the `sellers.manage` permission.
 
+## Sécurité des comptes
+
+Après la mise à jour : `alembic upgrade head` (0020). Publiez l'API et le site ensemble.
+
+- **Administrateurs** : en production, chaque compte de l'équipe doit activer la connexion en deux
+  étapes. Au premier accès à l'administration, le site ouvre la page d'activation (il faut une
+  application d'authentification). `ADMIN_MFA_REQUIRED=false` lève l'obligation, `true` l'impose
+  aussi en développement.
+- **Téléphone perdu** : `flask reset-mfa --email vous@exemple.com`, puis activez-la de nouveau.
+- **Courriels** : les liens de mot de passe et de confirmation partent par SMTP (`SMTP_HOST`…).
+  Sans SMTP, personne ne peut réinitialiser son mot de passe.
+- **Changer la clé de chiffrement** : mettez la nouvelle clé dans `CREDENTIAL_ENCRYPTION_KEY` et
+  l'ancienne dans `CREDENTIAL_ENCRYPTION_KEYS_OLD`, redémarrez, lancez `flask rotate-credentials`,
+  puis videz `CREDENTIAL_ENCRYPTION_KEYS_OLD`.
+- **Ménage quotidien** : tâche `purge-tokens` (Celery, ou le minuteur Cloudflare à redéployer).
+
 ## Jewelry suppliers
 
 After upgrading: `alembic upgrade head`, `flask seed-rbac`, `flask seed-jewelry`. The Celery worker

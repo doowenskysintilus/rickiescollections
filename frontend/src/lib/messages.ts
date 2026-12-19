@@ -121,8 +121,38 @@ const MESSAGES: Record<string, string> = {
   invalid_quote:
     "Vérifiez les montants (nombres positifs) et les pourcentages (marge et taxes sous 100 %).",
   nothing_picked: "Cochez au moins un article.",
+  account_locked:
+    "Trop d’essais manqués : ce compte est bloqué 15 minutes. Attendez, ou réinitialisez votre mot de passe.",
+  invalid_code:
+    "Ce code n’est pas valable. Attendez le code suivant dans votre application, puis saisissez-le.",
+  invalid_token: "Ce lien n’est plus valable : il a expiré ou a déjà servi. Demandez-en un nouveau.",
+  mfa_setup_required:
+    "L’administration demande la connexion en deux étapes. Activez-la ici, puis reconnectez-vous avec un code.",
+  mfa_enabled: "La connexion en deux étapes est déjà activée.",
+  mfa_disabled: "La connexion en deux étapes est déjà désactivée.",
+  mfa_staff: "Un compte de l’équipe doit garder la connexion en deux étapes.",
   ok: "Enregistré.",
+  password_changed: "Mot de passe changé. Connectez-vous avec le nouveau.",
+  reset_sent:
+    "Si un compte existe à cette adresse, un courriel vient de partir. Son lien est valable une heure ; regardez aussi dans les indésirables.",
+  email_sent:
+    "Courriel envoyé. Son lien est valable deux jours ; regardez aussi dans les indésirables.",
+  email_verified: "Votre adresse est confirmée.",
+  mfa_on: "Connexion en deux étapes activée. Connectez-vous avec un code de votre application.",
+  mfa_off: "Connexion en deux étapes désactivée. Reconnectez-vous.",
 };
+
+const SUCCESS = new Set([
+  "ok",
+  "password_changed",
+  "reset_sent",
+  "email_sent",
+  "email_verified",
+  "mfa_on",
+  "mfa_off",
+]);
+
+export const isSuccess = (code: string | undefined) => SUCCESS.has(code ?? "");
 
 export function message(code: string | undefined): string | null {
   if (!code) return null;

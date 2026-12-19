@@ -1,4 +1,4 @@
-"""Scheduled catalog maintenance."""
+"""Scheduled maintenance: catalog, and expired tokens."""
 
 from app.core.config.settings import get_settings
 from app.core.container import build_container
@@ -28,5 +28,14 @@ def revalidate_publications() -> list[int]:
     container = build_container(get_settings())
     try:
         return container.catalog_service.revalidate_published()
+    finally:
+        container.database.dispose()
+
+
+@celery_app.task(name="app.workers.tasks.catalog.purge_tokens")
+def purge_tokens() -> int:
+    container = build_container(get_settings())
+    try:
+        return container.auth_service.purge_expired()
     finally:
         container.database.dispose()

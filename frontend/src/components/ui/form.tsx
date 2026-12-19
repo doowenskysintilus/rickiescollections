@@ -1,5 +1,5 @@
 import { AlertIcon, CheckIcon } from "@/components/ui/icons";
-import { message } from "@/lib/messages";
+import { isSuccess, message } from "@/lib/messages";
 
 export function Field({
   label,
@@ -32,7 +32,7 @@ export function Field({
 export function Notice({ code }: { code?: string }) {
   const text = message(code);
   if (!text) return null;
-  const success = code === "ok";
+  const success = isSuccess(code);
   const Icon = success ? CheckIcon : AlertIcon;
   return (
     <p

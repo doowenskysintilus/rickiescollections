@@ -30,6 +30,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
 
     configure_security_extensions(app, settings)
     configure_request_context(app)
+    app.extensions["settings"] = settings
     app.extensions["container"] = container or build_container(settings)
     app.register_blueprint(create_api_blueprint(), url_prefix="/api/v1")
     register_error_handlers(app)

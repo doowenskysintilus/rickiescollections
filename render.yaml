@@ -83,7 +83,7 @@ services:
         value: "0.00"
       - key: SHIPPING_FLAT_USD
         value: "0.00"
-      # Parcel e-mails. Free web services may block ports 25, 465 and 587: use 2525 or 2587.
+      # Password reset, address check and parcel e-mails. Free web services may block ports 25, 465 and 587: use 2525 or 2587.
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

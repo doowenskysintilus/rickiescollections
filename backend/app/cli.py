@@ -15,14 +15,18 @@ from app.domain.value_objects.statuses import (
     PackagingCapability,
     PackagingStatus,
 )
+from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.bundles import SupplierPackagingOption
 from app.infrastructure.persistence.models.catalog import Category, Collection
 from app.infrastructure.persistence.models.identity import Permission, Role, User
 from app.infrastructure.persistence.models.suppliers import (
     Supplier,
+    SupplierCredential,
     SupplierProfile,
     SupplierReturnPolicy,
 )
+from app.infrastructure.persistence.models.system import AuditLog
+from app.infrastructure.security.credential_cipher import CredentialCipher
 
 PERMISSIONS = {
     "catalog.write": "Create and edit brands, categories and products",
@@ -68,7 +72,12 @@ def create_admin_user(session: Session, email: str, password: str) -> None:
         raise click.ClickException("A user with this email already exists.")
     roles = seed_rbac(session)
     session.add(
-        User(email=email, password_hash=generate_password_hash(password), roles=[roles["admin"]])
+        User(
+            email=email,
+            password_hash=generate_password_hash(password),
+            roles=[roles["admin"]],
+            email_verified_at=utcnow(),  # typed by the operator
+        )
     )
 
 
@@ -742,6 +751,31 @@ def seed_packaging(session: Session) -> None:
                 )
 
 
+def rotate_credentials(session: Session, cipher: CredentialCipher) -> int:
+    """Encrypts every stored secret again with the current key. Then the old keys can go."""
+
+    count = 0
+    for credential in session.scalars(select(SupplierCredential)):
+        credential.ciphertext = cipher.rotate(credential.ciphertext)
+        count += 1
+    for user in session.scalars(select(User).where(User.totp_secret.is_not(None))):
+        assert user.totp_secret is not None
+        user.totp_secret = cipher.rotate(user.totp_secret)
+        count += 1
+    return count
+
+
+def reset_mfa(session: Session, email: str) -> None:
+    """Lost phone: removes the authenticator and ends every session."""
+
+    user = session.scalar(select(User).where(User.email == email.lower()))
+    if user is None:
+        raise click.ClickException("No user with this email.")
+    user.totp_secret = user.totp_enabled_at = user.totp_last_step = None
+    user.auth_version += 1
+    session.add(AuditLog(action="auth.mfa_reset", entity_type="user", entity_id=user.id))
+
+
 def register_commands(app: Flask) -> None:
     @app.cli.command("index-photos")
     def index_photos_command() -> None:
@@ -791,3 +825,25 @@ def register_commands(app: Flask) -> None:
         with app.extensions["container"].database.session() as session:
             create_admin_user(session, email, password)
         click.echo("Administrator created.")
+
+    @app.cli.command("reset-mfa")
+    @click.option("--email", prompt=True)
+    def reset_mfa_command(email: str) -> None:
+        with app.extensions["container"].database.session() as session:
+            reset_mfa(session, email)
+        click.echo("Two-step sign-in removed. Staff must turn it on again at the next sign-in.")
+
+    @app.cli.command("rotate-credentials")
+    def rotate_credentials_command() -> None:
+        """After putting the new key in CREDENTIAL_ENCRYPTION_KEY and the previous one in
+        CREDENTIAL_ENCRYPTION_KEYS_OLD."""
+
+        cipher = CredentialCipher(app.extensions["settings"])
+        with app.extensions["container"].database.session() as session:
+            count = rotate_credentials(session, cipher)
+        click.echo(f"{count} secrets encrypted with the current key. The old key can be removed.")
+
+    @app.cli.command("purge-tokens")
+    def purge_tokens_command() -> None:
+        count = app.extensions["container"].auth_service.purge_expired()
+        click.echo(f"{count} expired tokens and links deleted.")

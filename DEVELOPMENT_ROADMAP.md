@@ -14,7 +14,7 @@
 ## Requested by the owner (2026-12-11)
 
 User management, shopping cart and article sales are done. Not yet: addresses,
-password reset, email verification, promo codes.
+promo codes.
 
 Suggested next order: **5 before 4**, with a mock supplier. Supplier adapters wait for verified
 API documentation and accounts, while the paid-order path can be built and tested now with

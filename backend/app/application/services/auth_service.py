@@ -1,18 +1,41 @@
-"""Registration, credential verification, token revocation and RBAC lookups."""
+"""Registration, sign-in (lockout, authenticator codes), e-mailed account links, token revocation
+and RBAC lookups."""
 
+import hashlib
+import secrets
+import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Protocol
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.application.interfaces.unit_of_work import UnitOfWorkFactory
+from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.notification_service import LINK_LIFETIME, RESET, VERIFY
 from app.core.exceptions.errors import ApplicationError
+from app.domain.services import totp
 from app.infrastructure.persistence.columns import utcnow
-from app.infrastructure.persistence.models.identity import Customer, User
+from app.infrastructure.persistence.models.identity import AccountToken, Customer, User
+from app.infrastructure.persistence.models.system import Notification
+from app.infrastructure.vision.barcode import qr_data_uri
 
 # Compared against when the account does not exist, to keep response timing similar.
 _DUMMY_HASH = generate_password_hash("not-a-real-password")
+
+MAX_FAILURES = 10  # wrong passwords or codes in a row
+LOCK_FOR = timedelta(minutes=15)
+ISSUER = "Rickie Collection"  # the name authenticator apps show
+PURPOSES = {RESET: "reset", VERIFY: "verify"}
+
+
+class Cipher(Protocol):
+    def encrypt(self, plaintext: str) -> bytes: ...
+    def decrypt(self, ciphertext: bytes) -> str: ...
+
+
+class Mailer(Protocol):
+    def send_now(self, notification_id: int) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,21 +45,48 @@ class Identity:
     roles: tuple[str, ...]
     permissions: frozenset[str]
     auth_version: int
+    email_verified: bool = False
+    mfa_enabled: bool = False
+    # A staff account (any permission) while authenticator codes are mandatory for staff.
+    mfa_required: bool = False
 
 
-def _identity(user: User) -> Identity:
-    return Identity(
-        user_id=user.id,
-        email=user.email,
-        auth_version=user.auth_version,
-        roles=tuple(role.name for role in user.roles),
-        permissions=frozenset(p.code for role in user.roles for p in role.permissions),
-    )
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _error(code: str, message: str, status: int = 400) -> ApplicationError:
+    return ApplicationError(code, message, status_code=status)
+
+
+INVALID_LINK = ("invalid_token", "This link is invalid or has expired. Ask for a new one.")
 
 
 class AuthService:
-    def __init__(self, uow_factory: UnitOfWorkFactory) -> None:
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory,
+        cipher: Cipher,
+        mailer: Mailer,
+        mfa_enforced: bool = False,
+    ) -> None:
         self._uow = uow_factory
+        self._cipher = cipher
+        self._mailer = mailer
+        self._mfa_enforced = mfa_enforced
+
+    def _identity(self, user: User) -> Identity:
+        permissions = frozenset(p.code for role in user.roles for p in role.permissions)
+        return Identity(
+            user_id=user.id,
+            email=user.email,
+            auth_version=user.auth_version,
+            roles=tuple(role.name for role in user.roles),
+            permissions=permissions,
+            email_verified=user.email_verified_at is not None,
+            mfa_enabled=user.totp_enabled_at is not None,
+            mfa_required=self._mfa_enforced and bool(permissions),
+        )
 
     def register_customer(
         self, email: str, password: str, first_name: str, last_name: str
@@ -44,32 +94,196 @@ class AuthService:
         email = email.lower()
         with self._uow() as uow:
             if uow.users.by_email(email):
-                raise ApplicationError(
-                    "email_taken", "This email is already registered.", status_code=409
-                )
+                raise _error("email_taken", "This email is already registered.", 409)
             user = User(email=email, password_hash=generate_password_hash(password))
             user.customer = Customer(first_name=first_name, last_name=last_name)
             uow.add(user)
             uow.flush()
-            return _identity(user)
+            mail = self._link(uow, user, VERIFY)
+            identity = self._identity(user)
+        self._mailer.send_now(mail)
+        return identity
 
-    def authenticate(self, email: str, password: str) -> Identity:
+    def authenticate(self, email: str, password: str, code: str | None = None) -> Identity:
+        """With an authenticator enabled, the code is asked for once the password is right."""
+
+        error: ApplicationError | None = None
         with self._uow() as uow:
             user = uow.users.by_email(email.lower())
-            stored_hash = user.password_hash if user else _DUMMY_HASH
-            valid = check_password_hash(stored_hash, password)
-            if not (user and valid and user.is_active):
-                raise ApplicationError(
-                    "invalid_credentials", "Invalid email or password.", status_code=401
+            now = utcnow()
+            if user and user.locked_until and user.locked_until > now:
+                error = _error(
+                    "account_locked",
+                    "Too many failed attempts. Try again in 15 minutes, or reset your password.",
+                    429,
                 )
-            user.last_login_at = utcnow()
-            audit.record(uow, user.id, "auth.login", "user", user.id)
-            return _identity(user)
+            elif not (
+                check_password_hash(user.password_hash if user else _DUMMY_HASH, password)
+                and user
+                and user.is_active
+            ):
+                if user and user.is_active:
+                    self._failure(uow, user, now)
+                error = _error("invalid_credentials", "Invalid email or password.", 401)
+            elif user.totp_enabled_at and not code:
+                error = _error(
+                    "mfa_code_required", "Enter the code from your authenticator app.", 401
+                )
+            elif user.totp_enabled_at:
+                step = self._step(user, code or "")
+                if step is None:
+                    self._failure(uow, user, now)
+                    error = _error("invalid_code", "This code is not valid. Try the next one.", 401)
+                else:
+                    user.totp_last_step = step
+            if error is None and user is not None:
+                user.failed_logins, user.locked_until = 0, None
+                user.last_login_at = now
+                audit.record(uow, user.id, "auth.login", "user", user.id)
+                identity = self._identity(user)
+        if error is not None:
+            raise error  # after the commit: the failed attempt stays counted
+        return identity
+
+    def _failure(self, uow: UnitOfWork, user: User, now: datetime) -> None:
+        user.failed_logins += 1
+        if user.failed_logins >= MAX_FAILURES:
+            user.failed_logins, user.locked_until = 0, now + LOCK_FOR
+            audit.record(uow, None, "auth.locked", "user", user.id)
+
+    def _step(self, user: User, code: str) -> int | None:
+        if user.totp_secret is None:
+            return None
+        secret = self._cipher.decrypt(user.totp_secret)
+        return totp.matching_step(secret, code, time.time(), user.totp_last_step)
 
     def identity(self, user_id: int) -> Identity | None:
         with self._uow() as uow:
             user = uow.users.get(user_id)
-            return _identity(user) if user and user.is_active else None
+            return self._identity(user) if user and user.is_active else None
+
+    # Authenticator codes ----------------------------------------------------------------------
+
+    def start_mfa(self, user_id: int) -> dict[str, str]:
+        """A new secret, kept until the first code confirms the app holds it."""
+
+        with self._uow() as uow:
+            user = self._active(uow, user_id)
+            if user.totp_enabled_at:
+                raise _error("mfa_enabled", "Two-step sign-in is already on.", 409)
+            secret = totp.new_secret()
+            user.totp_secret, user.totp_last_step = self._cipher.encrypt(secret), None
+            uri = totp.otpauth_uri(secret, user.email, ISSUER)
+            return {"secret": secret, "uri": uri, "qr": qr_data_uri(uri)}
+
+    def enable_mfa(self, user_id: int, code: str) -> None:
+        """Ends every session: the next sign-in asks for a code."""
+
+        with self._uow() as uow:
+            user = self._active(uow, user_id)
+            if user.totp_enabled_at:
+                raise _error("mfa_enabled", "Two-step sign-in is already on.", 409)
+            step = self._step(user, code)
+            if step is None:
+                raise _error("invalid_code", "This code is not valid. Try the next one.")
+            user.totp_enabled_at, user.totp_last_step = utcnow(), step
+            user.auth_version += 1
+            audit.record(uow, user.id, "auth.mfa_enabled", "user", user.id)
+
+    def disable_mfa(self, user_id: int, password: str, code: str) -> None:
+        with self._uow() as uow:
+            user = self._active(uow, user_id)
+            if not user.totp_enabled_at:
+                raise _error("mfa_disabled", "Two-step sign-in is already off.", 409)
+            if self._identity(user).mfa_required:
+                raise _error("mfa_staff", "Staff accounts must keep two-step sign-in.", 409)
+            if not check_password_hash(user.password_hash, password):
+                raise _error("invalid_credentials", "The password is not correct.")
+            if self._step(user, code) is None:
+                raise _error("invalid_code", "This code is not valid. Try the next one.")
+            user.totp_secret = user.totp_enabled_at = user.totp_last_step = None
+            user.auth_version += 1
+            audit.record(uow, user.id, "auth.mfa_disabled", "user", user.id)
+
+    # E-mailed links ---------------------------------------------------------------------------
+
+    def request_password_reset(self, email: str) -> None:
+        """Answers the same whether or not the address has an account."""
+
+        mail = None
+        with self._uow() as uow:
+            user = uow.users.by_email(email.lower())
+            if user and user.is_active:
+                mail = self._link(uow, user, RESET)
+        if mail is not None:
+            self._mailer.send_now(mail)
+
+    def reset_password(self, token: str, new_password: str) -> None:
+        """Ends every session and unlocks the account; the link also proves the address."""
+
+        with self._uow() as uow:
+            user = self._use_link(uow, token, RESET)
+            user.password_hash = generate_password_hash(new_password)
+            user.auth_version += 1
+            user.failed_logins, user.locked_until = 0, None
+            user.email_verified_at = user.email_verified_at or utcnow()
+            audit.record(uow, user.id, "auth.password_reset", "user", user.id)
+
+    def verify_email(self, token: str) -> None:
+        with self._uow() as uow:
+            user = self._use_link(uow, token, VERIFY)
+            user.email_verified_at = user.email_verified_at or utcnow()
+
+    def resend_verification(self, user_id: int) -> None:
+        mail = None
+        with self._uow() as uow:
+            user = self._active(uow, user_id)
+            if user.email_verified_at is None:
+                mail = self._link(uow, user, VERIFY)
+        if mail is not None:
+            self._mailer.send_now(mail)
+
+    def _link(self, uow: UnitOfWork, user: User, kind: str) -> int:
+        """Queues the e-mail; earlier links of the same kind stop working."""
+
+        now = utcnow()
+        for old in uow.find(AccountToken, user_id=user.id, purpose=PURPOSES[kind], used_at=None):
+            old.used_at = now
+        token = secrets.token_urlsafe(32)
+        digest = _hash(token)
+        uow.add(
+            AccountToken(
+                user_id=user.id,
+                purpose=PURPOSES[kind],
+                token_hash=digest,
+                expires_at=now + LINK_LIFETIME[kind],
+            )
+        )
+        mail = Notification(
+            user_id=user.id, kind=kind, payload={"token": token}, dedupe_key=f"{kind}:{digest}"
+        )
+        uow.add(mail)
+        uow.flush()
+        return mail.id
+
+    def _use_link(self, uow: UnitOfWork, token: str, kind: str) -> User:
+        found = uow.find(AccountToken, token_hash=_hash(token), purpose=PURPOSES[kind])
+        link = found[0] if found else None
+        if link is None or link.used_at is not None or link.expires_at <= utcnow():
+            raise _error(*INVALID_LINK)
+        user = uow.get(User, link.user_id)
+        if user is None or not user.is_active or user.deleted_at is not None:
+            raise _error(*INVALID_LINK)
+        link.used_at = utcnow()
+        return user
+
+    def _active(self, uow: UnitOfWork, user_id: int) -> User:
+        user = uow.users.get(user_id)
+        if user is None or not user.is_active:
+            raise _error("not_found", "This account is no longer active.", 404)
+        return user
+
+    # Tokens -----------------------------------------------------------------------------------
 
     def is_token_rejected(self, jti: str, user_id: int, auth_version: int) -> bool:
         """Revoked, account disabled, or issued before a password change."""
@@ -84,3 +298,9 @@ class AuthService:
         with self._uow() as uow:
             if not uow.users.is_token_revoked(jti):
                 uow.users.revoke_token(jti, user_id, expires_at)
+
+    def purge_expired(self) -> int:
+        """Deny-list entries and account links past their expiry: they can no longer be used."""
+
+        with self._uow() as uow:
+            return uow.users.purge_expired(utcnow())

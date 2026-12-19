@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.0
+
+- Sécurité des comptes, avant la mise en production :
+  - Mot de passe oublié : lien par courriel, valable une heure, utilisable une fois.
+  - Confirmation de l'adresse : lien envoyé à l'inscription, valable deux jours, renvoi depuis
+    *Mon compte*. Une adresse non confirmée peut toujours commander.
+  - Connexion en deux étapes avec une application d'authentification (code QR ou clé), dans
+    *Mon compte*. Obligatoire pour l'équipe en production (`ADMIN_MFA_REQUIRED`).
+  - Compte bloqué 15 minutes après 10 mots de passe ou codes faux de suite.
+  - Nouvelles commandes `flask reset-mfa`, `rotate-credentials` et `purge-tokens` ; tâche
+    quotidienne `purge-tokens`.
+  - Migration 0020. L'API et le site doivent être publiés ensemble.
+
 ## 0.34.2
 
 - Photos fournisseurs et pages produit : la connexion se fait vers l'adresse déjà vérifiée comme

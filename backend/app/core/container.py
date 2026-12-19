@@ -116,7 +116,8 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
     uow = unit_of_work_factory(database)
     media_store, encoder = build_media_store(settings), ImageEncoder()
     adapters = AdapterRegistry(settings)
-    access = SupplierAccess(CredentialCipher(settings), adapters)
+    cipher = CredentialCipher(settings)
+    access = SupplierAccess(cipher, adapters)
     cart_service = CartService(uow)
     fees = FeeSchedule(
         settings.payment_fee_rate, settings.payment_fee_fixed, settings.min_margin_rate
@@ -135,10 +136,11 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
     )
     sync_service = SupplierSyncService(uow, access, fees)
     fulfillment_service = FulfillmentService(uow, access)
+    notifications = NotificationService(uow, smtp_sender(settings), settings.site_url)
     return Container(
         database=database,
         health_service=HealthService(probes=probes),
-        auth_service=AuthService(uow),
+        auth_service=AuthService(uow, cipher, notifications, settings.mfa_enforced),
         user_admin_service=UserAdminService(uow),
         sale_service=SaleService(uow, fees),
         cart_service=cart_service,
@@ -177,5 +179,5 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         rate_service=RateService(
             uow, read_rates if settings.exchange_rate_source == "bank_of_canada" else None
         ),
-        notification_service=NotificationService(uow, smtp_sender(settings), settings.site_url),
+        notification_service=notifications,
     )

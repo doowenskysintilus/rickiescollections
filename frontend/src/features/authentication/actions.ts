@@ -32,12 +32,23 @@ async function openSession(tokens: Tokens) {
   });
 }
 
-export async function login(form: FormData) {
+async function closeSession() {
+  const jar = await cookies();
+  jar.delete(ACCESS);
+  jar.delete(REFRESH);
+}
+
+/** Returns the error code; a successful sign-in leaves the page. */
+export async function login(form: FormData): Promise<string> {
   const result = await api<Tokens>("/auth/login", {
     method: "POST",
-    body: { email: text(form, "email"), password: text(form, "password") },
+    body: {
+      email: text(form, "email"),
+      password: text(form, "password"),
+      code: text(form, "code") || null,
+    },
   });
-  if (!result.ok) redirect(`/connexion?m=${result.code}`);
+  if (!result.ok) return result.code || "error";
   await openSession(result.data);
   redirect("/compte");
 }
@@ -96,9 +107,72 @@ export async function changePassword(form: FormData) {
     },
   });
   if (!result.ok) redirect(`/compte?m=${result.code}`);
-  // Every session, including this one, is now invalid.
-  const jar = await cookies();
-  jar.delete(ACCESS);
-  jar.delete(REFRESH);
-  redirect("/connexion?m=ok");
+  await closeSession(); // every session, including this one, is now invalid
+  redirect("/connexion?m=password_changed");
+}
+
+export async function forgotPassword(form: FormData) {
+  const result = await api("/auth/password/forgot", {
+    method: "POST",
+    body: { email: text(form, "email") },
+  });
+  redirect(`/mot-de-passe/oublie?m=${result.ok ? "reset_sent" : result.code}`);
+}
+
+export async function resetPassword(form: FormData) {
+  const token = text(form, "token");
+  const result = await api("/auth/password/reset", {
+    method: "POST",
+    body: { token, new_password: text(form, "new_password") },
+  });
+  if (!result.ok) {
+    redirect(`/mot-de-passe/nouveau?jeton=${encodeURIComponent(token)}&m=${result.code}`);
+  }
+  await closeSession();
+  redirect("/connexion?m=password_changed");
+}
+
+export async function verifyEmail(form: FormData) {
+  const result = await api("/auth/email/verify", {
+    method: "POST",
+    body: { token: text(form, "token") },
+  });
+  redirect(`/compte/confirmer?m=${result.ok ? "email_verified" : result.code}`);
+}
+
+export async function resendVerification() {
+  const result = await api("/auth/email/resend", { method: "POST" });
+  redirect(`/compte?m=${result.ok ? "email_sent" : result.code}`);
+}
+
+export interface MfaSecret {
+  secret: string;
+  uri: string;
+  qr: string;
+}
+
+export async function startMfa(): Promise<{ code: string; setup?: MfaSecret }> {
+  const result = await api<MfaSecret>("/auth/mfa/setup", { method: "POST" });
+  return result.ok ? { code: "", setup: result.data } : { code: result.code || "error" };
+}
+
+/** Returns the error code; on success every session ends, this one included. */
+export async function enableMfa(form: FormData): Promise<string> {
+  const result = await api("/auth/mfa/enable", {
+    method: "POST",
+    body: { code: text(form, "code") },
+  });
+  if (!result.ok) return result.code || "error";
+  await closeSession();
+  redirect("/connexion?m=mfa_on");
+}
+
+export async function disableMfa(form: FormData) {
+  const result = await api("/auth/mfa/disable", {
+    method: "POST",
+    body: { password: text(form, "password"), code: text(form, "code") },
+  });
+  if (!result.ok) redirect(`/compte/securite?m=${result.code}`);
+  await closeSession();
+  redirect("/connexion?m=mfa_off");
 }

@@ -51,6 +51,7 @@ JOBS: dict[str, Callable[[Container], object]] = {
     "sync-catalogs": _sync_catalogs,
     "refresh-rates": lambda c: c.rate_service.refresh(),
     "index-photos": lambda c: c.photo_search_service.index_missing(),
+    "purge-tokens": lambda c: c.auth_service.purge_expired(),
 }
 
 

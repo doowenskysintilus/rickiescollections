@@ -14,10 +14,17 @@ tokens 30 days and work once.
 | --- | --- |
 | GET `/health/live`, `/health/ready` | Health |
 | POST `/auth/register` | `email, password (12+), first_name, last_name` |
-| POST `/auth/login` | `email, password` |
+| POST `/auth/login` | `email, password`, `code` when two-step sign-in is on (else `mfa_code_required`) |
+| POST `/auth/password/forgot` | `email`; always 202 |
+| POST `/auth/password/reset` | `token, new_password (12+)`; ends every session |
+| POST `/auth/email/verify` | `token` |
+| POST `/auth/email/resend` | Signed in; new confirmation link |
+| POST `/auth/mfa/setup` | Signed in; `secret, uri, qr` (PNG data URI) |
+| POST `/auth/mfa/enable` | Signed in; `code`; ends every session |
+| POST `/auth/mfa/disable` | Signed in; `password, code`; refused to staff when mandatory |
 | POST `/auth/refresh` | Send the refresh token; returns a new pair |
 | POST `/auth/logout` | Revokes the token sent; call for access and refresh |
-| GET `/auth/me` | Current user, roles, permissions |
+| GET `/auth/me` | Current user, roles, permissions, `email_verified`, `mfa_enabled`, `mfa_missing` |
 | GET `/products` | `q, brand, category, type, texture, length, color, on_sale, currency, min_price, max_price, sort (recent, price_asc, price_desc, popular), page, page_size`; perfumes: `audience, family, concentration, intensity, occasion, season, note, volume`; fashion: `gender` (stated, else filed under the gender's categories), `size` (variant size or shoe size, case-insensitive), `material` (stated composition) |
 | GET `/products/{slug}/similar` | `currency`; up to 4 products |
 | GET `/products/{slug}/reviews` | Visible reviews, average; `can_review` and `mine` when signed in |
@@ -83,7 +90,7 @@ Catalog variants carry `price` (what is paid now) and `compare_at_price` (set du
 ## Not implemented
 
 Checkout, orders, payments, refunds, tracking, promo codes, customer
-addresses, password reset, analytics, audit-log reading, supplier connectivity tests, product
+addresses, analytics, audit-log reading, supplier connectivity tests, product
 import, and editing existing products, brands and categories.
 
 ## Sellers

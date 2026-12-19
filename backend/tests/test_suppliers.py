@@ -443,9 +443,10 @@ def test_multi_supplier_order_tracking_and_return(jewelry, mynsu):
     assert NotificationService(service._uow, down, "https://shop.test").send_pending() == 0
     sent: list[tuple[str, ...]] = []
     mail = NotificationService(service._uow, lambda *m: sent.append(m), "https://shop.test")
-    assert mail.send_pending() == 2  # still waiting after the failure
+    assert mail.send_pending() == 3  # still waiting after the failure
     assert mail.send_pending() == 0  # never twice
-    (to1, delivered, body1), (to2, shipped, body2) = sent
+    (_, confirm, _), (to1, delivered, body1), (to2, shipped, body2) = sent
+    assert "Confirm your e-mail" in confirm  # queued at sign-up
     assert to1 == to2 == "rc-1@example.com"
     assert "livré" in delivered and "https://track.test/1" in body1
     assert "en route" in shipped and "TRK2" in body2 and "/compte/commandes/RC-1" in body2
