@@ -26,6 +26,7 @@ export const LABELS: [key: string, label: string][] = [
   ["color", "Couleur"],
   ["shade", "Teinte"],
   ["size", "Taille"],
+  ["width", "Largeur"],
   ["volume", "Contenance"],
   ["finish", "Fini"],
   ["formulation", "Formule"],

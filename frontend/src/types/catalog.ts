@@ -1,4 +1,4 @@
-import type { Fashion } from "@/types/fashion";
+import type { Fashion, SizeGuide } from "@/types/fashion";
 import type { Fragrance } from "@/types/fragrance";
 
 export type Currency = "CAD" | "USD";
@@ -10,8 +10,10 @@ export interface Variant {
   texture: string | null;
   length_inches: number | null;
   color: string | null;
-  // Makeup options, only as the manufacturer declares them.
-  attributes: Partial<Record<"shade" | "finish" | "size" | "formulation" | "skin_tone", string>>;
+  // Options, only as the manufacturer declares them; width: of a shoe.
+  attributes: Partial<
+    Record<"shade" | "finish" | "size" | "formulation" | "skin_tone" | "width", string>
+  >;
   volume_ml: string | null;
   price: string;
   compare_at_price: string | null;
@@ -39,6 +41,7 @@ export interface Product {
   } | null;
   fragrance: Fragrance | null;
   fashion: Fashion | null;
+  size_guide: SizeGuide | null;
 }
 
 export interface ProductPage {

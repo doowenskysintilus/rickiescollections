@@ -7,6 +7,7 @@ from app.application.dto.catalog import (
     ProductFilters,
     ProductInput,
     ProductQuery,
+    SizeGuideInput,
     VariantMeasures,
 )
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -36,6 +37,7 @@ from app.infrastructure.persistence.models.catalog import (
     Product,
     ProductImage,
     ProductVariant,
+    SizeGuide,
 )
 
 
@@ -109,6 +111,49 @@ class CatalogService:
             for field, value in data.model_dump().items():
                 setattr(product.fashion, field, value)
             audit.record(uow, actor_id, "product.fashion_saved", "product", product_id)
+
+    def save_size_guide(self, data: SizeGuideInput, actor_id: int) -> int:
+        """Creates or replaces the guide of one brand for one category."""
+
+        with self._uow() as uow:
+            if not uow.brands.get(data.brand_id):
+                raise NotFoundError("Brand", str(data.brand_id))
+            if not uow.get(Category, data.category_id):
+                raise NotFoundError("Category", str(data.category_id))
+            found = uow.find(SizeGuide, brand_id=data.brand_id, category_id=data.category_id)
+            guide = (
+                found[0]
+                if found
+                else SizeGuide(**data.model_dump(include={"brand_id", "category_id"}))
+            )
+            guide.size_system, guide.source, guide.notes = data.size_system, data.source, data.notes
+            guide.rows = [row.model_dump(mode="json", exclude_none=True) for row in data.rows]
+            uow.add(guide)
+            uow.flush()
+            audit.record(uow, actor_id, "size_guide.saved", "size_guide", guide.id)
+            return guide.id
+
+    def list_size_guides(self) -> list[dict[str, object]]:
+        with self._uow() as uow:
+            categories = {c.id: c.name for c in uow.list_all(Category)}
+            return [
+                _guide_view(guide, categories[guide.category_id])
+                | {
+                    "id": guide.id,
+                    "brand_id": guide.brand_id,
+                    "category_id": guide.category_id,
+                    "brand": brand.name if (brand := uow.brands.get(guide.brand_id)) else "",
+                }
+                for guide in uow.list_all(SizeGuide)
+            ]
+
+    def delete_size_guide(self, guide_id: int, actor_id: int) -> None:
+        with self._uow() as uow:
+            guide = uow.get(SizeGuide, guide_id)
+            if guide is None:
+                raise NotFoundError("SizeGuide", str(guide_id))
+            uow.delete(guide)
+            audit.record(uow, actor_id, "size_guide.deleted", "size_guide", guide_id)
 
     def admin_view(self, product_id: int) -> dict[str, object]:
         with self._uow() as uow:
@@ -324,6 +369,7 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
         "cosmetic": _cosmetic(uow, product),
         "fragrance": _fragrance(product),
         "fashion": _fashion(product),
+        "size_guide": _size_guide(uow, product),
     }
 
 
@@ -343,6 +389,30 @@ def _fashion(product: Product) -> dict[str, object] | None:
     if product.product_type not in FASHION_TYPES or product.fashion is None:
         return None
     return {field: getattr(product.fashion, field) for field in FashionInput.model_fields}
+
+
+def _guide_view(guide: SizeGuide, category: str) -> dict[str, object]:
+    return {
+        "category": category,
+        "size_system": guide.size_system,
+        "source": guide.source,
+        "rows": guide.rows,
+        "notes": guide.notes,
+    }
+
+
+def _size_guide(uow: UnitOfWork, product: Product) -> dict[str, object] | None:
+    """The product brand's guide for its category, else for the closest category above."""
+
+    if product.product_type not in FASHION_TYPES:
+        return None
+    category: Category | None = product.category
+    while category is not None:
+        found = uow.find(SizeGuide, brand_id=product.brand_id, category_id=category.id)
+        if found:
+            return _guide_view(found[0], category.name)
+        category = uow.get(Category, category.parent_id) if category.parent_id else None
+    return None
 
 
 def _cosmetic(uow: UnitOfWork, product: Product) -> dict[str, object] | None:

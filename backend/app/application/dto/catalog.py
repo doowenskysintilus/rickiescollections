@@ -24,7 +24,8 @@ Currency = Literal["CAD", "USD"]
 SupplierCurrency = Literal["CAD", "USD", "EUR"]
 Country = Literal["CA", "US"]
 # Variant options for makeup; values are only what the manufacturer declares.
-VariantAttribute = Literal["shade", "finish", "size", "formulation", "skin_tone"]
+VariantAttribute = Literal["shade", "finish", "size", "formulation", "skin_tone", "width"]
+SizeSystem = Literal["ALPHA", "NUMERIC", "EU", "US", "UK", "BRAND"]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=140)]
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 Price = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
@@ -189,7 +190,7 @@ class FashionInput(Input):
     origin_country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     care: str = Field(default="", max_length=1000)
     fit: Literal["SLIM", "REGULAR", "RELAXED", "OVERSIZED"] | None = None
-    size_system: Literal["ALPHA", "NUMERIC", "EU", "US", "UK", "BRAND"] | None = None
+    size_system: SizeSystem | None = None
     seasons: list[Literal["SPRING", "SUMMER", "AUTUMN", "WINTER"]] = Field(
         default_factory=list, max_length=4
     )
@@ -208,6 +209,40 @@ class FashionInput(Input):
             given = [s for s in shares if s is not None]
             if sum(given) > 100 or (len(given) == len(shares) and sum(given) != 100):
                 raise ValueError("the shares of one part must add up to 100")
+        return self
+
+
+Label = Annotated[str, Field(min_length=1, max_length=20)]
+Centimetres = Annotated[Decimal, Field(gt=0, le=300, decimal_places=1)]
+
+
+class SizeRow(Input):
+    """One size and what the brand gives for it; a column it does not give stays empty."""
+
+    size: Label
+    eu: Label | None = None
+    us: Label | None = None
+    uk: Label | None = None
+    chest_cm: Centimetres | None = None
+    waist_cm: Centimetres | None = None
+    hips_cm: Centimetres | None = None
+    inseam_cm: Centimetres | None = None
+    foot_cm: Centimetres | None = None
+
+
+class SizeGuideInput(Input):
+    brand_id: int
+    category_id: int
+    size_system: SizeSystem
+    source: str = Field(min_length=3, max_length=300)
+    rows: list[SizeRow] = Field(min_length=1, max_length=40)
+    notes: str = Field(default="", max_length=1000)
+
+    @model_validator(mode="after")
+    def _distinct(self) -> "SizeGuideInput":
+        sizes = [row.size.lower() for row in self.rows]
+        if len(set(sizes)) != len(sizes):
+            raise ValueError("each size is listed once")
         return self
 
 

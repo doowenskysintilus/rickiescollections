@@ -275,6 +275,16 @@ export default async function EditProductPage({ params, searchParams }: Props) {
                   maxLength={100}
                   defaultValue={variant.attributes.size ?? ""}
                 />
+                {product.product_type === "FOOTWEAR" && (
+                  <Field
+                    label="Largeur"
+                    id={`largeur-${variant.id}`}
+                    name="width"
+                    maxLength={100}
+                    defaultValue={variant.attributes.width ?? ""}
+                    hint="Telle que la marque l’écrit : étroite, normale, large, E, 2E…"
+                  />
+                )}
                 <details
                   className="sm:col-span-2"
                   open={product.product_type === "FRAGRANCE" && !variant.volume_ml}

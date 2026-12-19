@@ -50,9 +50,9 @@ export const FITS = {
 export const SIZE_SYSTEMS = {
   ALPHA: "Lettres (XS à XXXL)",
   NUMERIC: "Tailles numériques",
-  EU: "Pointure européenne",
-  US: "Pointure américaine",
-  UK: "Pointure britannique",
+  EU: "Européen (EU)",
+  US: "Américain (US)",
+  UK: "Britannique (UK)",
   BRAND: "Tailles propres à la marque",
 } as const;
 
@@ -82,6 +82,40 @@ export interface Fashion {
   closure: string | null;
   compartments: number | null;
   strap_drop_mm: number | null;
+}
+
+// Size lines offered in the admin form.
+export const GUIDE_ROWS = 12;
+
+// What a brand may give for each size; a column it does not give stays empty.
+export const GUIDE_COLUMNS = [
+  ["eu", "EU"],
+  ["us", "US"],
+  ["uk", "UK"],
+  ["chest_cm", "Poitrine (cm)"],
+  ["waist_cm", "Tour de taille (cm)"],
+  ["hips_cm", "Hanches (cm)"],
+  ["inseam_cm", "Entrejambe (cm)"],
+  ["foot_cm", "Longueur du pied (cm)"],
+] as const;
+
+export type GuideColumn = (typeof GUIDE_COLUMNS)[number][0];
+export type SizeRow = { size: string } & Partial<Record<GuideColumn, string>>;
+
+/** One brand's guide for one category, exactly as the brand publishes it. */
+export interface SizeGuide {
+  category: string;
+  size_system: keyof typeof SIZE_SYSTEMS;
+  source: string;
+  rows: SizeRow[];
+  notes: string;
+}
+
+export interface StoredSizeGuide extends SizeGuide {
+  id: number;
+  brand_id: number;
+  category_id: number;
+  brand: string;
 }
 
 export function isFashion(type: string): boolean {

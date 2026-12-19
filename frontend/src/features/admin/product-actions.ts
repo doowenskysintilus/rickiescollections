@@ -103,7 +103,7 @@ export async function editVariant(form: FormData) {
       height_mm: text(form, "height_mm") || null,
       color: text(form, "color") || null,
       length_inches: text(form, "length_inches") || null,
-      attributes: { size: text(form, "size") }, // empty removes it
+      attributes: { size: text(form, "size"), width: text(form, "width") }, // empty removes it
     },
   });
   if (result.code === "validation_error") redirect(`${productPage(form)}?m=invalid_variant`);

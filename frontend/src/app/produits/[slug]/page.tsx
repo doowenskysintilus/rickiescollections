@@ -9,6 +9,7 @@ import { FashionFacts } from "@/components/product/fashion-facts";
 import { FragranceFacts } from "@/components/product/fragrance-facts";
 import { Gallery } from "@/components/product/gallery";
 import { ReviewSection, type Reviews } from "@/components/product/reviews";
+import { SizeGuideTable } from "@/components/product/size-guide";
 import { VariantChooser } from "@/components/product/variant-chooser";
 import { ChevronIcon, HeartIcon } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -104,6 +105,9 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
 
           {product.fragrance && <FragranceFacts fragrance={product.fragrance} />}
           {product.fashion && <FashionFacts fashion={product.fashion} />}
+          {product.size_guide && (
+            <SizeGuideTable guide={product.size_guide} brand={product.brand.name} />
+          )}
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
             <h2 className="titre-section">Options</h2>

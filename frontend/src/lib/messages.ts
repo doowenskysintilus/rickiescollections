@@ -66,6 +66,9 @@ const MESSAGES: Record<string, string> = {
   no_combination: "Cochez au moins une combinaison à créer.",
   not_a_fragrance: "Cet article n’est pas un parfum.",
   not_fashion: "Cet article n’est pas un article de mode.",
+  invalid_size_guide:
+    "Vérifiez le guide : une marque, une catégorie, la source, au moins une taille, chaque taille une seule fois et des mesures en centimètres.",
+  size_without_name: "Une ligne a des mesures mais pas de taille : donnez sa taille ou videz-la.",
   bag_fields: "La fermeture, les compartiments et la bandoulière ne concernent que les sacs.",
   invalid_fashion:
     "Vérifiez la fiche : indiquez la source dès qu’une matière ou une origine est donnée, et des parts qui font 100 % pour chaque partie.",

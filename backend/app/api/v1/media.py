@@ -10,6 +10,7 @@ from app.application.dto.catalog import (
     FragranceInput,
     MediaColor,
     ProductEdit,
+    SizeGuideInput,
     StockEdit,
     VariantBatch,
     VariantEdit,
@@ -56,6 +57,26 @@ def edit_product(product_id: int) -> ResponseReturnValue:
 @require_permission("catalog.write")
 def save_fashion(product_id: int) -> ResponseReturnValue:
     container().catalog_service.save_fashion(product_id, body(FashionInput), current_user_id())
+    return "", 204
+
+
+@media_blueprint.get("/admin/size-guides")
+@require_permission("catalog.write")
+def list_size_guides() -> ResponseReturnValue:
+    return {"items": container().catalog_service.list_size_guides()}
+
+
+@media_blueprint.put("/admin/size-guides")
+@require_permission("catalog.write")
+def save_size_guide() -> ResponseReturnValue:
+    service = container().catalog_service
+    return {"id": service.save_size_guide(body(SizeGuideInput), current_user_id())}
+
+
+@media_blueprint.delete("/admin/size-guides/<int:guide_id>")
+@require_permission("catalog.write")
+def delete_size_guide(guide_id: int) -> ResponseReturnValue:
+    container().catalog_service.delete_size_guide(guide_id, current_user_id())
     return "", 204
 
 

@@ -20,9 +20,10 @@ type Combo = {
   size: string | null;
   shade: string | null;
   finish: string | null;
+  width: string | null;
 };
 // Kept in the variant's attributes; length and colour have their own fields.
-const ATTRIBUTE_AXES = ["size", "shade", "finish"] as const;
+const ATTRIBUTE_AXES = ["size", "shade", "finish", "width"] as const;
 
 const list = (value: string) => [
   ...new Set(
@@ -33,11 +34,13 @@ const list = (value: string) => [
   ),
 ];
 const key = (c: Combo) =>
-  [c.length ?? "", c.color ?? "", c.size ?? "", c.shade ?? "", c.finish ?? ""]
+  [c.length ?? "", c.color ?? "", c.size ?? "", c.shade ?? "", c.finish ?? "", c.width ?? ""]
     .join("|")
     .toLowerCase();
 const nameOf = (c: Combo) =>
-  [c.length && `${c.length} po`, c.color, c.shade, c.finish, c.size].filter(Boolean).join(", ");
+  [c.length && `${c.length} po`, c.color, c.shade, c.finish, c.size, c.width]
+    .filter(Boolean)
+    .join(", ");
 const same = (values: (string | null | undefined)[]) =>
   values.length > 0 && values.every((v) => v && v === values[0]) ? values[0] : null;
 
@@ -54,7 +57,7 @@ function shared(existing: Existing[]) {
   return { texture: same(existing.map((v) => v.texture)), attributes };
 }
 
-/** Every length x colour x shade x finish x size, ticked by default; the ones the supplier lacks are unticked. */
+/** Every length x colour x shade x finish x size x width, ticked by default; the ones the supplier lacks are unticked. */
 export function VariantGenerator({
   productId,
   currency,
@@ -69,6 +72,7 @@ export function VariantGenerator({
   const [sizes, setSizes] = useState("");
   const [shades, setShades] = useState("");
   const [finishes, setFinishes] = useState("");
+  const [widths, setWidths] = useState("");
   const [price, setPrice] = useState("");
   const [money, setMoney] = useState(currency);
   const [prefix, setPrefix] = useState(`p${productId}`);
@@ -82,12 +86,15 @@ export function VariantGenerator({
     size: list(sizes).length ? list(sizes) : [null],
     shade: list(shades).length ? list(shades) : [null],
     finish: list(finishes).length ? list(finishes) : [null],
+    width: list(widths).length ? list(widths) : [null],
   };
   const combos: Combo[] = axes.length.flatMap((length) =>
     axes.color.flatMap((color) =>
       axes.shade.flatMap((shade) =>
         axes.finish.flatMap((finish) =>
-          axes.size.map((size) => ({ length, color, size, shade, finish })),
+          axes.size.flatMap((size) =>
+            axes.width.map((width) => ({ length, color, size, shade, finish, width })),
+          ),
         ),
       ),
     ),
@@ -100,6 +107,7 @@ export function VariantGenerator({
         size: v.attributes.size ?? null,
         shade: v.attributes.shade ?? null,
         finish: v.attributes.finish ?? null,
+        width: v.attributes.width ?? null,
       }),
     ),
   );
@@ -107,7 +115,7 @@ export function VariantGenerator({
   const chosen = rows.filter((r) => !r.exists && !skipped.includes(key(r)));
   const common = shared(existing);
   const payload = chosen.map((c) => ({
-    sku: [prefix, c.length, c.color, c.shade, c.finish, c.size]
+    sku: [prefix, c.length, c.color, c.shade, c.finish, c.size, c.width]
       .filter(Boolean)
       .map((part) => slugify(String(part)))
       .join("-")
@@ -143,6 +151,7 @@ export function VariantGenerator({
             ["gen-tailles", "Tailles", sizes, setSizes, "S, M, L"],
             ["gen-teintes", "Teintes (maquillage)", shades, setShades, "110 ivoire, 220 beige"],
             ["gen-finis", "Finis", finishes, setFinishes, "mat, satiné"],
+            ["gen-largeurs", "Largeurs (chaussures)", widths, setWidths, "normale, large"],
           ] as const
         ).map(([id, label, value, set, example]) => (
           <div key={id}>

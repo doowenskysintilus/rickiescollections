@@ -168,6 +168,23 @@ class FashionProfile(IdMixin, TimestampMixin, Base):
     strap_drop_mm: Mapped[int | None] = mapped_column(Integer)
 
 
+class SizeGuide(IdMixin, TimestampMixin, Base):
+    """One brand's sizes for one category, as the brand publishes them: never shared by brands."""
+
+    __tablename__ = "size_guides"
+    __table_args__ = (UniqueConstraint("brand_id", "category_id"),)
+
+    brand_id: Mapped[int] = fk("brands.id", ondelete="CASCADE", index=False)
+    category_id: Mapped[int] = fk("categories.id", ondelete="CASCADE")
+    # The system the "size" column is written in (ALPHA, EU, US...).
+    size_system: Mapped[str] = mapped_column(String(10))
+    # Where the brand publishes it: required, a guide is never made up.
+    source: Mapped[str] = mapped_column(String(300))
+    # [{"size": "M", "eu": "38", "chest_cm": "88"}]: only the columns the brand gives.
+    rows: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
 class ProductVariant(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     __tablename__ = "product_variants"
     __table_args__ = (

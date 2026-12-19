@@ -33,11 +33,13 @@ def categories(app) -> dict[str, int]:
         return {c.slug: c.id for c in session.query(Category)}
 
 
-def item(shop, categories, kind: str, slug: str, category: str = "mode-femme-robes-courtes"):
+def item(
+    shop, categories, kind: str, slug: str, category: str = "mode-femme-robes-courtes", brand=None
+):
     product = shop.post(
         "/products",
         {
-            "brand_id": shop.brand(slug=f"marque-{slug}"),
+            "brand_id": brand or shop.brand(slug=f"marque-{slug}"),
             "category_id": categories[category],
             "title": f"Article {slug}",
             "slug": slug,
@@ -160,6 +162,86 @@ def test_a_category_lists_the_items_of_its_sub_categories(shop, categories):
     assert shop.client.get("/api/v1/products", query_string=other).json["items"] == []
     shown = shop.client.get("/api/v1/products/robe-publiee").json
     assert shown["product_type"] == "APPAREL"
+
+
+def guide(shop, brand: int, category: int, **changes):
+    data = {
+        "brand_id": brand,
+        "category_id": category,
+        "size_system": "EU",
+        "source": "https://brand.test/guide-des-pointures",
+        "rows": [
+            {"size": "38", "us": "7.5", "uk": "5", "foot_cm": "24.1"},
+            {"size": "39", "us": "8.5", "uk": "6", "foot_cm": "24.8"},
+        ],
+    }
+    return shop.client.put("/api/v1/admin/size-guides", json=data | changes, headers=shop.headers)
+
+
+def test_a_size_guide_belongs_to_one_brand_and_the_closest_category(shop, categories):
+    brand = shop.brand(slug="marque-guide")
+    shoe = item(shop, categories, "FOOTWEAR", "escarpin", "chaussures-femme-escarpins", brand)
+    assert view(shop, shoe)["size_guide"] is None
+    # The family guide covers its sub-categories, until a closer one exists.
+    assert guide(shop, brand, categories["chaussures-femme"]).status_code == 200
+    shown = view(shop, shoe)["size_guide"]
+    assert shown["size_system"] == "EU" and shown["source"].startswith("https://brand.test")
+    assert shown["rows"][0] == {"size": "38", "us": "7.5", "uk": "5", "foot_cm": "24.1"}
+    closer = guide(shop, brand, categories["chaussures-femme-escarpins"], size_system="US")
+    assert view(shop, shoe)["size_guide"]["size_system"] == "US"
+    # Saving again replaces the guide of the same brand and category.
+    again = guide(shop, brand, categories["chaussures-femme-escarpins"], notes="Chausse petit")
+    assert again.json["id"] == closer.json["id"]
+    assert view(shop, shoe)["size_guide"]["notes"] == "Chausse petit"
+
+    # Another brand never gets it, even in the same category.
+    other = item(shop, categories, "FOOTWEAR", "escarpin-b", "chaussures-femme-escarpins")
+    assert view(shop, other)["size_guide"] is None
+
+    listed = shop.client.get("/api/v1/admin/size-guides", headers=shop.headers).json["items"]
+    assert {g["category"] for g in listed} == {"Chaussures femme", "Escarpins"}
+    assert all(g["brand"] for g in listed)
+    removed = shop.client.delete(
+        f"/api/v1/admin/size-guides/{closer.json['id']}", headers=shop.headers
+    )
+    assert removed.status_code == 204
+    assert view(shop, shoe)["size_guide"]["size_system"] == "EU"
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"source": ""},
+        {"rows": []},
+        {"rows": [{"size": "M"}, {"size": "m"}]},
+        {"rows": [{"size": "M", "chest_cm": "-1"}]},
+        {"size_system": "FR"},
+        {"brand_id": None},
+    ],
+)
+def test_a_size_guide_is_validated(shop, categories, wrong):
+    brand = shop.brand(slug="marque-guide")
+    assert guide(shop, brand, categories["mode-femme"], **wrong).status_code == 422
+
+
+def test_size_guides_need_an_editor_and_existing_records(shop, categories):
+    brand = shop.brand(slug="marque-guide")
+    assert shop.client.get("/api/v1/admin/size-guides").status_code == 401
+    assert guide(shop, 999_999, categories["mode-femme"]).status_code == 404
+    assert guide(shop, brand, 999_999).status_code == 404
+    gone = shop.client.delete("/api/v1/admin/size-guides/999999", headers=shop.headers)
+    assert gone.status_code == 404
+
+
+def test_a_shoe_width_is_a_variant_option(shop, categories):
+    shoe = item(shop, categories, "FOOTWEAR", "mocassin", "chaussures-homme-mocassins")
+    variant = view(shop, shoe)["stored_variants"][0]["id"]
+    edit = {"name": "42 large", "price": "60.00", "attributes": {"size": "42", "width": "Large"}}
+    response = shop.client.patch(
+        f"/api/v1/admin/variants/{variant}", json=edit, headers=shop.headers
+    )
+    assert response.status_code == 204
+    assert view(shop, shoe)["variants"][0]["attributes"] == {"size": "42", "width": "Large"}
 
 
 def test_fashion_return_reasons_follow_the_supplier_deadlines():

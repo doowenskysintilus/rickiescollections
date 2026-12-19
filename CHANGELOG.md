@@ -1,5 +1,17 @@
 ﻿# Changelog
 
+## 0.27.0
+
+- Mode, phase 2 : guides des tailles (*Admin > Guides des tailles*), un par marque et par
+  catégorie, recopié du guide que la marque publie : source obligatoire, colonnes EU, US, UK,
+  poitrine, tour de taille, hanches, entrejambe et longueur du pied, seulement celles que la marque
+  donne. Aucune conversion universelle : un article n'affiche que le guide de sa propre marque, pour
+  sa catégorie ou la famille au-dessus.
+- Page article : tableau *Guide des tailles* repliable, avec sa source.
+- Largeur des chaussures : nouvelle option de modèle (fiche du modèle et générateur de
+  combinaisons), demandée au client comme la taille.
+- Mise à jour : `alembic upgrade head` (migration 0017).
+
 ## 0.26.0
 
 - Mode, phase 1 : quatre types d'article (vêtement, chaussures, sac, accessoire de mode) et la

@@ -39,7 +39,8 @@ rate first. See `docs/suppliers/COSMETIC_WHOLESALE.md`.
 
 Après la mise à jour : `alembic upgrade head` (0016). `flask seed-fashion` ajoute la catégorie « Mode »
 et ses 120 sous-catégories (femme, homme, unisexe, enfant, chaussures, sacs, accessoires). Il ne crée
-aucun article ni aucun fournisseur.
+aucun article ni aucun fournisseur. La migration 0017 ajoute les guides des tailles, à saisir marque
+par marque dans *Admin > Guides des tailles*.
 
 ## Parfums
 
