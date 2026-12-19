@@ -21,6 +21,7 @@ VALUES = {
 def test_environment_values_until_changed_then_audited(shop, app):
     first = shop.client.get(URL, headers=shop.headers).json
     assert first["payment_fee_percent"] == "2.9" and first["payment_methods"] == ["card"]
+    assert first["min_margin_percent"] == "10"  # not "1E+1"
     assert first["commission_percent"] == "10.00"
 
     saved = shop.client.put(URL, json=VALUES, headers=shop.headers)

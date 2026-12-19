@@ -79,9 +79,10 @@ class StoreSettingsService:
         with self._uow() as uow:
             commission = commission_rate(uow) * HUNDRED
         return {
-            "payment_fee_percent": str((values.payment_fee_rate * HUNDRED).normalize()),
+            # :f, never "1E+1" for 10.
+            "payment_fee_percent": f"{(values.payment_fee_rate * HUNDRED).normalize():f}",
             "payment_fee_fixed": str(values.payment_fee_fixed),
-            "min_margin_percent": str((values.min_margin_rate * HUNDRED).normalize()),
+            "min_margin_percent": f"{(values.min_margin_rate * HUNDRED).normalize():f}",
             "shipping_flat_cad": str(values.shipping_flat_cad),
             "shipping_flat_usd": str(values.shipping_flat_usd),
             "automatic_tax": values.automatic_tax,
