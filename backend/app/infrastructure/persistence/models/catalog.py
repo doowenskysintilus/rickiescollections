@@ -187,6 +187,8 @@ class ProductImage(IdMixin, Base):
     kind: Mapped[str] = mapped_column(String(10), default="IMAGE", server_default="IMAGE")
     alt_text: Mapped[str] = mapped_column(String(200), default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # The variant colour (or shade) it shows; None: every colour.
+    color: Mapped[str | None] = mapped_column(String(60))
     # For the search by photo. None: not computed yet; empty: the picture is unreadable.
     vector: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
 

@@ -46,6 +46,17 @@ export function optionsOf(v: Choosable): Record<string, string> {
   return options;
 }
 
+/** Search parameter of a product page holding the chosen colour. */
+export const COLOR_PARAM = "couleur";
+
+/** The colour a photo can be tagged with: the colour, else the makeup shade. */
+export function colorOf(v: Choosable): string | null {
+  return v.color || v.attributes?.shade || null;
+}
+
+export const sameColor = (a: string | null | undefined, b: string | null | undefined) =>
+  Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+
 const unique = (values: string[]) => [...new Set(values)];
 
 export function dimensions(items: Choosable[]): Dimension[] {

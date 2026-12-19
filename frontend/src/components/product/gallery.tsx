@@ -1,9 +1,21 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-type File = { url: string; alt_text: string };
+import { COLOR_PARAM, sameColor } from "@/lib/variant-options";
+
+type File = { url: string; alt_text: string; color?: string | null };
+
+/** The chosen colour's photos first, then those of every colour; others' are hidden. */
+function forColor(images: File[], color: string | null): File[] {
+  if (!color) return images;
+  const own = images.filter((i) => sameColor(i.color, color));
+  const shared = images.filter((i) => !i.color);
+  if (own.length) return [...own, ...shared];
+  return shared.length ? shared : images;
+}
 
 /** Photos then videos of a product; thumbnails choose what the large frame shows. */
 export function Gallery({
@@ -15,11 +27,15 @@ export function Gallery({
   images: File[];
   videos: File[];
 }) {
+  const color = useSearchParams().get(COLOR_PARAM);
   const files = [
-    ...images.map((file) => ({ ...file, video: false })),
+    ...forColor(images, color).map((file) => ({ ...file, video: false })),
     ...videos.map((file) => ({ ...file, video: true })),
   ];
-  const [index, setIndex] = useState(0);
+  // Back to the first photo when the colour changes.
+  const [picked, setPicked] = useState({ index: 0, color });
+  const index = picked.color === color ? picked.index : 0;
+  const setIndex = (i: number) => setPicked({ index: i, color });
   const current = files[index] ?? files[0];
   if (!current) return null;
   const frame = "card aspect-[4/5] max-h-[70vh] w-full md:max-h-[75vh]";
@@ -68,10 +84,7 @@ export function Gallery({
                       tabIndex={-1}
                       className="aspect-square w-full bg-ebene object-cover"
                     />
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0 grid place-items-center"
-                    >
+                    <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
                       <span className="grid size-8 place-items-center rounded-full bg-ebene/80 text-sm text-white">
                         ▶
                       </span>

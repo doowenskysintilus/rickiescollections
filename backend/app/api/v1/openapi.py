@@ -44,6 +44,8 @@ REQUEST_BODIES: dict[str, type[BaseModel]] = {
     "supplier_ops.save_shipping_review": suppliers.ShippingReviewInput,
     "media.edit_variant": dto.VariantEdit,
     "media.save_fragrance": dto.FragranceInput,
+    "media.add_variants": dto.VariantBatch,
+    "media.media_color": dto.MediaColor,
 }
 _PARAMETER = re.compile(r"<(?:(\w+):)?(\w+)>")
 

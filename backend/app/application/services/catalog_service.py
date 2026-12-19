@@ -99,6 +99,10 @@ class CatalogService:
                         "other_price": None if v.other_price is None else str(v.other_price),
                         "currency": v.currency,
                         **{f: getattr(v, f) for f in VariantMeasures.model_fields},
+                        "texture": v.texture,
+                        "length_inches": v.length_inches,
+                        "color": v.color,
+                        "attributes": dict(v.attributes or {}),
                         "volume_ml": volume_text(v),
                         "offers": [
                             {
@@ -114,7 +118,13 @@ class CatalogService:
                     if v.is_active and v.deleted_at is None
                 ],
                 "media": [
-                    {"id": i.id, "url": i.url, "kind": i.kind, "alt_text": i.alt_text}
+                    {
+                        "id": i.id,
+                        "url": i.url,
+                        "kind": i.kind,
+                        "alt_text": i.alt_text,
+                        "color": i.color,
+                    }
                     for i in product.images
                 ],
             }
@@ -275,7 +285,9 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
         "brand": {"name": product.brand.name, "slug": product.brand.slug},
         "category": {"name": product.category.name, "slug": product.category.slug},
         "images": [
-            {"url": i.url, "alt_text": i.alt_text} for i in product.images if i.kind == "IMAGE"
+            {"url": i.url, "alt_text": i.alt_text, "color": i.color}
+            for i in product.images
+            if i.kind == "IMAGE"
         ],
         "videos": [
             {"url": i.url, "alt_text": i.alt_text} for i in product.images if i.kind == "VIDEO"

@@ -13,9 +13,11 @@ import {
 
 const label = (value: string) => value || "Standard";
 
+type State = "ok" | "sold_out" | "elsewhere";
+
 /**
- * One row of chips per characteristic. Every chip stays clickable: a combination that does not
- * exist or is sold out is shown crossed out, and a click goes to the closest one.
+ * One row of chips per characteristic. Every chip stays clickable. Crossed out: that combination
+ * is sold out. Dotted: it does not exist with the other choices, and a click changes them.
  */
 export function OptionPicker<T extends Choosable>({
   items,
@@ -30,48 +32,72 @@ export function OptionPicker<T extends Choosable>({
 }) {
   const id = useId();
   const answers = optionsOf(current);
+  const states = new Set<State>();
+  const rows = dims.map((dim) => ({
+    dim,
+    answer: answers[dim.key] ?? NONE,
+    chips: dim.values.map((value) => {
+      const target = exactly(items, dims, current, dim.key, value);
+      const state: State = !target ? "elsewhere" : target.in_stock ? "ok" : "sold_out";
+      states.add(state);
+      return { value, state };
+    }),
+  }));
+
   return (
     <div className="space-y-4">
-      {dims.map((dim) => {
-        const answer = answers[dim.key] ?? NONE;
-        return (
-          <fieldset key={dim.key}>
-            <legend className="text-sm">
-              <span className="font-semibold">{dim.label}</span>
-              <span className="text-muted"> : {label(answer)}</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {dim.values.map((value) => {
-                const checked = value === answer;
-                const usable = Boolean(exactly(items, dims, current, dim.key, value)?.in_stock);
-                return (
-                  <label
-                    key={value || "none"}
-                    className={`inline-flex min-h-11 cursor-pointer items-center rounded-control border px-3.5 py-2.5 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-prune ${
-                      checked
-                        ? "border-ebene bg-ebene font-semibold text-white"
+      {rows.map(({ dim, answer, chips }) => (
+        <fieldset key={dim.key}>
+          <legend className="text-sm">
+            <span className="font-semibold">{dim.label}</span>
+            <span className="text-muted"> : {label(answer)}</span>
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {chips.map(({ value, state }) => {
+              const checked = value === answer;
+              return (
+                <label
+                  key={value || "none"}
+                  className={`inline-flex min-h-11 cursor-pointer items-center rounded-control border px-3.5 py-2.5 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-prune ${
+                    checked
+                      ? "border-ebene bg-ebene font-semibold text-white"
+                      : state === "elsewhere"
+                        ? "border-dashed border-line-fort bg-transparent text-muted hover:border-ebene"
                         : "border-line-fort bg-surface hover:border-ebene"
-                    } ${usable ? "" : "line-through decoration-1"} ${
-                      usable || checked ? "" : "text-muted"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`${id}-${dim.key}`}
-                      value={value}
-                      checked={checked}
-                      onChange={() => onChange(pick(items, dims, current, dim.key, value))}
-                      className="sr-only"
-                    />
-                    {label(value)}
-                    {!usable && <span className="sr-only"> (indisponible)</span>}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        );
-      })}
+                  } ${state === "sold_out" ? "line-through decoration-1" : ""} ${
+                    state === "sold_out" && !checked ? "text-muted" : ""
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={`${id}-${dim.key}`}
+                    value={value}
+                    checked={checked}
+                    onChange={() => onChange(pick(items, dims, current, dim.key, value))}
+                    className="sr-only"
+                  />
+                  {label(value)}
+                  {state === "sold_out" && <span className="sr-only"> (épuisé)</span>}
+                  {state === "elsewhere" && (
+                    <span className="sr-only"> (change aussi un autre choix)</span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+      {(states.has("sold_out") || states.has("elsewhere")) && (
+        <p className="text-xs text-muted">
+          {[
+            states.has("sold_out") && "Barré : épuisé.",
+            states.has("elsewhere") &&
+              "En pointillés : n’existe pas avec vos autres choix, qui changeront.",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      )}
     </div>
   );
 }

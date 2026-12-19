@@ -60,7 +60,8 @@ const MESSAGES: Record<string, string> = {
     "Rien n’a été enregistré : corrigez les lignes ci-dessous, puis renvoyez le fichier.",
   publication_blocked: "Il manque des éléments avant la mise en vente.",
   invalid_variant:
-    "Modèle non enregistré. Le code-barres compte 8, 12, 13 ou 14 chiffres et le dernier doit être exact ; le volume est en ml, le poids en grammes, les dimensions en millimètres entiers.",
+    "Modèle non enregistré. Le code-barres compte 8, 12, 13 ou 14 chiffres et le dernier doit être exact ; la longueur est en pouces entiers (1 à 60), le volume en ml, le poids en grammes, les dimensions en millimètres entiers.",
+  no_combination: "Cochez au moins une combinaison à créer.",
   not_a_fragrance: "Cet article n’est pas un parfum.",
   invalid_supplier:
     "Fiche non enregistrée. Vérifiez les adresses web (https://…), les codes de pays à deux lettres et la date ; un statut « Vérifié » exige une preuve.",

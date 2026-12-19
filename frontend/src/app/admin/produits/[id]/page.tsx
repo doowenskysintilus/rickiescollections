@@ -8,6 +8,7 @@ import { FragranceForm } from "@/components/admin/fragrance-form";
 import { MediaInput } from "@/components/admin/media-input";
 import { ShippingReviews, type ShippingReview } from "@/components/admin/shipping-reviews";
 import { ProductStatus, reasons } from "@/components/admin/product-status";
+import { VariantGenerator } from "@/components/admin/variant-generator";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -20,6 +21,7 @@ import {
   makeFirstMedia,
   removeMedia,
   removeVariant,
+  setMediaColor,
   setPublication,
   uploadMedia,
 } from "@/features/admin/product-actions";
@@ -61,6 +63,10 @@ export default async function EditProductPage({ params, searchParams }: Props) {
   const product = result.data;
   const hidden = <input type="hidden" name="product_id" value={product.id} />;
   const firstImage = product.media.find((f) => f.kind === "IMAGE")?.id;
+  // A photo can be tagged with a colour the variants have (or a makeup shade).
+  const colors = [
+    ...new Set(product.stored_variants.flatMap((v) => v.color || v.attributes.shade || [])),
+  ];
 
   return (
     <>
@@ -124,6 +130,29 @@ export default async function EditProductPage({ params, searchParams }: Props) {
                     </ConfirmButton>
                   </form>
                 </div>
+                {file.kind === "IMAGE" && (colors.length > 0 || file.color) && (
+                  <form action={setMediaColor} className="flex items-end gap-2">
+                    {hidden}
+                    <input type="hidden" name="media_id" value={file.id} />
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor={`couleur-photo-${file.id}`} className="label">
+                        Couleur montrée
+                      </label>
+                      <select
+                        id={`couleur-photo-${file.id}`}
+                        name="color"
+                        defaultValue={file.color ?? ""}
+                        className="input"
+                      >
+                        <option value="">Toutes</option>
+                        {[...new Set([...colors, ...(file.color ? [file.color] : [])])].map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <SubmitButton className="btn btn-secondary btn-sm">OK</SubmitButton>
+                  </form>
+                )}
               </li>
             ))}
           </ul>
@@ -220,6 +249,29 @@ export default async function EditProductPage({ params, searchParams }: Props) {
                   autoComplete="off"
                   defaultValue={variant.other_price ?? ""}
                   hint="Vide : converti au taux du jour. Une promo s’y applique aussi."
+                />
+                <Field
+                  label="Couleur"
+                  id={`couleur-${variant.id}`}
+                  name="color"
+                  maxLength={60}
+                  defaultValue={variant.color ?? ""}
+                />
+                <Field
+                  label="Longueur (pouces)"
+                  id={`longueur-${variant.id}`}
+                  name="length_inches"
+                  type="number"
+                  min={1}
+                  max={60}
+                  defaultValue={variant.length_inches ?? ""}
+                />
+                <Field
+                  label="Taille"
+                  id={`taille-${variant.id}`}
+                  name="size"
+                  maxLength={100}
+                  defaultValue={variant.attributes.size ?? ""}
                 />
                 <details
                   className="sm:col-span-2"
@@ -381,6 +433,16 @@ export default async function EditProductPage({ params, searchParams }: Props) {
               )}
             </div>
           ))}
+          <details className="mt-5 border-t border-line pt-4">
+            <summary className="lien cursor-pointer py-1 font-semibold">
+              Créer toutes les combinaisons (tailles, couleurs, longueurs)
+            </summary>
+            <VariantGenerator
+              productId={product.id}
+              currency={product.stored_variants[0]?.currency ?? "CAD"}
+              existing={product.stored_variants}
+            />
+          </details>
           <details className="mt-5 border-t border-line pt-4">
             <summary className="lien cursor-pointer py-1 font-semibold">Ajouter un modèle</summary>
             <form action={addVariant} className="mt-3 grid gap-3 sm:grid-cols-2">

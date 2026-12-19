@@ -176,6 +176,22 @@ class VariantEdit(VariantMeasures):
     price: Amount
     # In the other selling currency; null goes back to the converted price.
     other_price: Price | None = None
+    # What the shop's option picker asks about. Attributes are merged; "" removes one.
+    length_inches: int | None = Field(default=None, ge=1, le=60)
+    color: str | None = Field(default=None, max_length=60)
+    attributes: dict[VariantAttribute, Annotated[str, Field(max_length=100)]] = Field(
+        default_factory=dict
+    )
+
+
+class VariantBatch(Input):
+    """Combinations made by the generator, created together or not at all."""
+
+    variants: list[VariantInput] = Field(min_length=1, max_length=100)
+
+
+class MediaColor(Input):
+    color: str | None = Field(default=None, max_length=60)
 
 
 class StockEdit(Input):

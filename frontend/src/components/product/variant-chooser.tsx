@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Strand } from "@/components/catalog/strand";
@@ -8,17 +9,37 @@ import { Price } from "@/components/product/Price";
 import { BagIcon } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { addToCart } from "@/features/cart/actions";
-import { LABELS, dimensions, optionsOf } from "@/lib/variant-options";
+import {
+  COLOR_PARAM,
+  LABELS,
+  colorOf,
+  dimensions,
+  optionsOf,
+  sameColor,
+} from "@/lib/variant-options";
 import type { Variant } from "@/types/catalog";
 
 const COUNTRIES: Record<string, string> = { CA: "Canada", US: "États-Unis" };
 
 /** The product's combinations as questions, then one price, one stock state and one button. */
 export function VariantChooser({ variants }: { variants: Variant[] }) {
+  const linked = useSearchParams().get(COLOR_PARAM);
   // The id, not the object: a currency switch sends the same variants with new prices.
-  const [chosenId, setChosenId] = useState(
-    () => (variants.find((v) => v.in_stock) ?? variants[0])?.id,
-  );
+  const [chosenId, setChosenId] = useState(() => {
+    const shown = variants.filter((v) => !linked || sameColor(colorOf(v), linked));
+    const pool = shown.length ? shown : variants;
+    return (pool.find((v) => v.in_stock) ?? pool[0])?.id;
+  });
+  const choose = (next: Variant) => {
+    setChosenId(next.id);
+    // In the address, so the gallery shows this colour's photos and the link can be shared.
+    const params = new URLSearchParams(window.location.search);
+    const color = colorOf(next);
+    if (color) params.set(COLOR_PARAM, color);
+    else params.delete(COLOR_PARAM);
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+  };
   const current = variants.find((v) => v.id === chosenId) ?? variants[0];
   if (!current) return null;
   const dims = dimensions(variants);
@@ -29,12 +50,7 @@ export function VariantChooser({ variants }: { variants: Variant[] }) {
   return (
     <div className="card mt-4 p-5">
       {dims.length > 0 && (
-        <OptionPicker
-          items={variants}
-          dims={dims}
-          current={current}
-          onChange={(next) => setChosenId(next.id)}
-        />
+        <OptionPicker items={variants} dims={dims} current={current} onChange={choose} />
       )}
       <div
         className={`flex flex-wrap items-start justify-between gap-3 ${dims.length ? "mt-5 border-t border-line pt-5" : ""}`}

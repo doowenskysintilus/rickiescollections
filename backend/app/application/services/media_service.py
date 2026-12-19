@@ -140,23 +140,41 @@ class MediaService:
                 raise NotFoundError("Variant", str(variant_id))
             reprice(variant, data.price)
             variant.name = data.name
-            kept = VariantMeasures.model_fields.keys() | {"other_price"}
+            kept = VariantMeasures.model_fields.keys() | {"other_price", "length_inches", "color"}
             for field in data.model_fields_set & kept:
                 setattr(variant, field, getattr(data, field))
+            if data.attributes:
+                merged: dict[str, str] = dict(variant.attributes or {})
+                merged.update({str(k): v for k, v in data.attributes.items()})
+                variant.attributes = {k: v.strip() for k, v in merged.items() if v.strip()}
             audit.record(
                 uow, actor_id, "variant.edited", "variant", variant_id, price=str(data.price)
             )
 
     def add_variant(self, product_id: int, data: VariantInput, actor_id: int) -> int:
+        return self.add_variants(product_id, [data], actor_id)[0]
+
+    def add_variants(self, product_id: int, items: list[VariantInput], actor_id: int) -> list[int]:
+        """All in one transaction: a duplicate reference creates none of them."""
+
         with self._uow() as uow:
             product = self._require(uow, product_id)
-            variant = ProductVariant(**data.model_dump())
-            product.variants.append(variant)
+            variants = [ProductVariant(**data.model_dump()) for data in items]
+            product.variants.extend(variants)
             uow.flush()
-            audit.record(uow, actor_id, "variant.created", "variant", variant.id)
+            for variant in variants:
+                audit.record(uow, actor_id, "variant.created", "variant", variant.id)
             # Without stock yet, the new variant sends a product on sale back to review.
             withdraw_non_compliant(uow, uow.catalog.all_published(), actor_id)
-            return variant.id
+            return [variant.id for variant in variants]
+
+    def set_media_color(
+        self, product_id: int, media_id: int, color: str | None, actor_id: int
+    ) -> None:
+        with self._uow() as uow:
+            media = self._media(self._require(uow, product_id), media_id)
+            media.color = (color or "").strip() or None
+            audit.record(uow, actor_id, "product.media_color", "product", product_id)
 
     def remove_variant(self, variant_id: int, actor_id: int) -> None:
         with self._uow() as uow:

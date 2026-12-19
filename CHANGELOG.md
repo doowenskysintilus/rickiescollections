@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.23.0
+
+- Sélecteur d'options : une combinaison épuisée est barrée, une combinaison qui n'existe pas
+  avec les autres choix est en pointillés.
+- Photo par couleur : chaque photo peut montrer une couleur (migration 0015,
+  `product_images.color`) ; la galerie montre celles de la couleur choisie, plus celles de
+  toutes les couleurs. La couleur choisie est dans l'adresse (`?couleur=`).
+- Générateur de combinaisons dans l'admin : longueurs × couleurs × tailles, décochables, créées
+  ensemble ou pas du tout (`POST /admin/products/<id>/variants/batch`). Couleur, longueur et
+  taille d'un modèle se corrigent dans sa fiche.
+
 ## 0.22.0
 
 - Courriel au client quand un colis part et quand il est livré, une seule fois par colis. Envoi

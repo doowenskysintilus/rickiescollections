@@ -100,9 +100,39 @@ export async function editVariant(form: FormData) {
       length_mm: text(form, "length_mm") || null,
       width_mm: text(form, "width_mm") || null,
       height_mm: text(form, "height_mm") || null,
+      color: text(form, "color") || null,
+      length_inches: text(form, "length_inches") || null,
+      attributes: { size: text(form, "size") }, // empty removes it
     },
   });
   if (result.code === "validation_error") redirect(`${productPage(form)}?m=invalid_variant`);
+  back(productPage(form), result);
+}
+
+/** The combinations ticked in the generator; the API creates all of them or none. */
+export async function generateVariants(form: FormData) {
+  let variants: unknown;
+  try {
+    variants = JSON.parse(text(form, "variants"));
+  } catch {
+    redirect(`${productPage(form)}?m=invalid_variant`);
+  }
+  if (!Array.isArray(variants) || variants.length === 0) {
+    redirect(`${productPage(form)}?m=no_combination`);
+  }
+  const result = await api(`/admin/products/${id(form, "product_id")}/variants/batch`, {
+    method: "POST",
+    body: { variants },
+  });
+  if (result.code === "validation_error") redirect(`${productPage(form)}?m=invalid_variant`);
+  back(productPage(form), result);
+}
+
+export async function setMediaColor(form: FormData) {
+  const result = await api(
+    `/admin/products/${id(form, "product_id")}/media/${id(form, "media_id")}/color`,
+    { method: "PUT", body: { color: text(form, "color") || null } },
+  );
   back(productPage(form), result);
 }
 

@@ -83,3 +83,43 @@ def test_variants_can_be_added_removed_and_restocked(shop):
     assert delete(added.json["id"]).status_code == 204
     assert len(view()["stored_variants"]) == 1
     assert shop.publish(product).status_code == 204
+
+
+def test_generated_combinations_and_a_photo_per_colour(shop):
+    product = shop.product(shop.brand())
+    base = f"/api/v1/admin/products/{product}"
+
+    def combo(sku: str, length: int, color: str) -> dict[str, object]:
+        name = f"{length} po, {color}"
+        return {"sku": sku, "name": name, "price": "90.00", "currency": "CAD", "color": color}
+
+    batch = [combo("G-18-N", 18, "noir"), combo("G-22-N", 22, "noir")]
+    for item, length in zip(batch, (18, 22), strict=True):
+        item["length_inches"] = length
+    added = shop.client.post(
+        f"{base}/variants/batch", json={"variants": batch}, headers=shop.headers
+    )
+    assert added.status_code == 201 and len(added.json["ids"]) == 2
+    # One reference already taken: none of the batch is created.
+    again = [combo("G-18-B", 18, "brun"), combo("G-22-N", 22, "noir")]
+    refused = shop.client.post(
+        f"{base}/variants/batch", json={"variants": again}, headers=shop.headers
+    )
+    assert refused.status_code == 409
+    stored = shop.client.get(base, headers=shop.headers).json["stored_variants"]
+    assert sorted(v["sku"] for v in stored if v["sku"].startswith("G-")) == ["G-18-N", "G-22-N"]
+
+    # The size is merged into the attributes; "" removes it.
+    variant = added.json["ids"][0]
+    edit = {"name": "18 po, noir", "price": "90.00", "attributes": {"size": "M"}}
+    path = f"/api/v1/admin/variants/{variant}"
+    assert shop.client.patch(path, json=edit, headers=shop.headers).status_code == 204
+    edit["attributes"] = {"size": ""}
+    assert shop.client.patch(path, json=edit, headers=shop.headers).status_code == 204
+    stored = shop.client.get(base, headers=shop.headers).json["stored_variants"]
+    assert next(v for v in stored if v["id"] == variant)["attributes"] == {}
+
+    media = shop.client.get(base, headers=shop.headers).json["media"][0]["id"]
+    tag = f"{base}/media/{media}/color"
+    assert shop.client.put(tag, json={"color": " noir "}, headers=shop.headers).status_code == 204
+    assert shop.client.get(base, headers=shop.headers).json["media"][0]["color"] == "noir"

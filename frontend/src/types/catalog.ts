@@ -27,7 +27,7 @@ export interface Product {
   product_type: string;
   brand: { name: string; slug: string };
   category: { name: string; slug: string };
-  images: { url: string; alt_text: string }[];
+  images: { url: string; alt_text: string; color?: string | null }[];
   videos: { url: string; alt_text: string }[];
   variants: Variant[];
   cosmetic: {

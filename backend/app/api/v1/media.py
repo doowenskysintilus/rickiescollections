@@ -7,8 +7,10 @@ from werkzeug.exceptions import BadRequest, NotFound
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.catalog import (
     FragranceInput,
+    MediaColor,
     ProductEdit,
     StockEdit,
+    VariantBatch,
     VariantEdit,
     VariantInput,
 )
@@ -68,6 +70,22 @@ def edit_variant(variant_id: int) -> ResponseReturnValue:
 def add_variant(product_id: int) -> ResponseReturnValue:
     service = container().media_service
     return {"id": service.add_variant(product_id, body(VariantInput), current_user_id())}, 201
+
+
+@media_blueprint.post(f"{_PRODUCT}/variants/batch")
+@require_permission("catalog.write")
+def add_variants(product_id: int) -> ResponseReturnValue:
+    service = container().media_service
+    ids = service.add_variants(product_id, body(VariantBatch).variants, current_user_id())
+    return {"ids": ids}, 201
+
+
+@media_blueprint.put(f"{_PRODUCT}/media/<int:media_id>/color")
+@require_permission("catalog.write")
+def media_color(product_id: int, media_id: int) -> ResponseReturnValue:
+    color = body(MediaColor).color
+    container().media_service.set_media_color(product_id, media_id, color, current_user_id())
+    return "", 204
 
 
 @media_blueprint.delete("/admin/variants/<int:variant_id>")

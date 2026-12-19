@@ -18,7 +18,13 @@ export interface AdminProduct {
   status: string;
   publication_violations: string[];
   fragrance: Fragrance | null;
-  media: { id: number; url: string; kind: "IMAGE" | "VIDEO"; alt_text: string }[];
+  media: {
+    id: number;
+    url: string;
+    kind: "IMAGE" | "VIDEO";
+    alt_text: string;
+    color: string | null;
+  }[];
   stored_variants: {
     id: number;
     sku: string;
@@ -32,6 +38,10 @@ export interface AdminProduct {
     length_mm: number | null;
     width_mm: number | null;
     height_mm: number | null;
+    texture: string | null;
+    length_inches: number | null;
+    color: string | null;
+    attributes: Partial<Record<string, string>>;
     offers: { id: number; supplier: string; stock: number; editable: boolean }[];
   }[];
 }
