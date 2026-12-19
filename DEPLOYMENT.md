@@ -43,7 +43,9 @@ aucun article. La migration 0017 ajoute les guides des tailles, à saisir marque
 *Admin > Guides des tailles*. La migration 0018 ajoute les collections et les looks ; relancer
 `flask seed-fashion` crée ensuite les 15 collections (Casual à Automne), vides et en brouillon :
 elles restent invisibles en boutique tant qu'aucun article publié n'y est mis et qu'elles ne sont
-pas publiées dans *Admin > Collections*.
+pas publiées dans *Admin > Collections*. La migration 0019 ajoute les échanges, le colis retour et les
+conditions de retour par catégorie : aucune n'est créée, fixez-les dans *Admin > Conditions de retour*
+avant d'ouvrir la vente de mode (sans elles, chaque demande est décidée au cas par cas).
 
 ## Parfums
 

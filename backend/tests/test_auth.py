@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from tests.conftest import PASSWORD
@@ -94,3 +96,15 @@ def test_every_admin_route_requires_authentication(app, client):
                 url = url.replace(placeholder, "1")
             for method in rule.methods - {"HEAD", "OPTIONS"}:
                 assert client.open(url, method=method).status_code == 401, (method, url)
+
+
+def test_a_customer_is_refused_every_admin_route(app, client):
+    """Signed in is not enough: each admin route checks a permission before reading the body."""
+
+    customer = bearer(register(client).json["access_token"])
+    for rule in app.url_map.iter_rules():
+        if rule.rule.startswith("/api/v1/admin/"):
+            url = re.sub(r"<(?:int|string):\w+>", "1", rule.rule)
+            for method in rule.methods - {"HEAD", "OPTIONS"}:
+                answer = client.open(url, method=method, json={}, headers=customer)
+                assert answer.status_code == 403, (method, url, answer.status_code)

@@ -141,3 +141,19 @@ figés au paiement pour les statistiques. NULL sur les commandes antérieures.
 
 `product_images.kind` vaut `IMAGE` ou `VIDEO`. La base ne contient que l'adresse ; les fichiers sont dans
 `MEDIA_ROOT`.
+
+## Mode (migrations 0016 à 0019)
+
+- **0016** : `fashion_profiles`, une ligne au plus par produit de mode (composition, source,
+  pays d'origine, entretien, coupe, système de tailles, saisons, fermeture, compartiments, hauteur
+  d'anse). Tout est facultatif : vide veut dire non communiqué. Les types de produit et les motifs de
+  retour gagnent les valeurs de la mode (contrainte CHECK).
+- **0017** : `size_guides`, un guide par (marque, catégorie), unique ; `rows` en JSON tel que la
+  marque le publie, avec sa `source`. Aucun guide universel n'est appliqué.
+- **0018** : `collections` (`COLLECTION` ou `LOOK`, `is_published`) et `collection_items`
+  (unique par collection et produit, supprimés avec l'une ou l'autre).
+- **0019** : `category_return_policies`, une ligne au plus par catégorie (délai, échange, vente
+  finale, conditions), héritée par les sous-catégories. `return_requests` gagne
+  `exchange_variant_id` (`SET NULL` si la variante est supprimée), `return_carrier`,
+  `return_tracking_number`, `return_label_url` et `received_at` ; la résolution accepte
+  `EXCHANGE`. Le retour en arrière est refusé tant qu'un échange est enregistré.

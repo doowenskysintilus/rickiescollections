@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.34.1
+
+- Mode, phase 9 : documentation et revue de sécurité ciblée du module Mode.
+  - Nouveau test de sécurité : un client connecté reçoit 403 sur chacune des routes
+    d'administration, sans exception.
+  - Revue sans faille confirmée : webhooks Syncee et Stripe (signature HMAC en temps constant,
+    clé obligatoire, événement traité une fois, état relu chez Syncee), identifiants fournisseurs
+    chiffrés, routes Mode protégées par permission, commandes visibles par leur seul client, liens
+    affichés en boutique limités à http et https, photos fournisseurs lues en https vers des
+    adresses publiques seulement. Un point reste à durcir avant d'accepter des catalogues de
+    sources non fiables : l'adresse vérifiée n'est pas réutilisée pour la connexion (voir
+    SECURITY.md).
+  - SECURITY.md, DATABASE.md (migrations 0016 à 0019) et DEPLOYMENT.md mis à jour.
+
 ## 0.34.0
 
 - Mode, phase 8 : retours et rentabilité.
