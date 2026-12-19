@@ -46,6 +46,16 @@ class WebhookEvent(IdMixin, Base):
     processed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class StoreSetting(Base):
+    """A shop setting changed in the dashboard; without a row, the environment value applies."""
+
+    __tablename__ = "store_settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[object] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
 class AuditLog(IdMixin, Base):
     __tablename__ = "audit_logs"
     __table_args__ = (Index("ix_audit_logs_entity", "entity_type", "entity_id"),)

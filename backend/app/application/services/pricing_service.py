@@ -1,6 +1,7 @@
 """Quotes, target margins, suggested prices and alerts built on the pure pricing engine."""
 
-from dataclasses import asdict, dataclass
+from collections.abc import Callable
+from dataclasses import asdict
 from decimal import Decimal
 
 from app.application.dto.catalog import ExchangeRateInput, PriceQuoteInput, PricesInput
@@ -25,14 +26,36 @@ ZERO = Decimal("0")
 DEFAULT_MARGIN = Decimal("0.30")  # until a category says otherwise
 
 
-@dataclass(frozen=True, slots=True)
 class FeeSchedule:
     """Payment processor fees (verify against the merchant's actual contract), and the
     share of the price the shop must keep once supplier, fees and seller are paid."""
 
-    rate: Decimal
-    fixed: Decimal
-    min_margin: Decimal
+    def __init__(self, rate: Decimal, fixed: Decimal, min_margin: Decimal) -> None:
+        self._read: Callable[[], tuple[Decimal, Decimal, Decimal]] = lambda: (
+            rate,
+            fixed,
+            min_margin,
+        )
+
+    @classmethod
+    def live(cls, read: Callable[[], tuple[Decimal, Decimal, Decimal]]) -> "FeeSchedule":
+        """Read again on each use: the values can change in the dashboard."""
+
+        fees = cls(ZERO, ZERO, ZERO)
+        fees._read = read
+        return fees
+
+    @property
+    def rate(self) -> Decimal:
+        return self._read()[0]
+
+    @property
+    def fixed(self) -> Decimal:
+        return self._read()[1]
+
+    @property
+    def min_margin(self) -> Decimal:
+        return self._read()[2]
 
 
 def category_margin(uow: UnitOfWork, category_id: int | None) -> Decimal:

@@ -39,6 +39,7 @@ PERMISSIONS = {
     "sellers.manage": "Manage sellers and the commission rate",
     "orders.manage": "Follow supplier orders and decide returns",
     "quality.verify": "Review jewelry quality and cosmetic compliance evidence",
+    "settings.manage": "Change shop settings: fees, margin, delivery, tax, payment methods",
 }
 ROLES = {
     "admin": tuple(PERMISSIONS),

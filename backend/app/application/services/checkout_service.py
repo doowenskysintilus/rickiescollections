@@ -9,7 +9,7 @@ Rules:
 import logging
 import secrets
 import time
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -100,7 +100,7 @@ class CheckoutService:
         carts: CartService,
         gateway: StripeGateway,
         site_url: str,
-        shipping: dict[str, Decimal],
+        shipping: Mapping[str, Decimal],
     ) -> None:
         self._uow = uow_factory
         self._carts = carts

@@ -18,13 +18,26 @@ MAX_JUMP = Decimal("0.20")
 
 
 class RateService:
-    """`fetch` reads the configured source; None means the rates are typed by hand."""
+    """`fetch` reads the automatic source; it is used only while `automatic()` says so (set in
+    the dashboard). Otherwise the rates are typed by hand."""
 
     def __init__(
-        self, uow_factory: UnitOfWorkFactory, fetch: Callable[[], DailyRates] | None
+        self,
+        uow_factory: UnitOfWorkFactory,
+        fetch: Callable[[], DailyRates] | None,
+        automatic: Callable[[], bool] = lambda: True,
     ) -> None:
         self._uow = uow_factory
-        self.fetch = fetch
+        self._fetch = fetch
+        self._automatic = automatic
+
+    @property
+    def fetch(self) -> Callable[[], DailyRates] | None:
+        return self._fetch if self._automatic() else None
+
+    @fetch.setter
+    def fetch(self, value: Callable[[], DailyRates] | None) -> None:
+        self._fetch = value
 
     def overview(self) -> dict[str, object]:
         with self._uow() as uow:

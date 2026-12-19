@@ -164,6 +164,7 @@ def test_rates_are_typed_once_for_every_pair_and_a_jump_must_be_confirmed(shop):
 def test_the_daily_job_records_new_bank_rates_once(app):
     service = app.extensions["container"].rate_service
     assert service.refresh() == 0  # manual: the job does nothing
+    service._automatic = lambda: True  # the dashboard setting "Banque du Canada"
     service.fetch = lambda: DailyRates("Banque du Canada, 2026-12-17", D("1.4449"), D("1.5478"))
     assert service.refresh() == 1
     assert service.refresh() == 0  # the week-end repeats Friday's rates

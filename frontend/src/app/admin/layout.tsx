@@ -50,7 +50,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/marques", label: "Marques", permission: "brands.authorize" },
       { href: "/admin/vendeurs", label: "Vendeurs", permission: "sellers.manage" },
     ]),
-    ...allowed([{ href: "/admin/utilisateurs", label: "Utilisateurs", permission: "users.manage" }]),
+    ...allowed([
+      { href: "/admin/utilisateurs", label: "Utilisateurs", permission: "users.manage" },
+      { href: "/admin/parametres", label: "Paramètres", permission: "settings.manage" },
+    ]),
+    { href: "/admin/compte", label: "Mon compte" },
   ];
 
   return (

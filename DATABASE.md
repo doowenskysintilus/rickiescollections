@@ -143,6 +143,12 @@ figés au paiement pour les statistiques. NULL sur les commandes antérieures.
 `product_images.kind` vaut `IMAGE` ou `VIDEO`. La base ne contient que l'adresse ; les fichiers sont dans
 `MEDIA_ROOT`.
 
+## Paramètres de la boutique (migration 0021)
+
+`store_settings` (clé, valeur JSON, date) garde les réglages changés dans l'administration. Sans
+ligne, la valeur de l'environnement s'applique. Les montants sont stockés en texte pour rester
+exacts.
+
 ## Sécurité des comptes (migration 0020)
 
 `users` gagne `failed_logins`, `locked_until`, `email_verified_at`, `totp_secret` (chiffré),

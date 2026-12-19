@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.36.0
+
+- Page *Paramètres* dans l'administration : frais de paiement, marge minimale, forfaits de
+  livraison, taxes Stripe, source des taux de change, moyens de paiement (carte, Klarna, Afterpay,
+  Affirm) et commission des vendeurs. Effet sans redémarrage, chaque changement au journal.
+- Menu de l'administration regroupé ; *Articles* ouvre la liste par catégorie.
+- « Créer ma boutique » remplace « Créer mon lien ».
+- Migration 0021, puis `flask seed-rbac` (permission `settings.manage`).
+
 ## 0.35.0
 
 - Sécurité des comptes, avant la mise en production :

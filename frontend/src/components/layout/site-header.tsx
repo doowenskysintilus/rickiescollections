@@ -24,8 +24,9 @@ export function SiteHeader({
   cartCount: number;
   adminHome: string | null;
 }) {
+  // The team's account page sits in the dashboard, next to the rest of their work.
   const account = signedIn
-    ? { href: "/compte", label: "Mon compte" }
+    ? { href: adminHome ? "/admin/compte" : "/compte", label: "Mon compte" }
     : { href: "/connexion", label: "Connexion" };
   const staff = adminHome ? [{ href: adminHome, label: "Tableau de bord" }] : [];
 

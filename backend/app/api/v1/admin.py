@@ -23,9 +23,23 @@ from app.application.dto.catalog import (
     SupplierUpdate,
     VisibilityInput,
 )
+from app.application.dto.commerce import StoreSettingsInput
 from app.core.security.extensions import limiter
 
 admin_blueprint = Blueprint("admin", __name__, url_prefix="/admin")
+
+
+@admin_blueprint.get("/settings")
+@require_permission("settings.manage")
+def get_settings() -> ResponseReturnValue:
+    return container().store_settings_service.view()
+
+
+@admin_blueprint.put("/settings")
+@require_permission("settings.manage")
+def update_settings() -> ResponseReturnValue:
+    data = body(StoreSettingsInput)
+    return container().store_settings_service.update(data, current_user_id())
 
 
 @admin_blueprint.post("/brands")

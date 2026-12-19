@@ -189,7 +189,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
         </p>
         <p>
           <a href="#inscription" className="btn btn-or">
-            Créer mon lien
+            Créer ma boutique
           </a>
         </p>
         <Strand texture="bouclée" draw className="h-14 w-full text-or" />
@@ -214,7 +214,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
         <Notice code={m} />
         {me ? (
           <form action={becomeSeller} className="space-y-4">
-            <h2 className="titre-section">Créer mon lien</h2>
+            <h2 className="titre-section">Créer ma boutique</h2>
             <Field
               label="Nom affiché sur votre boutique"
               name="display_name"

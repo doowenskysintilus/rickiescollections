@@ -166,7 +166,12 @@ def test_a_different_amount_is_never_accepted(shop, stripe):
 
 
 def test_stripe_tax_is_charged_on_top_and_kept_apart(shop, stripe, app):
-    app.extensions["container"].checkout_service.gateway.automatic_tax = True
+    settings = shop.client.get("/api/v1/admin/settings", headers=shop.headers).json
+    settings = {k: v for k, v in settings.items() if k != "commission_percent"}
+    put = shop.client.put(
+        "/api/v1/admin/settings", json={**settings, "automatic_tax": True}, headers=shop.headers
+    )
+    assert put.status_code == 200
     ready_cart(shop)
     number = checkout(shop).json["number"]
     customer, session_form = stripe.forms

@@ -30,6 +30,11 @@ from app.application.services.sale_service import SaleService
 from app.application.services.seller_service import SellerService
 from app.application.services.shipping_review_service import ShippingReviewService
 from app.application.services.stats_service import StatsService
+from app.application.services.store_settings_service import (
+    LiveShipping,
+    StoreSettingsService,
+    StoreValues,
+)
 from app.application.services.supplier_access import SupplierAccess
 from app.application.services.supplier_profile_service import SupplierProfileService
 from app.application.services.supplier_service import SupplierService
@@ -85,6 +90,7 @@ class Container:
     review_service: ReviewService
     rate_service: RateService
     notification_service: NotificationService
+    store_settings_service: StoreSettingsService
 
 
 def build_media_store(settings: Settings) -> MediaStore:
@@ -119,8 +125,25 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
     cipher = CredentialCipher(settings)
     access = SupplierAccess(cipher, adapters)
     cart_service = CartService(uow)
-    fees = FeeSchedule(
-        settings.payment_fee_rate, settings.payment_fee_fixed, settings.min_margin_rate
+    # The environment gives the first values; the dashboard can change them afterwards.
+    store = StoreSettingsService(
+        uow,
+        StoreValues(
+            payment_fee_rate=settings.payment_fee_rate,
+            payment_fee_fixed=settings.payment_fee_fixed,
+            min_margin_rate=settings.min_margin_rate,
+            shipping_flat_cad=settings.shipping_flat_cad,
+            shipping_flat_usd=settings.shipping_flat_usd,
+            automatic_tax=settings.stripe_automatic_tax,
+            exchange_rate_source=settings.exchange_rate_source,
+        ),
+    )
+    fees = FeeSchedule.live(
+        lambda: (
+            (now := store.current()).payment_fee_rate,
+            now.payment_fee_fixed,
+            now.min_margin_rate,
+        )
     )
     checkout_service = CheckoutService(
         uow,
@@ -129,10 +152,11 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
             settings.stripe_secret_key.get_secret_value(),
             settings.stripe_webhook_secret.get_secret_value(),
             settings.stripe_api_base,
-            automatic_tax=settings.stripe_automatic_tax,
+            automatic_tax=lambda: store.current().automatic_tax,
+            payment_methods=lambda: store.current().payment_methods,
         ),
         settings.site_url,
-        {"CAD": settings.shipping_flat_cad, "USD": settings.shipping_flat_usd},
+        LiveShipping(store),
     )
     sync_service = SupplierSyncService(uow, access, fees)
     fulfillment_service = FulfillmentService(uow, access)
@@ -177,7 +201,10 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         favorite_service=FavoriteService(uow),
         review_service=ReviewService(uow),
         rate_service=RateService(
-            uow, read_rates if settings.exchange_rate_source == "bank_of_canada" else None
+            uow,
+            read_rates,
+            lambda: store.current().exchange_rate_source == "bank_of_canada",
         ),
+        store_settings_service=store,
         notification_service=notifications,
     )

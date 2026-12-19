@@ -23,7 +23,7 @@ export async function setCommission(form: FormData) {
     body: { percent: String(form.get("percent") ?? "").replace(",", ".") },
   });
   const code = result.code === "validation_error" ? "invalid_commission" : result.code;
-  redirect(`/admin/vendeurs?m=${result.ok ? "ok" : code}`);
+  redirect(`/admin/parametres?m=${result.ok ? "ok" : code}`);
 }
 
 export async function setSellerActive(form: FormData) {

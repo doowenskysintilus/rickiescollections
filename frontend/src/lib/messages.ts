@@ -22,6 +22,8 @@ const MESSAGES: Record<string, string> = {
   invalid_seller:
     "Vérifiez les noms : le lien accepte 3 à 40 lettres minuscules, chiffres et tirets.",
   invalid_commission: "Le pourcentage doit être compris entre 0 et 100.",
+  invalid_settings:
+    "Vérifiez les valeurs : frais sous 20 %, marge sous 90 %, montants positifs et au moins un moyen de paiement.",
   missing_credentials: "Enregistrez les identifiants avant d’activer ce fournisseur.",
   supplier_error: "Le fournisseur n’a pas répondu correctement. Consultez le journal.",
   supplier_disabled: "Activez d’abord le fournisseur.",

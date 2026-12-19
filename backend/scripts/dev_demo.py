@@ -59,6 +59,7 @@ from app.cli import (  # noqa: E402
     seed_jewelry,
     seed_makeup,
     seed_packaging,
+    seed_rbac,
 )
 from app.core.application import create_app  # noqa: E402
 from app.domain.value_objects.statuses import OrderStatus, PaymentStatus  # noqa: E402
@@ -299,8 +300,9 @@ def main() -> None:
     if fresh:
         seed(app)
         write_images()
-    else:  # a kept database still gets the categories and collections added since
+    else:  # a kept database still gets the permissions, categories and collections added since
         with app.extensions["container"].database.session() as session:
+            seed_rbac(session)
             seed_fashion(session)
     app.extensions["container"].photo_search_service.index_missing()
     app.run(host="127.0.0.1", port=5077)

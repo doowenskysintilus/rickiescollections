@@ -92,13 +92,21 @@ class StripeGateway:
         webhook_secret: str,
         api_base: str,
         transport: Transport = urllib_transport,
-        automatic_tax: bool = False,
+        automatic_tax: Callable[[], bool] = lambda: False,
+        payment_methods: Callable[[], Sequence[str]] = lambda: ("card",),
     ) -> None:
+        """automatic_tax and payment_methods are read at each checkout: set in the dashboard."""
+
         self._secret = secret_key
         self._webhook_secret = webhook_secret
         self._base = api_base.rstrip("/")
         self.transport = transport
-        self.automatic_tax = automatic_tax
+        self._automatic_tax = automatic_tax
+        self._payment_methods = payment_methods
+
+    @property
+    def automatic_tax(self) -> bool:
+        return self._automatic_tax()
 
     @property
     def configured(self) -> bool:
@@ -123,10 +131,13 @@ class StripeGateway:
             "success_url": success_url,
             "cancel_url": cancel_url,
             "expires_at": str(expires_at),
-            # Immediate methods only (Apple Pay and Google Pay are card payments).
-            "payment_method_types[0]": "card",
         }
-        if self.automatic_tax and address:
+        # Immediate methods only, as chosen in the dashboard (Apple Pay and Google Pay are card
+        # payments). Each must also be turned on in the Stripe Dashboard.
+        for index, method in enumerate(self._payment_methods()):
+            form[f"payment_method_types[{index}]"] = method
+        automatic_tax = self.automatic_tax
+        if automatic_tax and address:
             # Stripe Tax uses an existing customer's shipping address: the one we ship to.
             del form["customer_email"]
             form["customer"] = self._customer(order_number, email, address)
@@ -137,7 +148,7 @@ class StripeGateway:
             form[f"{prefix}[price_data][currency]"] = currency.lower()
             form[f"{prefix}[price_data][unit_amount]"] = str(line.unit_amount)
             form[f"{prefix}[price_data][product_data][name]"] = line.name[:250]
-            if self.automatic_tax:
+            if automatic_tax:
                 form[f"{prefix}[price_data][tax_behavior]"] = "exclusive"  # tax added on top
         return self._call("POST", "/v1/checkout/sessions", form, key=f"checkout-{order_number}")
 

@@ -16,6 +16,9 @@ import { visitorHeaders } from "@/lib/visitor";
 import { api } from "@/services/api";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+// The page to return to with the result: only known pages, never a URL taken from the form.
+const back = (form: FormData, fallback: string) =>
+  form.get("back") === "/admin/compte" ? "/admin/compte" : fallback;
 
 async function openSession(tokens: Tokens) {
   const jar = await cookies();
@@ -106,7 +109,7 @@ export async function changePassword(form: FormData) {
       new_password: text(form, "new_password"),
     },
   });
-  if (!result.ok) redirect(`/compte?m=${result.code}`);
+  if (!result.ok) redirect(`${back(form, "/compte")}?m=${result.code}`);
   await closeSession(); // every session, including this one, is now invalid
   redirect("/connexion?m=password_changed");
 }
@@ -172,7 +175,7 @@ export async function disableMfa(form: FormData) {
     method: "POST",
     body: { password: text(form, "password"), code: text(form, "code") },
   });
-  if (!result.ok) redirect(`/compte/securite?m=${result.code}`);
+  if (!result.ok) redirect(`${back(form, "/compte/securite")}?m=${result.code}`);
   await closeSession();
   redirect("/connexion?m=mfa_off");
 }

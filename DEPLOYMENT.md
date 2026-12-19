@@ -36,6 +36,18 @@ Après la mise à jour : `alembic upgrade head` (0020). Publiez l'API et le site
   puis videz `CREDENTIAL_ENCRYPTION_KEYS_OLD`.
 - **Ménage quotidien** : tâche `purge-tokens` (Celery, ou le minuteur Cloudflare à redéployer).
 
+## Paramètres de la boutique
+
+Après la mise à jour : `alembic upgrade head` (0021), puis `flask seed-rbac` pour que les
+administrateurs reçoivent la permission `settings.manage`.
+
+Les frais de paiement, la marge minimale, les forfaits de livraison, les taxes Stripe, la source
+des taux et les moyens de paiement se règlent dans *Administration › Paramètres*. Les variables
+`PAYMENT_FEE_*`, `MIN_MARGIN_RATE`, `SHIPPING_FLAT_*`, `STRIPE_AUTOMATIC_TAX` et
+`EXCHANGE_RATE_SOURCE` ne servent plus que de valeurs de départ. Un changement atteint chaque
+processus en 30 secondes au plus. Les clés secrètes et les réglages de sécurité restent dans
+l'environnement. Activez chaque moyen de paiement coché dans le tableau de bord Stripe.
+
 ## Jewelry suppliers
 
 After upgrading: `alembic upgrade head`, `flask seed-rbac`, `flask seed-jewelry`. The Celery worker

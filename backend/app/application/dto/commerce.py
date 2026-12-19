@@ -2,7 +2,7 @@
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
@@ -134,6 +134,27 @@ class SellerUpdate(Input):
 
 class CommissionInput(Input):
     percent: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
+
+
+PaymentMethod = Literal["card", "klarna", "afterpay_clearpay", "affirm"]
+
+
+class StoreSettingsInput(Input):
+    """The dashboard's shop settings; percentages as typed (2.9 for 2.9 %)."""
+
+    payment_fee_percent: Decimal = Field(ge=0, lt=20, max_digits=5, decimal_places=2)
+    payment_fee_fixed: Decimal = Field(ge=0, le=10, max_digits=5, decimal_places=2)
+    min_margin_percent: Decimal = Field(ge=0, lt=90, max_digits=5, decimal_places=2)
+    shipping_flat_cad: Decimal = Field(ge=0, le=1000, max_digits=7, decimal_places=2)
+    shipping_flat_usd: Decimal = Field(ge=0, le=1000, max_digits=7, decimal_places=2)
+    automatic_tax: bool
+    exchange_rate_source: Literal["manual", "bank_of_canada"]
+    payment_methods: list[PaymentMethod] = Field(min_length=1, max_length=4)
+
+    @field_validator("payment_methods")
+    @classmethod
+    def _once_each(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(value))
 
 
 class UserQuery(BaseModel):

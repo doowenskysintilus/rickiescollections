@@ -5,7 +5,7 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { setCommission, setSellerActive } from "@/features/seller/actions";
+import { setSellerActive } from "@/features/seller/actions";
 import { readParams, type SearchParams } from "@/lib/params";
 import { sellerLink } from "@/lib/seller";
 import { api } from "@/services/api";
@@ -36,25 +36,12 @@ export default async function SellersPage({ searchParams }: { searchParams: Sear
       <PageHeader title="Vendeurs" count={items.length} />
       <Notice code={m} />
 
-      <form action={setCommission} className="card mb-6 flex flex-wrap items-end gap-4 p-5">
-        <div className="mr-auto min-w-0">
-          <h2 className="titre-section">Commission</h2>
-          <p className="mt-1 text-sm text-muted">Le même pourcentage pour tous les vendeurs.</p>
-        </div>
-        <label className="text-sm font-semibold">
-          Pourcentage
-          <input
-            name="percent"
-            inputMode="decimal"
-            autoComplete="off"
-            required
-            defaultValue={commission_percent}
-            key={commission_percent}
-            className="input mt-1.5 !w-32 tabular-nums"
-          />
-        </label>
-        <SubmitButton>Enregistrer le taux</SubmitButton>
-      </form>
+      <p className="mb-6 text-sm text-muted">
+        Commission actuelle : {commission_percent} % sur chaque vente.{" "}
+        <a href="/admin/parametres" className="lien">
+          La modifier dans Paramètres
+        </a>
+      </p>
 
       {items.length === 0 ? (
         <EmptyState

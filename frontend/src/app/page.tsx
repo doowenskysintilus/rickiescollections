@@ -141,7 +141,7 @@ export default async function HomePage() {
           </p>
           <div>
             <Link href="/vendeur" className="btn btn-or mt-6">
-              Créer mon lien
+              Créer ma boutique
             </Link>
           </div>
         </Reveal>
