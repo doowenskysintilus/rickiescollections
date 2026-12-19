@@ -46,6 +46,15 @@ const MESSAGES: Record<string, string> = {
   manual_reconciliation: "Vérifiez cette commande directement auprès du fournisseur.",
   already_requested: "Une demande existe déjà pour cet article.",
   already_reviewed: "Cette demande a déjà été traitée.",
+  final_sale:
+    "Cet article est en vente finale : il est repris seulement s’il est défectueux, abîmé ou si ce n’est pas le bon.",
+  no_return_for_reason:
+    "Cet article n’est pas repris pour une question de taille, de couleur ou un changement d’avis. Un défaut reste toujours pris en charge.",
+  return_window_over:
+    "Le délai de retour pour la taille, la couleur ou un changement d’avis est passé. Un défaut reste toujours pris en charge.",
+  exchange_not_offered: "Cet article n’est pas échangé : demandez plutôt un retour.",
+  invalid_exchange: "Choisissez une autre taille ou couleur du même article.",
+  not_approved: "Seul un retour accepté peut avoir un colis retour.",
   no_payment: "Aucun paiement Stripe à rembourser pour cette commande : remboursez à la main.",
   refund_too_large: "Ce remboursement dépasserait le montant payé.",
   not_returnable: "Cette commande ne peut pas faire l’objet d’un retour.",
@@ -107,6 +116,8 @@ const MESSAGES: Record<string, string> = {
   rate_source_unavailable:
     "La Banque du Canada n’a pas répondu. Les taux enregistrés restent en vigueur ; réessayez plus tard.",
   invalid_margin: "La marge visée doit être comprise entre 1 et 80 %.",
+  invalid_category: "Choisissez une catégorie.",
+  invalid_return_terms: "Le délai doit être compris entre 0 et 365 jours.",
   invalid_quote:
     "Vérifiez les montants (nombres positifs) et les pourcentages (marge et taxes sous 100 %).",
   nothing_picked: "Cochez au moins un article.",

@@ -2,11 +2,11 @@
 
 Definitions (per unit, in the selling currency):
   net_revenue   = list_price * (1 - discount_rate)           (sales tax excluded: pass-through)
-  landed_cost   = (supplier_cost + supplier_shipping) * fx_rate
+  landed_cost   = (supplier_cost + supplier_shipping) * fx_rate * (1 + duty_rate) + import_fees
   payment_fee   = net_revenue * (1 + tax_rate) * fee_rate + fee_fixed
   gross_profit  = net_revenue - landed_cost                  (gross margin, not a profit)
   commission    = net_revenue * commission_rate
-  net_contrib   = gross_profit - payment_fee - commission - extra_costs
+  net_contrib   = gross_profit - payment_fee - commission - extra_costs - advertising
   est. profit   = net_contrib - operating_costs              (before income tax)
   gross_margin  = gross_profit / net_revenue
 The target margin applies to the estimated profit, the last line.
@@ -33,6 +33,10 @@ class CostInputs:
     commission_rate: Decimal = Decimal("0")
     extra_costs: Decimal = Decimal("0")  # personalisation and packaging, selling currency
     operating_costs: Decimal = Decimal("0")  # a share of fixed costs, selling currency
+    # Customs: duty on the goods and shipping value, plus broker or import fees per article.
+    duty_rate: Decimal = Decimal("0")
+    import_fees: Decimal = Decimal("0")  # selling currency
+    advertising: Decimal = Decimal("0")  # ad spend per sale, selling currency
 
     def __post_init__(self) -> None:
         values = (
@@ -46,6 +50,9 @@ class CostInputs:
             self.commission_rate,
             self.extra_costs,
             self.operating_costs,
+            self.duty_rate,
+            self.import_fees,
+            self.advertising,
         )
         if any(not isinstance(value, Decimal) for value in values):
             raise DomainError("Pricing inputs must be Decimal")
@@ -58,7 +65,8 @@ class CostInputs:
 
     @property
     def landed_cost(self) -> Decimal:
-        return (self.supplier_cost + self.supplier_shipping) * self.fx_rate
+        goods = (self.supplier_cost + self.supplier_shipping) * self.fx_rate
+        return goods * (ONE + self.duty_rate) + self.import_fees
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +97,7 @@ def analyze(list_price: Decimal, inputs: CostInputs) -> Profitability:
     fee = net_revenue * (ONE + inputs.tax_rate) * inputs.fee_rate + inputs.fee_fixed
     gross = net_revenue - inputs.landed_cost
     commission = net_revenue * inputs.commission_rate
-    contribution = gross - fee - commission - inputs.extra_costs
+    contribution = gross - fee - commission - inputs.extra_costs - inputs.advertising
     profit = contribution - inputs.operating_costs
     return Profitability(
         net_revenue=_cents(net_revenue),
@@ -117,6 +125,12 @@ def minimum_selling_price(inputs: CostInputs, target_margin_rate: Decimal) -> De
     )
     if denominator <= 0:
         raise DomainError("Target margin is unreachable with these fees")
-    fixed = inputs.landed_cost + inputs.fee_fixed + inputs.extra_costs + inputs.operating_costs
+    fixed = (
+        inputs.landed_cost
+        + inputs.fee_fixed
+        + inputs.extra_costs
+        + inputs.advertising
+        + inputs.operating_costs
+    )
     net_revenue = fixed / denominator
     return (net_revenue / (ONE - inputs.discount_rate)).quantize(CENT, rounding=ROUND_CEILING)

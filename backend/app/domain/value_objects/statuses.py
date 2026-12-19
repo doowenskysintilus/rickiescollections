@@ -291,6 +291,7 @@ class ReturnStatus(StrEnum):
 class ReturnResolution(StrEnum):
     REFUND = "REFUND"
     REPLACEMENT = "REPLACEMENT"
+    EXCHANGE = "EXCHANGE"  # another size or colour of the same product, ordered by hand
 
 
 class CollectionKind(StrEnum):

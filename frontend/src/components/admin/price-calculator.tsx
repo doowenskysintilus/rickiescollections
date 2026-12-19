@@ -11,6 +11,8 @@ const COSTS = [
   ["supplier_shipping", "Port du fournisseur", true],
   ["personalization", "Personnalisation", false],
   ["packaging", "Emballage", false],
+  ["import_fees", "Frais d’importation", false],
+  ["advertising", "Publicité par vente", false],
   ["operating_costs", "Frais d’exploitation", false],
 ] as const;
 
@@ -50,6 +52,13 @@ export function PriceCalculator({ categories }: { categories: { id: number; name
             />
           </div>
         ))}
+        <div>
+          <label htmlFor="calc-douane" className="label">
+            Douane (%)
+            <span className="block text-xs font-normal text-muted">si elle s’applique</span>
+          </label>
+          <input id="calc-douane" name="duty" inputMode="decimal" placeholder="0" className="input" />
+        </div>
         <div>
           <label htmlFor="calc-tax" className="label">
             Taxes de vente (%)
@@ -157,6 +166,8 @@ export function PriceCalculator({ categories }: { categories: { id: number; name
               {(
                 [
                   ["Coût total", a?.total_cost],
+                  ["dont douane et importation", quote?.customs],
+                  ["dont publicité", quote?.advertising],
                   [
                     "Marge brute",
                     a?.gross_profit,
@@ -183,7 +194,8 @@ export function PriceCalculator({ categories }: { categories: { id: number; name
             </dl>
             <p className="mt-3 text-xs text-muted">
               La marge brute ne retire que le fournisseur et son port : ce n’est pas un bénéfice. Le
-              bénéfice estimé retire aussi les frais, l’emballage et l’exploitation, avant impôts.
+              bénéfice estimé retire aussi les frais, l’emballage, la publicité et l’exploitation, avant
+              impôts. La douane et l’importation comptent dans le coût des marchandises.
               {quote?.fx_rate && quote.fx_rate !== "1" && ` Taux appliqué : ${quote.fx_rate}.`}
             </p>
           </div>

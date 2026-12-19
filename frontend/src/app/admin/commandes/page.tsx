@@ -5,8 +5,13 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { orderAction, refundReturn, reviewReturn } from "@/features/admin/supplier-actions";
-import { formatMoney } from "@/lib/format";
+import {
+  orderAction,
+  refundReturn,
+  reviewReturn,
+  setReturnParcel,
+} from "@/features/admin/supplier-actions";
+import { formatDay, formatMoney } from "@/lib/format";
 import { readParams, type SearchParams } from "@/lib/params";
 import { RETURN_REASONS } from "@/lib/return-reasons";
 import { api } from "@/services/api";
@@ -44,6 +49,19 @@ interface Claim {
   resolution: string | null;
   refund: { status: "PENDING" | "SUCCEEDED" | "FAILED"; amount: string } | null;
   supplier_policy: string;
+  shop_policy: {
+    return_days: number | null;
+    exchange_allowed: boolean;
+    final_sale: boolean;
+    conditions: string;
+  } | null;
+  parcel: {
+    exchange_for: string | null;
+    carrier: string;
+    tracking_number: string;
+    label_url: string | null;
+    received_at: string | null;
+  };
   package_state?: "UNOPENED" | "OPENED" | "SEAL_BROKEN" | null;
   guidance?: string[];
 }
@@ -245,6 +263,23 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                   : "Hors du délai du fournisseur."}{" "}
               {claim.supplier_policy}
             </p>
+            {claim.shop_policy && (
+              <p className="mt-1 text-muted">
+                Conditions de la boutique :{" "}
+                {claim.shop_policy.final_sale
+                  ? "vente finale, reprise seulement si défectueux"
+                  : claim.shop_policy.return_days === null
+                    ? "pas de retour pour la taille, la couleur ou un changement d’avis"
+                    : `${claim.shop_policy.return_days} jours après la livraison`}
+                {claim.shop_policy.exchange_allowed ? ", échange possible" : ", sans échange"}
+                {claim.shop_policy.conditions && `. ${claim.shop_policy.conditions}`}
+              </p>
+            )}
+            {claim.parcel.exchange_for && (
+              <p className="mt-1 font-semibold">
+                Échange demandé contre : {claim.parcel.exchange_for}
+              </p>
+            )}
             {claim.status === "REQUESTED" ? (
               <form action={reviewReturn} className="mt-3 flex flex-wrap items-end gap-3">
                 <input type="hidden" name="return_id" value={claim.id} />
@@ -254,6 +289,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
                     <option value="">Refuser</option>
                     <option value="REFUND">Accepter : remboursement</option>
                     <option value="REPLACEMENT">Accepter : remplacement</option>
+                    {claim.parcel.exchange_for && (
+                      <option value="EXCHANGE">
+                        Accepter : échange contre {claim.parcel.exchange_for}
+                      </option>
+                    )}
                   </select>
                 </label>
                 <ConfirmButton
@@ -298,10 +338,66 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
               </div>
             ) : (
               <p className="mt-2 font-semibold">
-                {claim.status === "APPROVED"
-                  ? "Acceptée : remplacement à commander à la main."
-                  : "Refusée."}
+                {claim.status !== "APPROVED"
+                  ? "Refusée."
+                  : claim.resolution === "EXCHANGE"
+                    ? `Acceptée : échange contre ${claim.parcel.exchange_for}, à commander à la main.`
+                    : "Acceptée : remplacement à commander à la main."}
               </p>
+            )}
+            {claim.status === "APPROVED" && (
+              <details className="mt-3">
+                <summary className="lien cursor-pointer">
+                  Colis retour
+                  {claim.parcel.received_at
+                    ? ` : reçu le ${formatDay(claim.parcel.received_at)}`
+                    : claim.parcel.tracking_number
+                      ? ` : ${claim.parcel.carrier} ${claim.parcel.tracking_number}`
+                      : " : à renseigner"}
+                </summary>
+                <form action={setReturnParcel} className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <input type="hidden" name="return_id" value={claim.id} />
+                  <label className="font-semibold">
+                    Transporteur
+                    <input
+                      name="carrier"
+                      maxLength={100}
+                      defaultValue={claim.parcel.carrier}
+                      className="input mt-1"
+                    />
+                  </label>
+                  <label className="font-semibold">
+                    Numéro de suivi
+                    <input
+                      name="tracking_number"
+                      maxLength={100}
+                      defaultValue={claim.parcel.tracking_number}
+                      className="input mt-1"
+                    />
+                  </label>
+                  <label className="font-semibold">
+                    Étiquette (lien)
+                    <input
+                      name="label_url"
+                      type="url"
+                      defaultValue={claim.parcel.label_url ?? ""}
+                      placeholder="si le fournisseur en donne une"
+                      className="input mt-1"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 sm:col-span-3">
+                    <input
+                      type="checkbox"
+                      name="received"
+                      defaultChecked={Boolean(claim.parcel.received_at)}
+                    />
+                    Colis reçu par le fournisseur
+                  </label>
+                  <div className="sm:col-span-3">
+                    <SubmitButton className="btn btn-secondary btn-sm">Enregistrer</SubmitButton>
+                  </div>
+                </form>
+              </details>
             )}
           </li>
         ))}

@@ -114,3 +114,31 @@ class ReturnRequest(IdMixin, TimestampMixin, Base):
     )
     reviewed_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Exchange: the size or colour the customer wants instead, from the same product.
+    exchange_variant_id: Mapped[int | None] = fk(
+        "product_variants.id", ondelete="SET NULL", nullable=True, index=False
+    )
+    # The parcel coming back. A label only when the supplier or carrier gives one.
+    return_carrier: Mapped[str] = mapped_column(String(100), default="")
+    return_tracking_number: Mapped[str] = mapped_column(String(100), default="")
+    return_label_url: Mapped[str] = mapped_column(String(500), default="")
+    received_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class CategoryReturnPolicy(IdMixin, TimestampMixin, Base):
+    """The shop's own commercial terms for a category, inherited by its sub-categories.
+
+    Not the customer's legal rights, and not the supplier's terms: those are shown apart.
+    """
+
+    __tablename__ = "category_return_policies"
+    __table_args__ = (UniqueConstraint("category_id"),)
+
+    category_id: Mapped[int] = fk("categories.id", ondelete="CASCADE", index=False)
+    # Days after delivery to ask for a return for a reason that is not a fault (size, colour,
+    # change of mind). Faults are always handled. Null: no return for those reasons.
+    return_days: Mapped[int | None] = mapped_column(Integer)
+    exchange_allowed: Mapped[bool] = mapped_column(default=True)
+    # Swimwear, underwear, earrings...: returned only when faulty.
+    final_sale: Mapped[bool] = mapped_column(default=False)
+    conditions: Mapped[str] = mapped_column(String(500), default="")

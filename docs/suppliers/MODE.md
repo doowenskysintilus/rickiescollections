@@ -96,6 +96,27 @@ marque le dit : il passe avant la catégorie. Les filtres Taille et Pointure lis
 `size` des variantes, telle que le fournisseur l'écrit ; le filtre Matière lit la composition de
 la fiche. Un article sans composition indiquée n'apparaît sous aucune matière.
 
+## Retours, échanges et conditions de retour
+
+Dans **Administration › Conditions de retour**, fixez vos conditions par famille ou par catégorie :
+le délai après la livraison pour un retour de taille, de couleur ou de changement d'avis, l'échange
+possible ou non, la vente finale (maillots, sous-vêtements, boucles d'oreilles) et le texte montré
+au client. Une catégorie sans conditions prend celles de la catégorie au-dessus. Ce sont des
+conditions commerciales de la boutique : un article défectueux, abîmé, qui n'est pas le bon ou
+jamais reçu est toujours pris en charge, et ce que le fournisseur accepte reste affiché à part dans
+Commandes. Sans aucune condition enregistrée, rien n'est refusé d'office : vous décidez au cas par
+cas.
+
+Le client peut demander une autre taille ou couleur du même article. Dans Commandes, acceptez avec
+« échange » : la nouvelle taille se commande à la main chez le fournisseur, selon son stock ; s'il
+ne l'a plus, proposez un remboursement. Une fois le retour accepté, renseignez le colis retour
+(transporteur, suivi, lien de l'étiquette si le fournisseur en donne une) et cochez « reçu » à
+l'arrivée : le client le voit sur sa commande.
+
+Le calculateur de Prix compte aussi la douane (en pourcentage des marchandises et du port), les
+frais d'importation et la publicité par vente. Laissez-les à zéro quand ils ne s'appliquent pas :
+aucun taux de douane n'est deviné.
+
 ## Recevoir les webhooks Syncee
 
 1. Dans *Settings > Developer > Webhooks* de Syncee, ajoutez l'adresse

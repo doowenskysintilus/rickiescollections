@@ -70,6 +70,8 @@ export interface Quote {
   analyzed_price?: string;
   extra_costs?: string;
   operating_costs?: string;
+  advertising?: string;
+  customs?: string;
   analysis?: Record<
     | "net_revenue"
     | "landed_cost"
@@ -103,6 +105,9 @@ export async function quotePrice(_previous: Quote | null, form: FormData): Promi
       personalization: amount("personalization"),
       packaging: amount("packaging"),
       operating_costs: amount("operating_costs"),
+      advertising: amount("advertising"),
+      import_fees: amount("import_fees"),
+      duty_rate: percent("duty") ?? "0",
       with_commission: form.get("with_commission") === "on",
       tax_rate: percent("tax") ?? "0",
       ...(category ? { category_id: category } : {}),

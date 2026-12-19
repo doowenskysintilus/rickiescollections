@@ -1,10 +1,17 @@
 """A customer's view of an order with all its parcels, and their return claims."""
 
+from datetime import datetime
 from decimal import Decimal
 
-from app.application.dto.suppliers import ReturnInput, ReturnReview
+from app.application.dto.suppliers import (
+    CategoryReturnPolicyInput,
+    ReturnInput,
+    ReturnParcelInput,
+    ReturnReview,
+)
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.return_policy import policy_for, policy_view, refusal
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import KITTING
 from app.domain.services.cosmetics import return_guidance
@@ -20,9 +27,10 @@ from app.domain.value_objects.statuses import (
 )
 from app.infrastructure.payments.stripe_gateway import StripeGateway
 from app.infrastructure.persistence.columns import utcnow
-from app.infrastructure.persistence.models.catalog import ProductVariant
+from app.infrastructure.persistence.models.catalog import Category, ProductVariant
 from app.infrastructure.persistence.models.commerce import Order, OrderItem
 from app.infrastructure.persistence.models.fulfillment import (
+    CategoryReturnPolicy,
     ReturnRequest,
     SupplierOrder,
     SupplierOrderItem,
@@ -113,6 +121,10 @@ class OrderService:
                         "return_status": claims[item.id].status.value
                         if item.id in claims
                         else None,
+                        "return": self._return_view(uow, claims[item.id])
+                        if item.id in claims
+                        else None,
+                        "exchange_options": [] if item.id in claims else self._options(uow, item),
                     }
                     for item in order.items
                 ],
@@ -163,6 +175,15 @@ class OrderService:
                 raise ApplicationError(
                     "already_requested", "A request already exists.", status_code=409
                 )
+            bought = uow.get(ProductVariant, item.variant_id) if item.variant_id else None
+            policy = policy_for(uow, bought.product.category_id if bought else None)
+            refused = refusal(policy, data.reason, self._delivered_at(uow, item.id), utcnow())
+            if refused:
+                raise ApplicationError(
+                    refused, "The shop's return terms refuse this request.", status_code=409
+                )
+            if data.exchange_variant_id is not None:
+                self._check_exchange(uow, bought, data.exchange_variant_id, policy)
             claim = ReturnRequest(
                 within_deadline=self._in_time(uow, item.id, data.reason), **data.model_dump()
             )
@@ -195,6 +216,8 @@ class OrderService:
                         "resolution": claim.resolution.value if claim.resolution else None,
                         "package_state": claim.package_state.value if claim.package_state else None,
                         "supplier_policy": self._policy_text(uow, claim.order_item_id),
+                        "shop_policy": policy_view(self._shop_policy(uow, item)),
+                        "parcel": self._return_view(uow, claim),
                         "guidance": return_guidance(claim.reason, claim.package_state)
                         if self._is_cosmetic(uow, item)
                         else [],
@@ -320,11 +343,130 @@ class OrderService:
                     "Approve with a resolution, or reject without one.",
                     status_code=422,
                 )
+            if data.resolution is ReturnResolution.EXCHANGE and claim.exchange_variant_id is None:
+                raise ApplicationError(
+                    "invalid_review",
+                    "An exchange needs the size or colour the customer asked for.",
+                    status_code=422,
+                )
             claim.status = data.status
             claim.resolution = data.resolution
             claim.reviewed_by_user_id = actor_id
             claim.reviewed_at = utcnow()
             audit.record(uow, actor_id, "return.reviewed", "return_request", claim.id)
+
+    def set_return_parcel(self, return_id: int, data: ReturnParcelInput, actor_id: int) -> None:
+        """Records the parcel coming back; only for an accepted return."""
+
+        with self._uow() as uow:
+            claim = uow.get(ReturnRequest, return_id)
+            if not claim:
+                raise NotFoundError("Return request", str(return_id))
+            if claim.status is not ReturnStatus.APPROVED:
+                raise ApplicationError(
+                    "not_approved", "Only an accepted return is sent back.", status_code=409
+                )
+            claim.return_carrier = data.carrier
+            claim.return_tracking_number = data.tracking_number
+            claim.return_label_url = str(data.label_url) if data.label_url else ""
+            if data.received and claim.received_at is None:
+                claim.received_at = utcnow()
+            elif not data.received:
+                claim.received_at = None
+            audit.record(uow, actor_id, "return.parcel_set", "return_request", claim.id)
+
+    def category_return_policies(self) -> list[dict[str, object]]:
+        with self._uow() as uow:
+            return [
+                {"category_id": p.category_id, **(policy_view(p) or {})}
+                for p in uow.list_all(CategoryReturnPolicy)
+            ]
+
+    def set_category_return_policy(
+        self, category_id: int, data: CategoryReturnPolicyInput | None, actor_id: int
+    ) -> None:
+        """None removes the category's own terms: it inherits those above it again."""
+
+        with self._uow() as uow:
+            if uow.get(Category, category_id) is None:
+                raise NotFoundError("Category", str(category_id))
+            rows = uow.find(CategoryReturnPolicy, category_id=category_id)
+            if data is None:
+                for row in rows:
+                    uow.delete(row)
+            else:
+                policy = rows[0] if rows else CategoryReturnPolicy(category_id=category_id)
+                for name, value in data.model_dump().items():
+                    setattr(policy, name, value)
+                if not rows:
+                    uow.add(policy)
+            audit.record(uow, actor_id, "category.return_policy_set", "category", category_id)
+
+    @staticmethod
+    def _check_exchange(
+        uow: UnitOfWork,
+        bought: ProductVariant | None,
+        wanted_id: int,
+        policy: CategoryReturnPolicy | None,
+    ) -> None:
+        wanted = uow.get(ProductVariant, wanted_id)
+        if policy is not None and not policy.exchange_allowed:
+            raise ApplicationError(
+                "exchange_not_offered", "This category is not exchanged.", status_code=409
+            )
+        if (
+            bought is None
+            or wanted is None
+            or wanted.product_id != bought.product_id
+            or wanted.id == bought.id
+            or not wanted.is_active
+        ):
+            raise ApplicationError(
+                "invalid_exchange",
+                "Choose another size or colour of the same product.",
+                status_code=422,
+            )
+
+    def _delivered_at(self, uow: UnitOfWork, item_id: int) -> datetime | None:
+        part = self._part(uow, item_id)
+        delivered = [s.delivered_at for s in part.shipments if s.delivered_at] if part else []
+        return max(delivered, default=None)
+
+    def _options(self, uow: UnitOfWork, item: OrderItem) -> list[dict[str, object]]:
+        """The other sizes and colours of the product, when its category exchanges them."""
+
+        bought = uow.get(ProductVariant, item.variant_id) if item.variant_id else None
+        if bought is None or item.bundle_plan_id is not None:
+            return []
+        policy = self._shop_policy(uow, item)
+        if policy is not None and (not policy.exchange_allowed or policy.final_sale):
+            return []
+        return [
+            {"id": v.id, "name": v.name}
+            for v in bought.product.variants
+            if v.is_active and v.id != bought.id
+        ]
+
+    @staticmethod
+    def _shop_policy(uow: UnitOfWork, item: OrderItem | None) -> CategoryReturnPolicy | None:
+        variant = uow.get(ProductVariant, item.variant_id) if item and item.variant_id else None
+        return policy_for(uow, variant.product.category_id if variant else None)
+
+    @staticmethod
+    def _return_view(uow: UnitOfWork, claim: ReturnRequest) -> dict[str, object]:
+        wanted = (
+            uow.get(ProductVariant, claim.exchange_variant_id)
+            if claim.exchange_variant_id
+            else None
+        )
+        return {
+            "resolution": claim.resolution.value if claim.resolution else None,
+            "exchange_for": wanted.name if wanted else None,
+            "carrier": claim.return_carrier,
+            "tracking_number": claim.return_tracking_number,
+            "label_url": claim.return_label_url or None,
+            "received_at": claim.received_at.isoformat() if claim.received_at else None,
+        }
 
     def _in_time(self, uow: UnitOfWork, item_id: int, reason: ReturnReason) -> bool | None:
         part = self._part(uow, item_id)

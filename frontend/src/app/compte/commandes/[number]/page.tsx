@@ -39,6 +39,15 @@ interface CustomerOrder {
     quantity: number;
     unit_price: string;
     return_status: string | null;
+    return: {
+      resolution: string | null;
+      exchange_for: string | null;
+      carrier: string;
+      tracking_number: string;
+      label_url: string | null;
+      received_at: string | null;
+    } | null;
+    exchange_options: { id: number; name: string }[];
   }[];
   shipments: {
     carrier: string;
@@ -61,6 +70,11 @@ const RETURN: Record<string, string> = {
   REQUESTED: "Retour demandé",
   APPROVED: "Retour accepté",
   REJECTED: "Retour refusé",
+};
+const RESOLUTION: Record<string, string> = {
+  REFUND: "remboursement",
+  REPLACEMENT: "remplacement",
+  EXCHANGE: "échange",
 };
 
 export default async function OrderPage({
@@ -165,7 +179,30 @@ export default async function OrderPage({
               {item.bundle_id && " (part du prix de l’ensemble)"}
             </p>
             {item.return_status ? (
-              <p className="badge mt-2">{RETURN[item.return_status]}</p>
+              <div className="mt-2 space-y-1">
+                <p className="badge">
+                  {RETURN[item.return_status]}
+                  {item.return?.resolution && ` : ${RESOLUTION[item.return.resolution]}`}
+                </p>
+                {item.return?.exchange_for && (
+                  <p>Taille ou couleur demandée en échange : {item.return.exchange_for}</p>
+                )}
+                {item.return?.label_url && (
+                  <p>
+                    <a href={item.return.label_url} className="lien" target="_blank" rel="noreferrer">
+                      Étiquette de retour
+                    </a>
+                  </p>
+                )}
+                {item.return?.tracking_number && (
+                  <p className="break-all text-muted">
+                    Colis retour : {item.return.carrier} {item.return.tracking_number}
+                  </p>
+                )}
+                {item.return?.received_at && (
+                  <p className="text-muted">Reçu le {formatDay(item.return.received_at)}</p>
+                )}
+              </div>
             ) : (
               <details className="mt-2">
                 <summary className="lien cursor-pointer">Signaler un problème</summary>
@@ -191,6 +228,23 @@ export default async function OrderPage({
                       <option value="DEFECTIVE_PACKAGING">Emballage défectueux</option>
                     </select>
                   </label>
+                  {item.exchange_options.length > 0 && (
+                    <label className="block font-semibold">
+                      Échanger contre (taille ou couleur)
+                      <select name="exchange_variant_id" className="input mt-1">
+                        <option value="">Pas d’échange</option>
+                        {item.exchange_options.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.name}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="mt-1 block text-xs font-normal text-muted">
+                        L’échange dépend du stock du fournisseur ; à défaut, nous vous
+                        proposerons un remboursement.
+                      </span>
+                    </label>
+                  )}
                   <label className="block font-semibold">
                     État de l’emballage (maquillage, parfum)
                     <select name="package_state" className="input mt-1">

@@ -42,6 +42,15 @@ export interface Product {
   fragrance: Fragrance | null;
   fashion: Fashion | null;
   size_guide: SizeGuide | null;
+  return_policy: ReturnTerms | null;
+}
+
+/** The shop's commercial return terms for the product's category. */
+export interface ReturnTerms {
+  return_days: number | null;
+  exchange_allowed: boolean;
+  final_sale: boolean;
+  conditions: string;
 }
 
 export interface ProductPage {

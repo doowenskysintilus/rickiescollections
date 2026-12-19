@@ -15,6 +15,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       href: "/admin/guides-tailles",
       label: "Guides des tailles",
     },
+    me.permissions.includes("catalog.write") && {
+      href: "/admin/conditions-retour",
+      label: "Conditions de retour",
+    },
     me.permissions.includes("catalog.write") && { href: "/admin/avis", label: "Avis" },
     me.permissions.includes("catalog.write") && { href: "/admin/ensembles", label: "Ensembles" },
     me.permissions.includes("catalog.write") && {

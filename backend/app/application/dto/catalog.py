@@ -368,6 +368,9 @@ class PriceQuoteInput(Input):
     personalization: Amount = Decimal("0.00")
     packaging: Amount = Decimal("0.00")
     operating_costs: Amount = Decimal("0.00")
+    advertising: Amount = Decimal("0.00")  # ad spend per sale
+    import_fees: Amount = Decimal("0.00")  # broker or import fees per article
+    duty_rate: Decimal = Field(default=Decimal("0"), ge=0, lt=1)  # customs duty, when it applies
     with_commission: bool = False  # a sale through a seller's link
     supplier_currency: SupplierCurrency
     selling_currency: Currency

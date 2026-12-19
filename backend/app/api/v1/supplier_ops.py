@@ -8,6 +8,7 @@ from werkzeug.exceptions import BadRequest
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.suppliers import (
     CatalogImport,
+    CategoryReturnPolicyInput,
     CosmeticDocumentInput,
     CosmeticProfileInput,
     ManualProducts,
@@ -17,6 +18,7 @@ from app.application.dto.suppliers import (
     QualityDocumentInput,
     QualityReview,
     ReturnInput,
+    ReturnParcelInput,
     ReturnPolicyInput,
     ReturnReview,
     ShippingQuoteQuery,
@@ -292,6 +294,37 @@ def list_returns() -> ResponseReturnValue:
 @require_permission("orders.manage")
 def review_return(return_id: int) -> ResponseReturnValue:
     container().order_service.review_return(return_id, body(ReturnReview), current_user_id())
+    return "", 204
+
+
+@supplier_ops_blueprint.put("/admin/returns/<int:return_id>/parcel")
+@require_permission("orders.manage")
+def set_return_parcel(return_id: int) -> ResponseReturnValue:
+    container().order_service.set_return_parcel(
+        return_id, body(ReturnParcelInput), current_user_id()
+    )
+    return "", 204
+
+
+@supplier_ops_blueprint.get("/admin/return-policies")
+@require_permission("catalog.write")
+def category_return_policies() -> ResponseReturnValue:
+    return {"items": container().order_service.category_return_policies()}
+
+
+@supplier_ops_blueprint.put("/admin/categories/<int:category_id>/return-policy")
+@require_permission("catalog.write")
+def set_category_return_policy(category_id: int) -> ResponseReturnValue:
+    container().order_service.set_category_return_policy(
+        category_id, body(CategoryReturnPolicyInput), current_user_id()
+    )
+    return "", 204
+
+
+@supplier_ops_blueprint.delete("/admin/categories/<int:category_id>/return-policy")
+@require_permission("catalog.write")
+def delete_category_return_policy(category_id: int) -> ResponseReturnValue:
+    container().order_service.set_category_return_policy(category_id, None, current_user_id())
     return "", 204
 
 

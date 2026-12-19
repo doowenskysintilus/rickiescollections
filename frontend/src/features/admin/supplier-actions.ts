@@ -303,6 +303,20 @@ export async function reviewReturn(form: FormData) {
   back("/admin/commandes", result);
 }
 
+export async function setReturnParcel(form: FormData) {
+  const label = text(form, "label_url");
+  const result = await api(`/admin/returns/${id(form, "return_id")}/parcel`, {
+    method: "PUT",
+    body: {
+      carrier: text(form, "carrier"),
+      tracking_number: text(form, "tracking_number"),
+      label_url: label || null,
+      received: form.get("received") === "on",
+    },
+  });
+  back("/admin/commandes", result);
+}
+
 export async function refundReturn(form: FormData) {
   const result = await api(`/admin/returns/${id(form, "return_id")}/refund`, { method: "POST" });
   back("/admin/commandes", result);
@@ -317,6 +331,7 @@ export async function requestReturn(form: FormData) {
       reason: text(form, "reason"),
       description: text(form, "description"),
       package_state: text(form, "package_state") || null,
+      exchange_variant_id: Number(form.get("exchange_variant_id")) || null,
     },
   });
   back(`/compte/commandes/${encodeURIComponent(text(form, "number"))}`, result);

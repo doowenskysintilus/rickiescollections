@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.34.0
+
+- Mode, phase 8 : retours et rentabilité.
+  - Conditions de retour par catégorie (délai, échange, vente finale, texte au client), héritées de
+    la catégorie au-dessus, affichées sur la fiche produit. Elles refusent seulement les demandes de
+    taille, de couleur ou de changement d'avis : un défaut reste toujours pris en charge.
+  - Échange : le client choisit une autre taille ou couleur du même article ; l'équipe accepte avec
+    « échange » et le commande à la main.
+  - Colis retour : transporteur, suivi, étiquette quand le fournisseur en donne une, date de
+    réception ; le client les voit sur sa commande.
+  - Calculateur de prix : douane, frais d'importation et publicité par vente.
+  - Migration 0019 : `category_return_policies`, colonnes du colis retour et de l'échange sur
+    `return_requests`, valeur `EXCHANGE` de la résolution.
+
 ## 0.33.2
 
 - Administration allégée, écran par écran :

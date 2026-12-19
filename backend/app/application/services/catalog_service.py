@@ -20,6 +20,7 @@ from app.application.services.publication_service import (
     violations_for,
     withdraw_non_compliant,
 )
+from app.application.services.return_policy import policy_for, policy_view
 from app.application.services.shipping_compliance import destinations
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.scent import likeness
@@ -373,6 +374,7 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
         "fragrance": _fragrance(product),
         "fashion": _fashion(product),
         "size_guide": _size_guide(uow, product),
+        "return_policy": policy_view(policy_for(uow, product.category_id)),
     }
 
 

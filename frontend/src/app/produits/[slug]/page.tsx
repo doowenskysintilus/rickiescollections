@@ -110,6 +110,17 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
           {product.size_guide && (
             <SizeGuideTable guide={product.size_guide} brand={product.brand.name} />
           )}
+          {product.return_policy && (
+            <p className="mt-4 max-w-prose text-sm text-muted">
+              <span className="font-semibold text-ink">Retours : </span>
+              {product.return_policy.final_sale
+                ? "vente finale, article repris seulement s’il est défectueux ou si ce n’est pas le bon."
+                : product.return_policy.return_days === null
+                  ? "repris s’il est défectueux ou si ce n’est pas le bon."
+                  : `${product.return_policy.return_days} jours après la livraison${product.return_policy.exchange_allowed ? ", échange de taille ou de couleur possible" : ""}.`}
+              {product.return_policy.conditions && ` ${product.return_policy.conditions}.`}
+            </p>
+          )}
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
             <h2 className="titre-section">Options</h2>

@@ -253,8 +253,25 @@ class ReturnInput(Input):
     description: str = Field(default="", max_length=1000)
     evidence_urls: list[HttpUrl] = Field(default_factory=list, max_length=8)
     package_state: PackageState | None = None  # cosmetics: unopened, opened, seal broken
+    exchange_variant_id: int | None = None  # fashion: the size or colour wanted instead
 
 
 class ReturnReview(Input):
     status: ReturnStatus
     resolution: ReturnResolution | None = None
+
+
+class ReturnParcelInput(Input):
+    """The parcel coming back to the supplier. Each field replaces the recorded one."""
+
+    carrier: str = Field(default="", max_length=100)
+    tracking_number: str = Field(default="", max_length=100)
+    label_url: HttpUrl | None = None  # only when the supplier or the carrier gives one
+    received: bool = False
+
+
+class CategoryReturnPolicyInput(Input):
+    return_days: int | None = Field(default=None, ge=0, le=365)
+    exchange_allowed: bool = True
+    final_sale: bool = False
+    conditions: str = Field(default="", max_length=500)

@@ -113,8 +113,27 @@ import, and editing existing products, brands and categories.
 | `POST /admin/supplier-products/{id}/documents`, `PUT .../verification` | quality.verify |
 | `GET /admin/supplier-orders`; `POST /admin/orders/{id}/dispatch` | orders.manage |
 | `POST /admin/supplier-orders/{id}/retry, reconcile, submission, tracking, cancel` | orders.manage |
-| `GET /admin/returns`; `PATCH /admin/returns/{id}` | orders.manage |
+| `GET /admin/returns`; `PATCH /admin/returns/{id}`; `PUT /admin/returns/{id}/parcel` | orders.manage |
+| `GET /admin/return-policies`; `PUT`, `DELETE /admin/categories/{id}/return-policy` | catalog.write |
 | `GET /account/orders/{number}`; `POST /account/orders/{number}/returns` | signed-in owner |
+
+Returns. `POST .../returns` takes `exchange_variant_id` (optional): another active size or colour of
+the same product (422 `invalid_exchange` otherwise, 409 `exchange_not_offered` when the category does
+not exchange). The shop's return terms of the item's category (or the closest category above) refuse
+a size, colour or change-of-mind request with 409 `final_sale`, `no_return_for_reason` or
+`return_window_over`; a fault (defect, damage, wrong item, loss) is never refused by them. Each item
+of `GET /account/orders/{number}` has `exchange_options` and `return` (`resolution`, `exchange_for`,
+`carrier`, `tracking_number`, `label_url`, `received_at`). `PATCH /admin/returns/{id}` accepts the
+resolution `EXCHANGE` only when the customer asked for a size or colour; the exchange is ordered by
+hand. `PUT .../parcel` (`carrier`, `tracking_number`, `label_url` (http or https), `received`) is
+refused with 409 `not_approved` before the return is accepted. Return terms: `return_days` (0 to 365,
+null: no return for those reasons), `exchange_allowed`, `final_sale`, `conditions`; product pages
+show them as `return_policy`.
+
+`POST /admin/pricing/quote` also takes `duty_rate` (0 to below 1, applied to the goods and shipping),
+`import_fees` and `advertising` (per article, selling currency), and answers `customs` and
+`advertising`. Customs count in the landed cost, so in the gross margin; advertising is a variable cost
+taken before the contribution margin.
 
 The price file is CSV or JSON, 5 MB and 20,000 rows at most. The answer is 200 with `items`, `created`,
 `offers_updated` and `withdrawn_product_ids`, or with `error_count` and `errors` (`line, code, value`, the

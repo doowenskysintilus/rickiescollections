@@ -16,7 +16,7 @@ from app.application.services.price_view import (
 from app.application.services.seller_service import commission_rate
 from app.core.exceptions.errors import NotFoundError
 from app.domain.exceptions.domain_error import DomainError
-from app.domain.services.pricing import CostInputs, analyze, minimum_selling_price
+from app.domain.services.pricing import CENT, CostInputs, analyze, minimum_selling_price
 from app.infrastructure.persistence.models.catalog import Category, Product, ProductVariant
 from app.infrastructure.persistence.models.commerce import ExchangeRate
 from app.infrastructure.persistence.models.suppliers import SupplierOffer
@@ -87,8 +87,12 @@ class PricingService:
             commission_rate=commission,
             extra_costs=data.personalization + data.packaging,
             operating_costs=data.operating_costs,
+            duty_rate=data.duty_rate,
+            import_fees=data.import_fees,
+            advertising=data.advertising,
         )
         recommended = minimum_selling_price(inputs, target)
+        customs = inputs.landed_cost - (data.supplier_cost + data.supplier_shipping) * fx_rate
         price = recommended if data.list_price is None else data.list_price
         return {
             "currency": data.selling_currency,
@@ -99,6 +103,8 @@ class PricingService:
             "analyzed_price": str(price),
             "extra_costs": str(inputs.extra_costs),
             "operating_costs": str(inputs.operating_costs),
+            "advertising": str(inputs.advertising),
+            "customs": str(customs.quantize(CENT)),
             "analysis": {k: str(v) for k, v in asdict(analyze(price, inputs)).items()},
         }
 
