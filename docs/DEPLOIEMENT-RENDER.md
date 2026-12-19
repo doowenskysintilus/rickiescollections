@@ -61,6 +61,13 @@ Les adresses `/media/…` du site continuent de fonctionner : l'API redirige ver
    - `CORS_ORIGINS` : la même adresse (sans `/` final).
    - `TRUSTED_HOSTS` : le nom d'hôte de l'API, par exemple `rickie-api.onrender.com`.
    - `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` : plus tard, voir [PAIEMENT.md](PAIEMENT.md).
+   - Courriels aux clients (colis expédié, colis livré) : `SMTP_HOST`, `SMTP_USERNAME`,
+     `SMTP_PASSWORD` et `MAIL_FROM` (l'adresse d'envoi, sur un domaine vérifié chez le service).
+     Tout service SMTP convient (Resend, Brevo, SendGrid, Mailgun…). Le plan gratuit de Render peut
+     bloquer les ports 25, 465 et 587 : gardez `SMTP_PORT=2587` (Resend) ou mettez `2525`
+     (SendGrid, Mailgun), selon ce que le service accepte. Sans `SMTP_HOST`, aucun courriel ne part
+     et les messages attendent dans la base. Une fois le service configuré, ils partent à la
+     prochaine synchronisation du suivi (toutes les 30 minutes), sauf ceux de plus de 7 jours.
 3. `SECRET_KEY`, `JWT_SECRET_KEY` et `CRON_TOKEN` sont générés par Render. Lisez `CRON_TOKEN` dans le
    tableau de bord, il sert à l'étape 5.
 4. Vérifiez : `https://VOTRE-API.onrender.com/api/v1/health/live` répond.

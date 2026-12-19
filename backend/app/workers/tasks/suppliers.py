@@ -51,6 +51,8 @@ def dispatch_paid_orders() -> list[int]:
 def sync_tracking() -> int:
     container = build_container(get_settings())
     try:
-        return container.fulfillment_service.sync_tracking()
+        updated = container.fulfillment_service.sync_tracking()
+        container.notification_service.send_pending()  # parcel e-mails
+        return updated
     finally:
         container.database.dispose()

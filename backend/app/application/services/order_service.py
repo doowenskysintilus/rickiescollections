@@ -93,6 +93,10 @@ class OrderService:
                         "tracking_url": s.tracking_url,
                         "status": s.status.value,
                         "item_ids": [i.order_item_id for i in part.items],
+                        "events": [
+                            {"status": e.status.value, "at": e.occurred_at.isoformat()}
+                            for e in s.events
+                        ],
                     }
                     for part in parts
                     for s in part.shipments

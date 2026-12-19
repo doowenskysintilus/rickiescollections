@@ -18,6 +18,7 @@ from app.application.services.fulfillment_service import FulfillmentService
 from app.application.services.health_service import HealthService
 from app.application.services.link_import_service import LinkImportService
 from app.application.services.media_service import MediaService
+from app.application.services.notification_service import NotificationService
 from app.application.services.order_service import OrderService
 from app.application.services.photo_search_service import PhotoSearchService
 from app.application.services.pricing_service import FeeSchedule, PricingService
@@ -37,6 +38,7 @@ from app.core.config.settings import Settings
 from app.core.database.database import Database
 from app.domain.value_objects.statuses import QualityDocumentKind
 from app.infrastructure.health.probes import DatabaseReadinessProbe, RedisReadinessProbe
+from app.infrastructure.mail.smtp import smtp_sender
 from app.infrastructure.payments.stripe_gateway import StripeGateway
 from app.infrastructure.rates.bank_of_canada import read_rates
 from app.infrastructure.repositories.sqlalchemy_repositories import unit_of_work_factory
@@ -78,6 +80,7 @@ class Container:
     favorite_service: FavoriteService
     review_service: ReviewService
     rate_service: RateService
+    notification_service: NotificationService
 
 
 def build_media_store(settings: Settings) -> MediaStore:
@@ -163,4 +166,5 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         rate_service=RateService(
             uow, read_rates if settings.exchange_rate_source == "bank_of_canada" else None
         ),
+        notification_service=NotificationService(uow, smtp_sender(settings), settings.site_url),
     )

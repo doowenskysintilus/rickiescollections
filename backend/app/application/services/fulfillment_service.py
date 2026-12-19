@@ -23,6 +23,7 @@ from app.application.interfaces.supplier_adapter import (
 )
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.notification_service import DELIVERED, SHIPPED, notify_parcel
 from app.application.services.shipping_compliance import carrier_problem
 from app.application.services.supplier_access import SupplierAccess
 from app.core.exceptions.errors import ApplicationError, NotFoundError
@@ -41,6 +42,7 @@ from app.infrastructure.persistence.models.fulfillment import (
     SupplierOrderItem,
     TrackingEvent,
 )
+from app.infrastructure.persistence.models.identity import Customer
 from app.infrastructure.persistence.models.payments import Payment
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierOffer
 
@@ -335,8 +337,10 @@ class FulfillmentService:
 
     def _apply(self, uow: UnitOfWork, supplier_order: SupplierOrder, state: OrderState) -> None:
         known = {s.tracking_number: s for s in supplier_order.shipments}
+        news: list[tuple[Shipment, str]] = []
         for parcel in state.parcels:
             shipment = known.get(parcel.tracking_number)
+            before = shipment.status if shipment else None
             changed = shipment is None or shipment.status is not parcel.status
             if shipment is None:
                 shipment = known[parcel.tracking_number] = Shipment(
@@ -362,6 +366,12 @@ class FulfillmentService:
             shipment.delivered_at = shipment.delivered_at or parcel.delivered_at
             if changed:
                 shipment.events.append(TrackingEvent(status=parcel.status, occurred_at=utcnow()))
+            if parcel.status is ShipmentStatus.DELIVERED and before is not ShipmentStatus.DELIVERED:
+                news.append((shipment, DELIVERED))
+            elif before is None:
+                news.append((shipment, SHIPPED))
+        if news:
+            self._notify(uow, supplier_order, news)
         if state.cancelled:
             supplier_order.status = Status.CANCELLED
             supplier_order.last_error = (
@@ -401,6 +411,30 @@ class FulfillmentService:
             order.status = OrderStatus.PARTIALLY_SHIPPED
         else:
             order.status = OrderStatus.PROCESSING
+
+    def _notify(
+        self, uow: UnitOfWork, supplier_order: SupplierOrder, news: list[tuple[Shipment, str]]
+    ) -> None:
+        """Queues the customer's e-mails in this transaction; they leave with send_pending."""
+
+        uow.flush()  # the shipment ids make each e-mail unique
+        order = self._order(uow, supplier_order.order_id)
+        customer = uow.get(Customer, order.customer_id)
+        if customer is None:
+            return
+        for shipment, kind in news:
+            notify_parcel(
+                uow,
+                customer.user_id,
+                kind,
+                {
+                    "shipment_id": str(shipment.id),
+                    "order_number": order.number,
+                    "carrier": shipment.carrier,
+                    "tracking_number": shipment.tracking_number,
+                    "tracking_url": shipment.tracking_url,
+                },
+            )
 
     # -- reads ---------------------------------------------------------------------
 

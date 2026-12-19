@@ -35,10 +35,18 @@ def _sync_catalogs(services: Container) -> int:
     return done
 
 
+def _sync_tracking(services: Container) -> int:
+    """Also sends the parcel e-mails, including those queued by a tracking number typed in."""
+
+    updated = services.fulfillment_service.sync_tracking()
+    services.notification_service.send_pending()
+    return updated
+
+
 JOBS: dict[str, Callable[[Container], object]] = {
     "release-abandoned": lambda c: c.checkout_service.sweep(),
     "dispatch-paid-orders": lambda c: c.fulfillment_service.dispatch_paid(),
-    "sync-tracking": lambda c: c.fulfillment_service.sync_tracking(),
+    "sync-tracking": _sync_tracking,
     "revalidate-publications": lambda c: c.catalog_service.revalidate_published(),
     "sync-catalogs": _sync_catalogs,
     "refresh-rates": lambda c: c.rate_service.refresh(),

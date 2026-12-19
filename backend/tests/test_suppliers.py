@@ -16,6 +16,7 @@ from app.application.interfaces.supplier_adapter import (
     SupplierUnavailable,
     UnsupportedOperation,
 )
+from app.application.services.notification_service import NotificationService
 from app.cli import seed_jewelry
 from app.domain.value_objects.statuses import OrderStatus, PaymentStatus, SupplierOrderStatus
 from app.infrastructure.persistence.columns import utcnow
@@ -434,6 +435,20 @@ def test_multi_supplier_order_tracking_and_return(jewelry, mynsu):
     jewelry.call("POST", f"{path}/tracking", {"carrier": "DHL", "tracking_number": "TRK2"}, 204)
     view = jewelry.client.get("/api/v1/account/orders/RC-1", headers=customer).json
     assert view["status"] == "SHIPPED" and len(view["shipments"]) == 2
+    assert all(s["events"] for s in view["shipments"])
+
+    def down(*_: str) -> None:
+        raise OSError("mail server down")
+
+    assert NotificationService(service._uow, down, "https://shop.test").send_pending() == 0
+    sent: list[tuple[str, ...]] = []
+    mail = NotificationService(service._uow, lambda *m: sent.append(m), "https://shop.test")
+    assert mail.send_pending() == 2  # still waiting after the failure
+    assert mail.send_pending() == 0  # never twice
+    (to1, delivered, body1), (to2, shipped, body2) = sent
+    assert to1 == to2 == "rc-1@example.com"
+    assert "livré" in delivered and "https://track.test/1" in body1
+    assert "en route" in shipped and "TRK2" in body2 and "/compte/commandes/RC-1" in body2
 
     claim = {"order_item_id": view["items"][0]["id"], "reason": "DEFECT"}
     url = "/api/v1/account/orders/RC-1/returns"

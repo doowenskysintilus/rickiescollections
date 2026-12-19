@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0
+
+- Courriel au client quand un colis part et quand il est livré, une seule fois par colis. Envoi
+  par SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`) avec la
+  synchronisation du suivi ; sans configuration, les messages attendent dans la table
+  `notifications`, et ceux de plus de 7 jours ne partent plus.
+- Historique de chaque colis dans *Mon compte > Commandes*.
+
 ## 0.21.0
 
 - Parfums, huitième étape (qualité). Les dix scénarios de commande de la spécification sont des tests

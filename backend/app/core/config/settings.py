@@ -85,6 +85,14 @@ class Settings(BaseSettings):
     r2_secret_access_key: SecretStr = SecretStr("")
     r2_public_url: str = ""
 
+    # Customer e-mails (parcel shipped, delivered) through any SMTP service: Brevo, SendGrid,
+    # Resend, Mailgun... Without SMTP_HOST nothing is sent and the e-mails wait in the database.
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    mail_from: str = ""
+
     # Scheduled jobs called over HTTPS by an outside timer (see docs/DEPLOIEMENT-RENDER.md).
     # Empty disables the endpoint.
     cron_token: SecretStr = SecretStr("")
@@ -132,6 +140,8 @@ class Settings(BaseSettings):
                 raise ValueError("R2_PUBLIC_URL must start with https://")
         if self.cron_token.get_secret_value() and len(self.cron_token.get_secret_value()) < 32:
             raise ValueError("CRON_TOKEN must contain at least 32 characters")
+        if self.smtp_host and "@" not in self.mail_from:
+            raise ValueError("SMTP_HOST needs MAIL_FROM, the sender address")
         key = self.stripe_secret_key.get_secret_value()
         if self.app_env != "production" and key.startswith(("sk_live_", "rk_live_")):
             raise ValueError("use a Stripe test key (sk_test_...) outside production")

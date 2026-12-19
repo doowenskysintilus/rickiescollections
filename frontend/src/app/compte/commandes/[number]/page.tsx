@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requestReturn } from "@/features/admin/supplier-actions";
-import { formatMoney } from "@/lib/format";
+import { formatDay, formatMoney } from "@/lib/format";
 import { ORDER_STATUS } from "@/lib/order-status";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
@@ -45,6 +45,7 @@ interface CustomerOrder {
     tracking_url: string | null;
     status: string;
     item_ids: number[];
+    events: { status: string; at: string }[];
   }[];
 }
 
@@ -132,6 +133,19 @@ export default async function OrderPage({
               )}
             </p>
             <p className="mt-1 text-muted">{s.item_ids.map(title).join(", ")}</p>
+            {s.events.length > 1 && (
+              <ol
+                className="mt-3 space-y-1 border-l-2 border-line pl-4"
+                aria-label="Historique du colis"
+              >
+                {s.events.map((e) => (
+                  <li key={`${e.status}-${e.at}`}>
+                    <span className="text-muted">{formatDay(e.at)}</span> ·{" "}
+                    {PARCEL[e.status] ?? e.status}
+                  </li>
+                ))}
+              </ol>
+            )}
           </li>
         ))}
       </ul>
@@ -164,7 +178,9 @@ export default async function OrderPage({
                       <option value="LOST">Colis jamais reçu</option>
                       <option value="CHANGE_OF_MIND">J’ai changé d’avis</option>
                       <option value="WRONG_SHADE">Mauvaise teinte (maquillage)</option>
-                      <option value="ADVERSE_REACTION">Réaction cutanée (maquillage, parfum)</option>
+                      <option value="ADVERSE_REACTION">
+                        Réaction cutanée (maquillage, parfum)
+                      </option>
                       <option value="EXPIRED">Produit périmé</option>
                       <option value="DEFECTIVE_PACKAGING">Emballage défectueux</option>
                     </select>
