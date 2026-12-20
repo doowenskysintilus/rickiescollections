@@ -11,7 +11,7 @@ export interface PhotoResult {
 }
 
 /** The photo only passes through: nothing is stored. */
-export async function searchByPhoto(_: PhotoResult, form: FormData): Promise<PhotoResult> {
+export async function searchByPhoto(form: FormData): Promise<PhotoResult> {
   const currency = toCurrency(String(form.get("currency")));
   const body = new FormData();
   body.set("photo", form.get("photo") ?? "");

@@ -426,6 +426,7 @@
   }
   .recherche {
     margin-top: 5.5rem; /* under the menu, clear of the phone keyboard */
+    max-height: calc(100dvh - 6.5rem);
     width: min(34rem, calc(100vw - 2rem));
   }
   .modale[open] {
@@ -556,7 +557,7 @@ html:not([data-defile]) body:has(.bandeau):not(:has(.admin)) .entete {
   border-color: transparent;
   backdrop-filter: none;
   :is(a, button):not(dialog *),
-  a span:not(.badge),
+  a span:not(.badge, dialog *),
   :is(a, button) svg:not(dialog *) {
     color: white !important; /* the icons would inherit the !text-ink utility */
   }
@@ -564,10 +565,10 @@ html:not([data-defile]) body:has(.bandeau):not(:has(.admin)) .entete {
   nav li[aria-hidden] {
     background: rgb(255 255 255 / 0.18);
   }
-  .btn-ghost:hover:not(:disabled) {
+  .btn-ghost:hover:not(:disabled, dialog *) {
     background: rgb(255 255 255 / 0.12);
   }
-  .badge-neutre {
+  .badge-neutre:not(dialog *) {
     background: rgb(255 255 255 / 0.16);
     color: white;
     box-shadow: none;

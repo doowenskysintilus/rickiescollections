@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.2
+
+- Recherche par photo ou code-barres sans changer de page : caméra et import d'image dans le champ
+  de recherche de la boutique et du menu, résultats au même endroit. `/recherche-photo` renvoie
+  vers la boutique.
+
 ## 0.36.1
 
 - Boutique : les articles se mettent à jour dès qu'on tape ou qu'on choisit un filtre, sans bouton.

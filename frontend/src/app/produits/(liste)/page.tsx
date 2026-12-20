@@ -4,12 +4,13 @@ import Link from "next/link";
 import { BundleCard } from "@/components/bundles/bundle-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { FilterPanel } from "@/components/catalog/filter-panel";
+import { PhotoButtons, PhotoResults, PhotoSearch } from "@/components/catalog/photo-search";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { SortSelect } from "@/components/catalog/sort-select";
 import { TEXTURES } from "@/components/catalog/strand";
 import { Reveal } from "@/components/motion/reveal";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CameraIcon, CloseIcon, SearchIcon } from "@/components/ui/icons";
+import { CloseIcon, SearchIcon } from "@/components/ui/icons";
 import { LiveForm } from "@/components/ui/live-form";
 import { Pagination } from "@/components/ui/pagination";
 import { categoryPath } from "@/lib/categories";
@@ -141,7 +142,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   };
 
   return (
-    <>
+    <PhotoSearch currency={currency} query={JSON.stringify(params)}>
       <PageHeader
         title={
           params.on_sale === "true"
@@ -160,18 +161,21 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         <label htmlFor="filtre-q" className="sr-only">
           Rechercher
         </label>
-        <input
-          id="filtre-q"
-          form={FORM}
-          name="q"
-          type="search"
-          maxLength={100}
-          autoComplete="off"
-          enterKeyHint="search"
-          defaultValue={params.q}
-          placeholder="Produit, marque, couleur…"
-          className="input min-w-0 flex-1"
-        />
+        <div className="relative min-w-0 flex-1">
+          <input
+            id="filtre-q"
+            form={FORM}
+            name="q"
+            type="search"
+            maxLength={100}
+            autoComplete="off"
+            enterKeyHint="search"
+            defaultValue={params.q}
+            placeholder="Produit, marque, couleur…"
+            className="input !pr-24 text-ellipsis"
+          />
+          <PhotoButtons />
+        </div>
         <button
           type="submit"
           form={FORM}
@@ -181,14 +185,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           <SearchIcon />
           <span className="hidden sm:inline">Rechercher</span>
         </button>
-        <Link
-          href={`/recherche-photo?currency=${currency}`}
-          className="btn btn-secondary shrink-0 !px-4"
-          aria-label="Chercher avec une photo"
-        >
-          <CameraIcon />
-          <span className="hidden sm:inline">Photo</span>
-        </Link>
       </div>
 
       <div className="group grid items-start gap-6 lg:grid-cols-[16rem_1fr] lg:gap-8">
@@ -380,73 +376,75 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           aria-label="Résultats"
           className="min-w-0 transition-opacity group-has-[form[aria-busy=true]]:opacity-60"
         >
-          <p role="status" className="sr-only">
-            {total} {total > 1 ? "résultats" : "résultat"}
-          </p>
-          <div className="mb-5 flex justify-end">
-            <SortSelect form={FORM} value={sort} searching={Boolean(params.q)} />
-          </div>
-          {active.length > 0 && (
-            <ul className="mb-5 flex flex-wrap items-center gap-2" aria-label="Filtres actifs">
-              {active.map((key) => (
-                <li key={key}>
-                  <Link href={without(key)} className="btn btn-secondary btn-sm !rounded-full">
-                    <span className="max-w-48 truncate">{labelFor(key)}</span>
-                    <CloseIcon className="size-4" />
-                    <span className="sr-only">Retirer ce filtre</span>
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <Link
-                  href={kept ? `/produits?type=${kept}` : "/produits"}
-                  className="lien px-2 py-2 text-sm"
-                >
-                  Tout effacer
-                </Link>
-              </li>
-            </ul>
-          )}
-
-          {bundles.length > 0 && (
-            <section aria-labelledby="ensembles-trouves" className="mb-8">
-              <h2 id="ensembles-trouves" className="titre-section mb-4">
-                Ensembles
-              </h2>
-              <ul className="grid gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
-                {bundles.map((bundle) => (
-                  <li key={bundle.id}>
-                    <BundleCard bundle={bundle} currency={currency} />
+          <PhotoResults>
+            <p role="status" className="sr-only">
+              {total} {total > 1 ? "résultats" : "résultat"}
+            </p>
+            <div className="mb-5 flex justify-end">
+              <SortSelect form={FORM} value={sort} searching={Boolean(params.q)} />
+            </div>
+            {active.length > 0 && (
+              <ul className="mb-5 flex flex-wrap items-center gap-2" aria-label="Filtres actifs">
+                {active.map((key) => (
+                  <li key={key}>
+                    <Link href={without(key)} className="btn btn-secondary btn-sm !rounded-full">
+                      <span className="max-w-48 truncate">{labelFor(key)}</span>
+                      <CloseIcon className="size-4" />
+                      <span className="sr-only">Retirer ce filtre</span>
+                    </Link>
                   </li>
                 ))}
+                <li>
+                  <Link
+                    href={kept ? `/produits?type=${kept}` : "/produits"}
+                    className="lien px-2 py-2 text-sm"
+                  >
+                    Tout effacer
+                  </Link>
+                </li>
               </ul>
-              {items.length > 0 && <h2 className="titre-section mt-8">Articles</h2>}
-            </section>
-          )}
+            )}
 
-          {items.length === 0 && bundles.length > 0 ? null : items.length === 0 ? (
-            <EmptyState
-              title="Aucun produit ne correspond à ces filtres"
-              detail="Retirez un filtre ou élargissez votre recherche."
-            >
-              <Link href="/produits" className="btn btn-primary">
-                Voir tous les produits
-              </Link>
-            </EmptyState>
-          ) : (
-            // Keyed: cards still waiting to scroll in would stay hidden when the list shortens.
-            <Reveal
-              key={items.map((product) => product.id).join()}
-              className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3"
-            >
-              {items.map((product) => (
-                <ProductCard key={product.id} product={product} currency={currency} />
-              ))}
-            </Reveal>
-          )}
-          <Pagination path="/produits" params={params} total={total} pageSize={PAGE_SIZE} />
+            {bundles.length > 0 && (
+              <section aria-labelledby="ensembles-trouves" className="mb-8">
+                <h2 id="ensembles-trouves" className="titre-section mb-4">
+                  Ensembles
+                </h2>
+                <ul className="grid gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+                  {bundles.map((bundle) => (
+                    <li key={bundle.id}>
+                      <BundleCard bundle={bundle} currency={currency} />
+                    </li>
+                  ))}
+                </ul>
+                {items.length > 0 && <h2 className="titre-section mt-8">Articles</h2>}
+              </section>
+            )}
+
+            {items.length === 0 && bundles.length > 0 ? null : items.length === 0 ? (
+              <EmptyState
+                title="Aucun produit ne correspond à ces filtres"
+                detail="Retirez un filtre ou élargissez votre recherche."
+              >
+                <Link href="/produits" className="btn btn-primary">
+                  Voir tous les produits
+                </Link>
+              </EmptyState>
+            ) : (
+              // Keyed: cards still waiting to scroll in would stay hidden when the list shortens.
+              <Reveal
+                key={items.map((product) => product.id).join()}
+                className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3"
+              >
+                {items.map((product) => (
+                  <ProductCard key={product.id} product={product} currency={currency} />
+                ))}
+              </Reveal>
+            )}
+            <Pagination path="/produits" params={params} total={total} pageSize={PAGE_SIZE} />
+          </PhotoResults>
         </section>
       </div>
-    </>
+    </PhotoSearch>
   );
 }

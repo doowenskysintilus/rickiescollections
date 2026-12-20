@@ -78,7 +78,9 @@ export function CameraScanner({
     <>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-ghost size-11 !p-0"
+        aria-label="Scanner un article ou un code-barres avec la caméra"
+        title="Scanner avec la caméra"
         disabled={disabled}
         onClick={() => {
           setProblem("");
@@ -87,7 +89,6 @@ export function CameraScanner({
         }}
       >
         <ScanIcon />
-        Scanner avec la caméra
       </button>
       {open && (
         <dialog
