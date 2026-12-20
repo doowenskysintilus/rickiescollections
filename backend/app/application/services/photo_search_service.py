@@ -16,9 +16,9 @@ from app.infrastructure.vision.remote_image import fetch_image
 
 logger = logging.getLogger(__name__)
 
-# Measured on the demo catalog: a poor photo of a product scores 0.63 or more, pictures with
-# nothing in common 0.26 or less.
-MINIMUM_SIMILARITY = 0.30
+# Measured on the demo catalog: a photo of a product scores 0.56 or more (0.46 once, dark and
+# blurred), a phone 0.40 or less, 0.47 when held in front of a person (hair looks like wigs).
+MINIMUM_SIMILARITY = 0.50
 # Next to a clear match, distant look-alikes are only noise.
 SHARE_OF_BEST = 0.55
 MAX_RESULTS = 12

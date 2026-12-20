@@ -130,7 +130,7 @@ def by_photo(shop, content: bytes):
     )
 
 
-def test_a_photo_finds_the_product_that_looks_like_it(catalog, shop, app):
+def test_a_photo_finds_the_product_that_looks_like_it(catalog, shop, app, monkeypatch):
     for slug, kind in (("necklace", "ring"), ("wig-a", "hair")):
         added = shop.client.post(
             f"/api/v1/admin/products/{catalog[slug]}/media",
@@ -147,6 +147,12 @@ def test_a_photo_finds_the_product_that_looks_like_it(catalog, shop, app):
     shop.client.post(f"/api/v1/admin/products/{catalog['necklace']}/archive", headers=shop.headers)
     assert "Collier doré" not in by_photo(shop, picture("ring")).text
     assert by_photo(shop, b"\xff\xd8\xff\xe0" + b"0" * 64).status_code == 415
+
+    # A phone held in front of a person reached 0.47 with a wig: nothing must be suggested.
+    service = "app.application.services.photo_search_service.similarities"
+    for score, count in ((0.47, 0), (0.56, 1)):
+        monkeypatch.setattr(service, lambda _, stored, score=score: [score] * len(stored))
+        assert len(by_photo(shop, picture("ring")).json["items"]) == count
     assert by_photo(shop, b"<svg/>").status_code == 415
     assert shop.client.post("/api/v1/products/by-photo").status_code == 400
 

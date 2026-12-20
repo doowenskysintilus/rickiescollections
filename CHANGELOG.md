@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.4
+
+- Recherche par photo : un objet que la boutique ne vend pas (un téléphone, par exemple) ne propose
+  plus une perruque. Ressemblance minimale relevée de 0,30 à 0,50, mesurée sur de vraies photos.
+
 ## 0.36.3
 
 - Boutique : sur un écran peu haut, le filtre défile seul et reste accessible en entier ; le bouton
