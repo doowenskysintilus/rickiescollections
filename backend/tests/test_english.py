@@ -3,6 +3,7 @@
 import pytest
 
 from app.domain.services.english import option_en
+from app.domain.services.text_search import matches, terms
 
 
 @pytest.mark.parametrize(
@@ -94,3 +95,32 @@ def test_a_bundle_and_a_collection_need_both_languages(shop):
     assert refused.json["code"] == "english_missing"
     call(shop, "PUT", path, look | {"title_en": "Evening"})
     assert call(shop, "PUT", f"{path}/status", {"active": True}).status_code == 204
+
+
+def test_search_and_filters_answer_in_both_languages(shop):
+    product = shop.product(shop.brand())
+    shop.offer(product, shop.supplier())
+    assert shop.publish(product).status_code == 204
+    variant = f"/admin/variants/{shop.variant_id(product)}"
+    edit = {"name": "16 inch", "price": "199.00", "attributes": {"size": "Taille unique"}}
+
+    def found(query: str) -> bool:
+        return bool(call(shop, "GET", f"/products?{query}").json["total"])
+
+    assert call(shop, "PATCH", variant, edit | {"color": "Doré"}).status_code == 204
+    for word in ("doré", "dore", "Dorée", "gold", "GOLD"):
+        assert found(f"color={word}") and found(f"q={word}"), word
+    assert not found("color=silver") and not found("q=silver")
+    assert found("size=taille unique") and found("size=One size")
+    assert not found("size=M") and not found("size=taille")
+    assert found("color=gold&size=one size") and not found("color=gold&size=M")
+
+    # A translation typed by the team wins over the usual one.
+    texts = {"texts": {"16 inch": "16 inches", "straight": "straight", "Doré": "Champagne"}}
+    assert call(shop, "PUT", f"/admin/products/{product}/english", texts).status_code == 204
+    assert found("color=champagne") and not found("color=gold")
+
+
+def test_feminine_colours_find_the_masculine_one():
+    assert matches(terms("robes noires"), "Robe longue", "Noir")
+    assert not matches(terms("soie"), "Soin des cheveux")

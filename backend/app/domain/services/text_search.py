@@ -34,4 +34,5 @@ def _stem(word: str) -> str:
         return word
     if word[-1] in "sx":
         word = word[:-1]
-    return word[:-1] if word.endswith("ee") else word  # "dorée" also finds "doré"
+    # "dorée" also finds "doré", "noire" finds "noir"; "soie" must not find "soin".
+    return word[:-1] if len(word) > 4 and word[-1] == "e" else word

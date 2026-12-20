@@ -38,6 +38,7 @@ def test_perfumes_are_found_by_what_their_record_states(shop, app, approved):  #
     me = "parfum-de-test"
     assert found(shop, "family=WOODY") == [me] and found(shop, "family=FLORAL") == []
     assert found(shop, "note=cedre") == [me]  # accents and case do not matter
+    assert found(shop, "note=cedar") == [me] and found(shop, "q=musk") == [me]  # in English
     assert found(shop, "note=rose") == []
     assert found(shop, "season=AUTUMN&audience=UNISEX") == [me]
     assert found(shop, "occasion=EVENING") == []  # not stated: never assumed

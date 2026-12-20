@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.1
+
+- Recherche et filtres : couleur, taille, notes de parfum et catégories se trouvent en français comme
+  en anglais (*brown* trouve *brun*), avec ou sans accent, au masculin comme au féminin
+  (*noire* trouve *noir*). Les traductions saisies par l'équipe sont prises en compte.
+
 ## 0.38.0
 
 - Un article n'est mis en vente que si **tous** ses textes existent en français et en anglais : nom,

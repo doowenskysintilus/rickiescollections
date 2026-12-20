@@ -20,7 +20,7 @@ from app.application.interfaces.unit_of_work import (
     UserRepository,
 )
 from app.core.database.database import Database
-from app.domain.services.english import category_known
+from app.domain.services.english import category_known, option_en
 from app.domain.services.text_search import matches, terms
 from app.domain.value_objects.statuses import (
     FashionAudience,
@@ -111,6 +111,12 @@ GENDER_CATEGORIES = {
     FashionAudience.BOYS: ("mode-enfant-garcon",),
     FashionAudience.BABY: ("mode-enfant-bebe",),
 }
+
+
+def _english(text: str | None, typed: dict[str, str] | None, note: bool = False) -> str | None:
+    """The translation typed by the team, else the usual one."""
+
+    return ((typed or {}).get(text) or option_en(text, note)) if text else None
 
 
 def _for_gender(gender: FashionAudience) -> ColumnElement[bool]:
@@ -215,12 +221,8 @@ class SqlCatalogRepository:
             variant_conditions.append(ProductVariant.length_inches == filters.length_inches)
         if filters.volume_ml is not None:
             variant_conditions.append(ProductVariant.volume_ml == filters.volume_ml)
-        if filters.size:
-            size = func.lower(ProductVariant.attributes["size"].as_string())
-            variant_conditions.append(size == filters.size.lower())
-        if filters.color:
-            # Partial match: shoppers type "rouge" for "Rouge cerise".
-            variant_conditions.append(ProductVariant.color.contains(filters.color, autoescape=True))
+        if filters.size or filters.color:
+            variant_conditions.append(ProductVariant.id.in_(self._model_matches(filters)))
         # A price without a rate into the shopper's currency is NULL: in no range.
         if filters.min_price is not None:
             variant_conditions.append(shown >= filters.min_price)
@@ -277,6 +279,10 @@ class SqlCatalogRepository:
             "intensity": filters.intensity,
         }
         note = terms(filters.note) if filters.note else None
+        typed_en: dict[int, dict[str, str] | None] = {}
+        if note is not None:
+            rows = self._session.execute(select(Product.id, Product.texts_en))
+            typed_en = {product_id: texts for product_id, texts in rows}
         found = []
         for profile in self._session.scalars(select(FragranceProfile)):
             if any(want and getattr(profile, name) != want for name, want in facts.items()):
@@ -285,10 +291,41 @@ class SqlCatalogRepository:
                 continue
             if filters.season and filters.season not in profile.seasons:
                 continue
-            notes = profile.top_notes + profile.heart_notes + profile.base_notes
-            if note is not None and not matches(note, *notes):
-                continue
+            if note is not None:
+                notes = profile.top_notes + profile.heart_notes + profile.base_notes
+                typed = typed_en.get(profile.product_id)
+                if not matches(note, *notes, *(_english(n, typed, True) for n in notes)):
+                    continue
             found.append(profile.product_id)
+        return found
+
+    def _model_matches(self, filters: ProductFilters) -> list[int]:
+        """Models of this size and colour, typed in French or in English."""
+
+        # shortcut: reads every published model, move to SQL beyond ~20,000 models
+        color = terms(filters.color) if filters.color else None
+        wanted_size = (filters.size or "").lower()
+        rows = self._session.execute(
+            select(
+                ProductVariant.id,
+                ProductVariant.color,
+                ProductVariant.attributes["size"].as_string(),
+                Product.texts_en,
+            )
+            .join(Product, ProductVariant.product_id == Product.id)
+            .where(ProductVariant.is_active, Product.status == ProductStatus.PUBLISHED)
+        )
+        found = []
+        for variant_id, own_color, size, typed in rows:
+            if wanted_size and wanted_size not in (
+                (size or "").lower(),
+                (_english(size, typed) or "").lower(),
+            ):
+                continue
+            # Start of a word: shoppers type "rouge" for "Rouge cerise".
+            if color is not None and not matches(color, own_color, _english(own_color, typed)):
+                continue
+            found.append(variant_id)
         return found
 
     def _material_matches(self, material: FashionMaterial) -> list[int]:
@@ -318,6 +355,10 @@ class SqlCatalogRepository:
             ).where(ProductVariant.is_active, ProductVariant.deleted_at.is_(None))
         ):
             models.setdefault(product_id, []).extend(t for t in texts if t)
+        notes = {
+            profile.product_id: profile.top_notes + profile.heart_notes + profile.base_notes
+            for profile in self._session.scalars(select(FragranceProfile))
+        }
         # A necklace filed under Jewelry > Steel > Necklaces answers to the three names.
         parent, grandparent = aliased(Category), aliased(Category)
         rows = self._session.execute(
@@ -328,7 +369,9 @@ class SqlCatalogRepository:
                 Product.texts_en,
                 Category.name_en,
                 Category.name,
+                parent.name_en,
                 parent.name,
+                grandparent.name_en,
                 grandparent.name,
                 Product.description,
                 Product.description_en,
@@ -342,13 +385,17 @@ class SqlCatalogRepository:
         )
         found, in_title = [], []
         for product_id, title, title_en, typed, *categories, about, about_en, brand in rows:
-            texts = [about, about_en, brand, *categories]
-            texts += [category_known(name) for name in categories if name]
-            texts += (typed or {}).values()
             if matches(wanted, title) or matches(wanted, title_en):
                 in_title.append(product_id)
                 found.append(product_id)
-            elif matches(wanted, title, title_en, *texts, *models.get(product_id, [])):
+                continue
+            options, scents = models.get(product_id, []), notes.get(product_id, [])
+            texts = [about, about_en, brand, *categories, *options, *scents]
+            texts += [category_known(name) for name in categories if name]
+            texts += (typed or {}).values()
+            texts += [option_en(text) for text in options]
+            texts += [option_en(text, note=True) for text in scents]
+            if matches(wanted, title, title_en, *texts):
                 found.append(product_id)
         return found, in_title
 
