@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { SearchIcon } from "@/components/ui/icons";
+import { LiveForm } from "@/components/ui/live-form";
 
 export const PAGE_SIZE = 20;
 
@@ -45,7 +46,7 @@ export function ListTools({
   };
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3">
-      <form role="search" action={path} className="flex min-w-0 flex-1 basis-64 gap-2">
+      <LiveForm role="search" action={path} className="flex min-w-0 flex-1 basis-64 gap-2">
         {Object.entries(params)
           .filter(([key, value]) => value && !["q", "page", "m"].includes(key))
           .map(([key, value]) => (
@@ -59,7 +60,6 @@ export function ListTools({
           name="q"
           type="search"
           defaultValue={params.q}
-          key={params.q}
           placeholder={placeholder}
           autoComplete="off"
           className="input min-w-0 flex-1"
@@ -67,7 +67,7 @@ export function ListTools({
         <button type="submit" className="btn btn-secondary shrink-0 !px-4" aria-label="Rechercher">
           <SearchIcon />
         </button>
-      </form>
+      </LiveForm>
       {filter && (
         <nav aria-label="Filtrer" className="flex flex-wrap gap-1">
           {filter.options.map(([value, label]) => (

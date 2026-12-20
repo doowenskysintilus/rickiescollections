@@ -10,8 +10,8 @@ import { TEXTURES } from "@/components/catalog/strand";
 import { Reveal } from "@/components/motion/reveal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CameraIcon, CloseIcon, SearchIcon } from "@/components/ui/icons";
+import { LiveForm } from "@/components/ui/live-form";
 import { Pagination } from "@/components/ui/pagination";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { categoryPath } from "@/lib/categories";
 import { formatMoney } from "@/lib/format";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
@@ -79,7 +79,7 @@ function Select({
       <label htmlFor={`filtre-${name}`} className="label">
         {label}
       </label>
-      <select id={`filtre-${name}`} name={name} defaultValue={value} key={value} className="input">
+      <select id={`filtre-${name}`} name={name} defaultValue={value} className="input">
         {children}
       </select>
     </div>
@@ -169,7 +169,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           autoComplete="off"
           enterKeyHint="search"
           defaultValue={params.q}
-          key={params.q}
           placeholder="Produit, marque, couleur…"
           className="input min-w-0 flex-1"
         />
@@ -192,11 +191,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         </Link>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[16rem_1fr] lg:gap-8">
+      <div className="group grid items-start gap-6 lg:grid-cols-[16rem_1fr] lg:gap-8">
         <aside aria-label="Filtres" className="lg:sticky lg:top-24">
           <FilterPanel count={active.length}>
-            {/* A plain GET form: the URL carries the filters and can be shared. */}
-            <form id={FORM} action="/produits" className="card space-y-4 p-5">
+            {/* Applied as it changes: the URL carries the filters and can be shared. */}
+            <LiveForm id={FORM} action="/produits" className="card space-y-4 p-5">
               {kept && <input type="hidden" name="type" value={kept} />}
               <Select label="Catégorie" name="category" value={params.category}>
                 <option value="">Toutes les catégories</option>
@@ -236,7 +235,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       autoComplete="off"
                       maxLength={60}
                       defaultValue={params.note}
-                      key={params.note}
                       placeholder="Rose, vanille, cèdre…"
                       className="input"
                     />
@@ -271,7 +269,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       autoComplete="off"
                       maxLength={20}
                       defaultValue={params.size}
-                      key={params.size}
                       placeholder={params.type === "FOOTWEAR" ? "38, 42…" : "M, 38…"}
                       className="input"
                     />
@@ -297,8 +294,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       id="filtre-teinte"
                       name="color"
                       autoComplete="off"
+                      maxLength={60}
                       defaultValue={params.color}
-                      key={params.color}
                       placeholder="Noir, beige…"
                       className="input"
                     />
@@ -330,8 +327,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       id="filtre-teinte"
                       name="color"
                       autoComplete="off"
+                      maxLength={60}
                       defaultValue={params.color}
-                      key={params.color}
                       placeholder="Rouge, nude…"
                       className="input"
                     />
@@ -349,9 +346,10 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                     type="number"
                     inputMode="decimal"
                     min="0"
+                    max="9999999"
+                    step="0.01"
                     autoComplete="off"
                     defaultValue={params.max_price}
-                    key={params.max_price}
                     className="input"
                   />
                 </div>
@@ -366,17 +364,25 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                   name="on_sale"
                   value="true"
                   defaultChecked={params.on_sale === "true"}
-                  key={params.on_sale}
                   className="size-5"
                 />
                 En promo seulement
               </label>
-              <SubmitButton className="btn btn-primary w-full">Appliquer les filtres</SubmitButton>
-            </form>
+              {/* On phones the open panel hides the results: this closes it. */}
+              <button type="submit" className="btn btn-primary w-full lg:hidden">
+                {total > 0 ? `Voir les résultats (${total})` : "Aucun résultat"}
+              </button>
+            </LiveForm>
           </FilterPanel>
         </aside>
 
-        <section aria-label="Résultats" className="min-w-0">
+        <section
+          aria-label="Résultats"
+          className="min-w-0 transition-opacity group-has-[form[aria-busy=true]]:opacity-60"
+        >
+          <p role="status" className="sr-only">
+            {total} {total > 1 ? "résultats" : "résultat"}
+          </p>
           <div className="mb-5 flex justify-end">
             <SortSelect form={FORM} value={sort} searching={Boolean(params.q)} />
           </div>
@@ -428,7 +434,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               </Link>
             </EmptyState>
           ) : (
-            <Reveal className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+            // Keyed: cards still waiting to scroll in would stay hidden when the list shortens.
+            <Reveal
+              key={items.map((product) => product.id).join()}
+              className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3"
+            >
               {items.map((product) => (
                 <ProductCard key={product.id} product={product} currency={currency} />
               ))}

@@ -1,5 +1,3 @@
-"use client";
-
 /** Belongs to the filter form, so changing the order keeps every filter. */
 export function SortSelect({
   form,
@@ -20,9 +18,7 @@ export function SortSelect({
         name="sort"
         form={form}
         defaultValue={value}
-        key={value}
         className="input !w-auto"
-        onChange={(event) => event.currentTarget.form?.requestSubmit()}
       >
         {searching && <option value="">Pertinence</option>}
         <option value={searching ? "recent" : ""}>Nouveautés</option>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.1
+
+- Boutique : les articles se mettent à jour dès qu'on tape ou qu'on choisit un filtre, sans bouton.
+  Même chose pour la recherche des listes Produits, Promos et Fournisseurs de l'administration.
+
 ## 0.36.0
 
 - Page *Paramètres* dans l'administration : frais de paiement, marge minimale, forfaits de
