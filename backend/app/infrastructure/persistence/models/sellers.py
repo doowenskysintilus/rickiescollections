@@ -1,11 +1,11 @@
-"""Sellers who promote the house catalogue, and the commission they all share."""
+"""Sellers who promote the house catalogue, their classes and their quarterly gifts."""
 
 from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     Boolean,
-    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -41,19 +41,37 @@ class Seller(IdMixin, TimestampMixin, Base):
     user: Mapped[User] = relationship()
 
 
-class CommissionRate(IdMixin, Base):
-    """Append-only history: the latest row applies, older ones explain past sales."""
+class SellerProgramVersion(IdMixin, Base):
+    """Append-only: the rules of the classes, in force from the first day of a quarter."""
 
-    __tablename__ = "commission_rates"
-    __table_args__ = (CheckConstraint("percent >= 0 AND percent <= 100", name="percent_range"),)
+    __tablename__ = "seller_programs"
 
-    percent: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    starts_on: Mapped[date] = mapped_column(Date)
+    content: Mapped[dict[str, object]] = mapped_column(JSON)
     set_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class SellerClassChange(IdMixin, Base):
+    """Append-only: the latest row is the seller's class. None: the first class."""
+
+    __tablename__ = "seller_class_changes"
+
+    seller_id: Mapped[int] = fk("sellers.id", ondelete="CASCADE")
+    class_key: Mapped[int] = mapped_column(Integer)
+    # As they were: the class may be renamed or deleted later.
+    class_name: Mapped[str] = mapped_column(String(40))
+    class_orders: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(10))  # RISE, DROP or MANUAL
+    note: Mapped[str] = mapped_column(String(200), default="")
+    # The quarter's figures that decided it.
+    orders: Mapped[int] = mapped_column(Integer)
+    revenue: Mapped[Decimal] = money()
+    changed_on: Mapped[date] = mapped_column(Date)
+
+
 class SellerReward(IdMixin, TimestampMixin, Base):
-    """A gift for one of the best sellers of a quarter, with the figures that earned it."""
+    """A quarter's gift, with the figures that earned it and what the seller chose."""
 
     __tablename__ = "seller_rewards"
     __table_args__ = (UniqueConstraint("seller_id", "period_start"),)
@@ -61,13 +79,18 @@ class SellerReward(IdMixin, TimestampMixin, Base):
     # No index of its own: the unique constraint above starts with it.
     seller_id: Mapped[int] = fk("sellers.id", ondelete="CASCADE", index=False)
     period_start: Mapped[date] = mapped_column(Date)
-    basis: Mapped[str] = mapped_column(String(10))  # SALES or REVENUE
-    place: Mapped[int] = mapped_column(Integer)
+    class_name: Mapped[str] = mapped_column(String(40))
+    class_name_en: Mapped[str] = mapped_column(String(40))
     orders: Mapped[int] = mapped_column(Integer)
+    items: Mapped[int] = mapped_column(Integer)
     revenue: Mapped[Decimal] = money()
-    product_id: Mapped[int | None] = fk("products.id", ondelete="SET NULL", nullable=True)
-    # Kept as they were: the product may be renamed or removed later.
-    gift: Mapped[str] = mapped_column(String(200))
-    gift_en: Mapped[str] = mapped_column(String(200))
+    # Worth one or the other; the share turns what is left of the articles back into cash.
+    cash: Mapped[Decimal] = money()
+    articles: Mapped[Decimal] = money()
+    article_share: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    choose_by: Mapped[date] = mapped_column(Date)
+    chosen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    cash_due: Mapped[Decimal | None] = money(nullable=True)  # with the commission
+    picks: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
     seller: Mapped[Seller] = relationship()

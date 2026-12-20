@@ -14,7 +14,7 @@ from app.application.services.price_view import (
     landed_cost,
     reprice,
 )
-from app.application.services.seller_service import commission_rate
+from app.application.services.seller_program import highest_commission
 from app.core.exceptions.errors import NotFoundError
 from app.domain.exceptions.domain_error import DomainError
 from app.domain.services.pricing import CENT, CostInputs, analyze, minimum_selling_price
@@ -74,7 +74,7 @@ def category_margin(uow: UnitOfWork, category_id: int | None) -> Decimal:
 def wanted_margin(uow: UnitOfWork, category_id: int, fees: FeeSchedule) -> Decimal:
     """The target, raised if needed so that a sale through a seller keeps the minimum margin."""
 
-    return max(category_margin(uow, category_id), commission_rate(uow) + fees.min_margin)
+    return max(category_margin(uow, category_id), highest_commission(uow) + fees.min_margin)
 
 
 class PricingService:
@@ -95,7 +95,7 @@ class PricingService:
 
         with self._uow() as uow:
             fx_rate = require_rate(uow, data.supplier_currency, data.selling_currency)
-            commission = commission_rate(uow) if data.with_commission else ZERO
+            commission = highest_commission(uow) if data.with_commission else ZERO
             target = data.target_margin_rate
             if target is None:
                 target = category_margin(uow, data.category_id)
@@ -172,7 +172,7 @@ class PricingService:
         """
 
         with self._uow() as uow:
-            floor = commission_rate(uow) + self._fees.min_margin
+            floor = highest_commission(uow) + self._fees.min_margin
             items: list[dict[str, object]] = []
             for product in uow.list_all(Product):
                 if product.deleted_at is not None:
@@ -253,7 +253,7 @@ class PricingService:
 
         alerts: list[dict[str, object]] = []
         with self._uow() as uow:
-            target = commission_rate(uow) + self._fees.min_margin
+            target = highest_commission(uow) + self._fees.min_margin
             for product in uow.catalog.all_published():
                 for variant in product.variants:
                     for offer in uow.catalog.active_offers(variant.id):

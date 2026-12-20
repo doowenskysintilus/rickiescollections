@@ -36,7 +36,7 @@ PERMISSIONS = {
     "suppliers.credentials": "Set supplier API credentials",
     "pricing.manage": "Manage exchange rates and pricing",
     "users.manage": "Manage accounts and roles",
-    "sellers.manage": "Manage sellers and the commission rate",
+    "sellers.manage": "Manage sellers, their classes and gifts",
     "orders.manage": "Follow supplier orders and decide returns",
     "quality.verify": "Review jewelry quality and cosmetic compliance evidence",
     "settings.manage": "Change shop settings: fees, margin, delivery, tax, payment methods",

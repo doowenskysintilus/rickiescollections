@@ -53,7 +53,7 @@ from app.infrastructure.persistence.models.identity import (
     User,
 )
 from app.infrastructure.persistence.models.payments import Payment, Refund
-from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
+from app.infrastructure.persistence.models.sellers import Seller
 from app.infrastructure.persistence.models.suppliers import (
     Supplier,
     SupplierOffer,
@@ -513,11 +513,6 @@ class SqlSellerRepository:
     def all(self) -> list[Seller]:
         return list(self._session.scalars(select(Seller).order_by(Seller.slug)))
 
-    def commission_percent(self) -> Decimal | None:
-        return self._session.scalar(
-            select(CommissionRate.percent).order_by(CommissionRate.id.desc()).limit(1)
-        )
-
 
 class SqlStatsRepository:
     """Dashboard reads: the database filters and counts, so a large history stays fast."""
@@ -580,6 +575,20 @@ class SqlStatsRepository:
             )
         )
         return [(amount, currency) for amount, currency in rows]
+
+    def refunded(self, order_ids: Collection[int]) -> dict[int, Decimal]:
+        """What was paid back on each of these orders, when anything was."""
+
+        found: dict[int, Decimal] = {}
+        for ids in _chunks(sorted(order_ids)):
+            rows = self._session.execute(
+                select(Payment.order_id, func.sum(Refund.amount))
+                .join(Payment, Payment.id == Refund.payment_id)
+                .where(Payment.order_id.in_(ids), Refund.status == RefundStatus.SUCCEEDED)
+                .group_by(Payment.order_id)
+            )
+            found.update((order_id, amount) for order_id, amount in rows)
+        return found
 
     def visits(self, start: date, end: date) -> dict[str, object]:
         """A visitor is counted once per day."""

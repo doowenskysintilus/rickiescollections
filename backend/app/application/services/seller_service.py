@@ -1,24 +1,14 @@
-"""Seller sign-up, personal links and the commission rate shared by every seller."""
+"""Seller sign-up, personal links and earnings."""
 
 from decimal import Decimal
 
-from app.application.dto.commerce import CommissionInput, SellerRegistration, SellerUpdate
+from app.application.dto.commerce import SellerRegistration, SellerUpdate
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.value_objects.statuses import OrderStatus
 from app.infrastructure.persistence.models.commerce import Order
-from app.infrastructure.persistence.models.sellers import CommissionRate, Seller
-
-DEFAULT_COMMISSION = Decimal("10.00")
-
-
-def commission_rate(uow: UnitOfWork) -> Decimal:
-    """The seller's share of a sale, as a fraction of the price."""
-
-    percent = uow.sellers.commission_percent()
-    return (DEFAULT_COMMISSION if percent is None else percent) / 100
-
+from app.infrastructure.persistence.models.sellers import Seller
 
 EARNED = (
     OrderStatus.PAID,
@@ -55,7 +45,7 @@ class SellerService:
             uow.add(seller)
             uow.flush()
             audit.record(uow, user_id, "seller.registered", "seller", seller.id, slug=data.slug)
-            return {**self._view(seller), "commission_percent": self._percent(uow)}
+            return self._view(seller)
 
     def mine(self, user_id: int) -> dict[str, object]:
         with self._uow() as uow:
@@ -63,7 +53,6 @@ class SellerService:
             return {
                 "seller": self._view(seller) if seller else None,
                 "earnings": self._earnings(uow, seller) if seller else [],
-                "commission_percent": self._percent(uow),
             }
 
     def public(self, slug: str) -> dict[str, object]:
@@ -75,16 +64,6 @@ class SellerService:
                 raise NotFoundError("Seller", slug)
             return {"slug": seller.slug, "display_name": seller.display_name}
 
-    def overview(self) -> dict[str, object]:
-        with self._uow() as uow:
-            return {
-                "items": [
-                    {**self._view(seller), "email": seller.user.email}
-                    for seller in uow.sellers.all()
-                ],
-                "commission_percent": self._percent(uow),
-            }
-
     def set_active(self, seller_id: int, data: SellerUpdate, actor_id: int) -> None:
         with self._uow() as uow:
             seller = uow.get(Seller, seller_id)
@@ -93,13 +72,6 @@ class SellerService:
             seller.is_active = data.is_active
             audit.record(
                 uow, actor_id, "seller.updated", "seller", seller_id, is_active=data.is_active
-            )
-
-    def set_commission(self, data: CommissionInput, actor_id: int) -> None:
-        with self._uow() as uow:
-            uow.add(CommissionRate(percent=data.percent, set_by_user_id=actor_id))
-            audit.record(
-                uow, actor_id, "commission.updated", "commission", None, percent=str(data.percent)
             )
 
     @staticmethod
@@ -115,11 +87,6 @@ class SellerService:
             {"currency": currency, "orders": count, "commission": f"{amount:.2f}"}
             for currency, (count, amount) in sorted(totals.items())
         ]
-
-    @staticmethod
-    def _percent(uow: UnitOfWork) -> str:
-        percent = uow.sellers.commission_percent()
-        return f"{DEFAULT_COMMISSION if percent is None else percent:.2f}"
 
     @staticmethod
     def _view(seller: Seller) -> dict[str, object]:

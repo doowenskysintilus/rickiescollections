@@ -6,10 +6,12 @@ from flask_jwt_extended import jwt_required
 
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.commerce import (
-    CommissionInput,
+    RewardChoice,
     RewardInput,
     RewardQuery,
     RewardUpdate,
+    SellerClassUpdate,
+    SellerProgram,
     SellerRegistration,
     SellerUpdate,
     StatsQuery,
@@ -21,8 +23,11 @@ sellers_blueprint = Blueprint("sellers", __name__)
 @sellers_blueprint.get("/account/seller")
 @jwt_required()
 def my_seller_profile() -> ResponseReturnValue:
-    mine = container().seller_service.mine(current_user_id())
-    return mine | {"rewards": container().reward_service.mine(current_user_id())}
+    user_id = current_user_id()
+    return container().seller_service.mine(user_id) | {
+        "standing": container().class_service.standing(user_id),
+        "rewards": container().reward_service.mine(user_id),
+    }
 
 
 @sellers_blueprint.post("/account/seller")
@@ -40,6 +45,24 @@ def my_seller_stats() -> ResponseReturnValue:
     return container().stats_service.seller_report(
         current_user_id(), query.start, query.end, query.currency
     )
+
+
+@sellers_blueprint.get("/account/seller/rewards/<int:reward_id>")
+@jwt_required()
+def my_reward(reward_id: int) -> ResponseReturnValue:
+    return container().reward_service.articles(current_user_id(), reward_id)
+
+
+@sellers_blueprint.post("/account/seller/rewards/<int:reward_id>")
+@jwt_required()
+def choose_reward(reward_id: int) -> ResponseReturnValue:
+    container().reward_service.choose(current_user_id(), reward_id, body(RewardChoice))
+    return "", 204
+
+
+@sellers_blueprint.get("/seller-classes")
+def seller_classes() -> ResponseReturnValue:
+    return container().class_service.rules()
 
 
 @sellers_blueprint.get("/sellers/<slug>")
@@ -82,7 +105,7 @@ def fashion_stats() -> ResponseReturnValue:
 @sellers_blueprint.get("/admin/sellers")
 @require_permission("sellers.manage")
 def list_sellers() -> ResponseReturnValue:
-    return container().seller_service.overview()
+    return container().class_service.sellers()
 
 
 @sellers_blueprint.patch("/admin/sellers/<int:seller_id>")
@@ -92,10 +115,23 @@ def update_seller(seller_id: int) -> ResponseReturnValue:
     return "", 204
 
 
-@sellers_blueprint.put("/admin/commission")
+@sellers_blueprint.put("/admin/sellers/<int:seller_id>/class")
 @require_permission("sellers.manage")
-def set_commission() -> ResponseReturnValue:
-    container().seller_service.set_commission(body(CommissionInput), current_user_id())
+def set_seller_class(seller_id: int) -> ResponseReturnValue:
+    container().class_service.set_class(seller_id, body(SellerClassUpdate), current_user_id())
+    return "", 204
+
+
+@sellers_blueprint.get("/admin/seller-classes")
+@require_permission("sellers.manage")
+def seller_class_settings() -> ResponseReturnValue:
+    return container().class_service.settings()
+
+
+@sellers_blueprint.put("/admin/seller-classes")
+@require_permission("sellers.manage")
+def save_seller_classes() -> ResponseReturnValue:
+    container().class_service.save(body(SellerProgram), current_user_id())
     return "", 204
 
 

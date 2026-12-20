@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.40.0
+
+- Classes de vendeurs (*Administration › Partenaires › Classes*) : Bronze, Argent, Or, Platine,
+  Diamant et Élite. Chaque classe a ses deux minimums par trimestre (commandes et ventes), sa
+  commission et son cadeau. Elles remplacent la commission unique et les cadeaux aux 3 premiers.
+- Un vendeur monte dès que les deux minimums sont atteints (vérifié chaque nuit ; une classe par
+  trimestre à partir de Platine). Il descend d'une seule classe, 15 jours après la fin du trimestre.
+  Au-delà de 20 % de commandes remboursées, il ne monte pas et un avertissement s'affiche dans
+  *Vendeurs*. L'administrateur peut aussi fixer la classe à la main.
+- Commission calculée article par article, figée à la commande, limitée au tiers de ce que
+  l'article laisse après le fournisseur, la livraison et les frais, et réduite en cas de remboursement.
+- Cadeau du trimestre : minimum de la classe, plus une part des ventes et un montant par article
+  au-dessus des minimums, sans dépasser le maximum. Après l'accord de l'administrateur, le vendeur a
+  30 jours pour choisir l'argent ou des articles de la boutique ; sans choix, il reçoit l'argent.
+- Espace vendeur en français et en anglais : classe, progression, calcul du cadeau et choix.
+  Courriel d'avertissement 30 jours avant la fin du trimestre si la classe est menacée.
+- Un changement des classes s'applique au trimestre suivant.
+- Migration 0025. L'API et le site doivent être publiés ensemble, et le minuteur Cloudflare redéployé.
+
 ## 0.39.0
 
 - Récompenses des vendeurs (*Administration › Partenaires › Récompenses*) : classement de chaque

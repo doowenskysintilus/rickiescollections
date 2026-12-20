@@ -17,13 +17,31 @@ export async function becomeSeller(form: FormData) {
   return go(`/vendeur?m=${result.code === "validation_error" ? "invalid_seller" : result.code}`);
 }
 
-export async function setCommission(form: FormData) {
-  const result = await api("/admin/commission", {
-    method: "PUT",
-    body: { percent: String(form.get("percent") ?? "").replace(",", ".") },
+export async function chooseReward(form: FormData) {
+  const id = Number(form.get("reward_id"));
+  const result = await api(`/account/seller/rewards/${id}`, {
+    method: "POST",
+    body: { variant_ids: form.getAll("variant_ids").map(Number) },
   });
-  const code = result.code === "validation_error" ? "invalid_commission" : result.code;
-  return go(`/admin/parametres?m=${result.ok ? "ok" : code}`);
+  return go(result.ok ? "/vendeur?m=reward_saved" : `/vendeur/cadeau/${id}?m=${result.code}`);
+}
+
+/** The editor sends the whole set of rules at once. */
+export async function saveClasses(form: FormData) {
+  const result = await api("/admin/seller-classes", {
+    method: "PUT",
+    body: JSON.parse(String(form.get("rules"))),
+  });
+  const code = result.code === "validation_error" ? "invalid_classes" : result.code;
+  return go(`/admin/classes?m=${result.ok ? "ok" : code}`);
+}
+
+export async function setSellerClass(form: FormData) {
+  const result = await api(`/admin/sellers/${Number(form.get("seller_id"))}/class`, {
+    method: "PUT",
+    body: { class_key: Number(form.get("class_key")), note: String(form.get("note") ?? "") },
+  });
+  return go(`/admin/vendeurs?m=${result.ok ? "ok" : result.code}`);
 }
 
 export async function setSellerActive(form: FormData) {
@@ -34,11 +52,10 @@ export async function setSellerActive(form: FormData) {
   return go(`/admin/vendeurs?m=${result.ok ? "ok" : result.code}`);
 }
 
-/** Back to the same quarter and ranking. */
+/** Back to the same quarter. */
 function backToRewards(form: FormData, result: { ok: boolean; code: string }) {
   const query = new URLSearchParams({
     period: String(form.get("period") ?? ""),
-    basis: String(form.get("basis") ?? ""),
     m: result.ok ? "ok" : result.code,
   });
   return go(`/admin/recompenses?${query}`);
@@ -50,8 +67,6 @@ export async function giveReward(form: FormData) {
     body: {
       seller_id: Number(form.get("seller_id")),
       period: String(form.get("period") ?? ""),
-      basis: String(form.get("basis") ?? ""),
-      product_id: Number(form.get("product_id")),
     },
   });
   return backToRewards(form, result);

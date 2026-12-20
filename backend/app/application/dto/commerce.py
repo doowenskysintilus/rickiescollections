@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, SecretStr, field_validator, model_validator
@@ -151,11 +152,58 @@ class SellerUpdate(Input):
     is_active: bool
 
 
-class CommissionInput(Input):
-    percent: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
+Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 
 
-RewardBasis = Literal["SALES", "REVENUE"]
+class SellerClass(Input):
+    """One class of sellers; its two thresholds must both be met within a quarter."""
+
+    key: int | None = Field(default=None, ge=1)  # given by the server to a new class
+    name: str = Field(min_length=1, max_length=40)
+    name_en: str = Field(min_length=1, max_length=40)
+    orders: int = Field(ge=0, le=1_000_000)
+    revenue: Amount
+    commission: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
+    gift_min: Amount
+    gift_max: Amount
+    # Reached only from the class just below, held the quarter before.
+    gradual: bool = False
+
+
+class SellerProgram(Input):
+    """Percentages as typed (33.33 for a third)."""
+
+    classes: list[SellerClass] = Field(min_length=1, max_length=12)
+    # A commission never takes more than this share of what an article leaves the shop.
+    commission_cap: Decimal = Field(
+        default=Decimal("33.33"), gt=0, le=100, max_digits=5, decimal_places=2
+    )
+    max_refunded: Decimal = Field(default=Decimal(20), ge=0, le=100, max_digits=5, decimal_places=2)
+    revenue_bonus: Decimal = Field(default=Decimal(1), ge=0, le=100, max_digits=5, decimal_places=2)
+    item_bonus: Amount = Decimal("0.10")
+    item_price: Amount = Decimal(20)
+    article_share: Decimal = Field(
+        default=Decimal(60), gt=0, le=100, max_digits=5, decimal_places=2
+    )
+
+    @model_validator(mode="after")
+    def ordered(self) -> "SellerProgram":
+        first = self.classes[0]
+        if first.orders or first.revenue:
+            raise ValueError("the first class is open to everyone: its thresholds are 0")
+        for low, high in pairwise(self.classes):
+            if high.orders <= low.orders or high.revenue <= low.revenue:
+                raise ValueError("each class asks for more orders and revenue than the one before")
+            if high.commission < low.commission:
+                raise ValueError("a higher class cannot earn a lower commission")
+        if any(c.gift_max < c.gift_min for c in self.classes):
+            raise ValueError("the largest gift must not be below the smallest")
+        return self
+
+
+class SellerClassUpdate(Input):
+    class_key: int = Field(ge=1)
+    note: str = Field(min_length=3, max_length=200)
 
 
 def _first_day(day: date) -> date:
@@ -169,14 +217,24 @@ Quarter = Annotated[date, AfterValidator(_first_day)]
 
 class RewardQuery(BaseModel):
     period: Quarter | None = None
-    basis: RewardBasis = "SALES"
 
 
 class RewardInput(Input):
     seller_id: int = Field(gt=0)
     period: Quarter
-    basis: RewardBasis
-    product_id: int = Field(gt=0)
+
+
+class RewardChoice(Input):
+    """No article: the whole gift in cash."""
+
+    variant_ids: list[int] = Field(default=[], max_length=50)
+
+    @field_validator("variant_ids")
+    @classmethod
+    def distinct(cls, value: list[int]) -> list[int]:
+        if len(set(value)) != len(value):
+            raise ValueError("each article is listed once")
+        return value
 
 
 class RewardUpdate(Input):

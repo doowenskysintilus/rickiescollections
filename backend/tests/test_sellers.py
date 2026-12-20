@@ -28,7 +28,6 @@ def test_anyone_signed_in_becomes_a_seller_once(client):
     created = become(client, headers)
 
     assert created.status_code == 201
-    assert created.json["commission_percent"] == "10.00"
     assert client.get(f"{API}/sellers/nadia").json == {
         "slug": "nadia",
         "display_name": "Chez Nadia",
@@ -46,24 +45,11 @@ def test_link_name_must_be_free_and_a_valid_subdomain(client):
         assert become(client, headers, invalid).status_code == 422, invalid
 
 
-def test_only_the_admin_sets_the_rate_and_suspends(client, admin):
+def test_only_the_admin_lists_and_suspends(client, admin):
     seller = signup(client, "nadia@example.com")
     become(client, seller)
 
     assert client.get(f"{API}/admin/sellers", headers=seller).status_code == 403
-    assert (
-        client.put(f"{API}/admin/commission", json={"percent": "50"}, headers=seller).status_code
-        == 403
-    )
-    for invalid in ("-1", "101", "1.005"):
-        response = client.put(f"{API}/admin/commission", json={"percent": invalid}, headers=admin)
-        assert response.status_code == 422, invalid
-
-    changed = client.put(f"{API}/admin/commission", json={"percent": "12.5"}, headers=admin)
-    assert changed.status_code == 204
-    mine = client.get(f"{API}/account/seller", headers=seller).json
-    assert mine["commission_percent"] == "12.50"
-
     listing = client.get(f"{API}/admin/sellers", headers=admin).json
     assert [s["email"] for s in listing["items"]] == ["nadia@example.com"]
     target = f"{API}/admin/sellers/{listing['items'][0]['id']}"

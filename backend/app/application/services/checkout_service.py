@@ -34,7 +34,8 @@ from app.application.services.cart_service import CartService
 from app.application.services.currency_service import convert, find_rate, require_rate
 from app.application.services.english_texts import english
 from app.application.services.price_view import price_in
-from app.application.services.seller_service import DEFAULT_COMMISSION
+from app.application.services.pricing_service import FeeSchedule
+from app.application.services.seller_program import class_of, line_commission, program_at
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import allocate
 from app.domain.value_objects.statuses import BundleStatus, OrderStatus, PaymentStatus
@@ -103,12 +104,14 @@ class CheckoutService:
         gateway: StripeGateway,
         site_url: str,
         shipping: Mapping[str, Decimal],
+        fees: FeeSchedule,
     ) -> None:
         self._uow = uow_factory
         self._carts = carts
         self.gateway = gateway
         self._site = site_url.rstrip("/")
         self._shipping = shipping
+        self._fees = fees
 
     def config(self) -> dict[str, object]:
         return {
@@ -410,20 +413,32 @@ class CheckoutService:
                 return offer
         return None
 
-    @staticmethod
-    def _attribute(uow: UnitOfWork, order: Order, user_id: int, slug: str | None) -> None:
-        """Freezes the seller and rate at purchase time. Nobody earns on their own order."""
+    def _attribute(self, uow: UnitOfWork, order: Order, user_id: int, slug: str | None) -> None:
+        """Freezes the seller, rate and amounts at purchase. Nobody earns on their own order."""
 
         seller = uow.sellers.by_slug(slug) if slug else None
         if not seller or not seller.is_active or not seller.user.is_active:
             return
         if seller.user_id == user_id:
             return
-        percent = uow.sellers.commission_percent()
-        percent = DEFAULT_COMMISSION if percent is None else percent
+        today = utcnow().date()
         order.seller_id = seller.id
-        order.commission_percent = percent
-        order.commission_amount = (order.subtotal * percent / 100).quantize(Decimal("0.01"))
+        order.commission_percent = class_of(uow, seller.id, today).commission
+        cap = program_at(uow, today).commission_cap
+        for item in order.items:
+            line = item.unit_price * item.quantity
+            rate = find_rate(uow, item.cost_currency, order.currency)
+            each = item.unit_cost + (item.unit_shipping or 0)
+            cost = None if rate is None else each * item.quantity * rate
+            # The fixed fee is paid once per order: each line bears its share.
+            fixed = self._fees.fixed * line / order.subtotal if order.subtotal else Decimal(0)
+            fees = line * self._fees.rate + fixed
+            item.commission_amount = line_commission(
+                line, cost, fees, order.commission_percent, cap
+            )
+        order.commission_amount = sum(
+            (i.commission_amount or Decimal(0) for i in order.items), Decimal("0.00")
+        )
 
     @staticmethod
     def _customer(uow: UnitOfWork, user_id: int) -> Customer:

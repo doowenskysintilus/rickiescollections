@@ -12,7 +12,7 @@ from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactor
 from app.application.services import audit
 from app.application.services.price_view import fixed_prices, landed_cost, on_sale
 from app.application.services.pricing_service import FeeSchedule
-from app.application.services.seller_service import commission_rate
+from app.application.services.seller_program import highest_commission
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.sale import CENT, discounted, max_discount, percent_off
 from app.infrastructure.persistence.models.catalog import Category, Product, ProductVariant
@@ -27,7 +27,7 @@ class SaleService:
         """Each article with what the sale form needs to work out its margin as one types."""
 
         with self._uow() as uow:
-            commission = commission_rate(uow)
+            commission = highest_commission(uow)
             chains = _ancestors(uow)
             products = sorted(
                 (p for p in uow.list_all(Product) if p.deleted_at is None), key=lambda p: p.title
@@ -68,14 +68,14 @@ class SaleService:
                 "items": items,
                 "fee_rate": str(self._fees.rate),
                 "fee_fixed": str(self._fees.fixed),
-                "commission_percent": str(commission * 100),
+                "commission_percent": f"{commission * 100:.2f}",
                 "min_margin_percent": str(self._fees.min_margin * 100),
             }
 
     def set_sale(self, variant_id: int, data: SaleInput, actor_id: int) -> None:
         with self._uow() as uow:
             variant = self._variant(uow, variant_id)
-            _, limit = self._limits(uow, variant, commission_rate(uow))
+            _, limit = self._limits(uow, variant, highest_commission(uow))
             if limit is not None and data.percent > limit:
                 raise ApplicationError(
                     "sale_below_margin",
@@ -106,7 +106,7 @@ class SaleService:
 
         with self._uow() as uow:
             variants = _group(uow, data.target)
-            commission = commission_rate(uow)
+            commission = highest_commission(uow)
             limits = [self._limits(uow, v, commission)[1] for v in variants]
             known = [limit for limit in limits if limit is not None]
             losing = sum(1 for limit in known if data.percent > limit)

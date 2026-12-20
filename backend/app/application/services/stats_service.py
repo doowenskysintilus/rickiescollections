@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -253,6 +254,47 @@ def _within(order: Order, start: date, end: date) -> bool:
     return start <= order.paid_at.date() <= end
 
 
+@dataclass(slots=True)
+class _Spent:
+    cost: Decimal = ZERO
+    shipping: Decimal = ZERO
+    packaging: Decimal = ZERO
+    fees: Decimal = ZERO
+    commissions: Decimal = ZERO
+
+    @property
+    def total(self) -> Decimal:
+        return self.cost + self.shipping + self.packaging + self.fees + self.commissions
+
+
+def _spent(uow: UnitOfWork, money: Converter, schedule: FeeSchedule, orders: list[Order]) -> _Spent:
+    spent = _Spent()
+    for order in orders:
+        spent.commissions += money(order.commission_amount, order.currency)
+        charged = order.total + order.tax_total  # Stripe's fee is on the whole charge
+        spent.fees += money(convert(charged, schedule.rate) + schedule.fixed, order.currency)
+        for item in order.items:
+            spent.cost += money.cost(order, item.unit_cost * item.quantity, item.cost_currency)
+            spent.shipping += _shipping(uow, money, order, item)
+        for plan in order.bundle_plans:
+            for row in plan.packaging:
+                each = Decimal(str(row.get("cost", "0")))
+                spent.packaging += money.cost(
+                    order, each * plan.quantity, str(row.get("cost_currency", order.currency))
+                )
+    return spent
+
+
+def left_to_shop(
+    uow: UnitOfWork, money: Converter, schedule: FeeSchedule, orders: list[Order]
+) -> Decimal:
+    """What these orders leave once everyone is paid, refunds taken off."""
+
+    refunds = uow.stats.refunded([o.id for o in orders])
+    kept = sum((money(o.total - refunds.get(o.id, ZERO), o.currency) for o in orders), ZERO)
+    return kept - _spent(uow, money, schedule, orders).total
+
+
 def _summary(
     uow: UnitOfWork,
     money: Converter,
@@ -262,46 +304,30 @@ def _summary(
     end: date,
 ) -> dict[str, object]:
     revenue = sum((money(o.total, o.currency) for o in orders), ZERO)
-    goods = cost = shipping = packaging = fees = commissions = ZERO
-    quantity = 0
-    for order in orders:
-        commissions += money(order.commission_amount, order.currency)
-        charged = order.total + order.tax_total  # Stripe's fee is on the whole charge
-        fees += money(convert(charged, schedule.rate) + schedule.fixed, order.currency)
-        for item in order.items:
-            quantity += item.quantity
-            goods += money(item.unit_price * item.quantity, order.currency)
-            cost += money.cost(order, item.unit_cost * item.quantity, item.cost_currency)
-            shipping += _shipping(uow, money, order, item)
-        for plan in order.bundle_plans:
-            for row in plan.packaging:
-                each = Decimal(str(row.get("cost", "0")))
-                packaging += money.cost(
-                    order, each * plan.quantity, str(row.get("cost_currency", order.currency))
-                )
+    items = [(o, item) for o in orders for item in o.items]
+    goods = sum((money(i.unit_price * i.quantity, o.currency) for o, i in items), ZERO)
+    spent = _spent(uow, money, schedule, orders)
     first, last = datetime.combine(start, time.min), datetime.combine(end, time.max)
     refunds = sum((money(amount, code) for amount, code in uow.stats.refunds(first, last)), ZERO)
-    gross = goods - cost - shipping
+    gross = goods - spent.cost - spent.shipping
     customers = uow.stats.new_customers(first, last)
     return {
         "revenue": f"{revenue:.2f}",
         "orders": len(orders),
         "average_order": f"{(revenue / len(orders) if orders else ZERO):.2f}",
-        "items_sold": quantity,
+        "items_sold": sum(i.quantity for _, i in items),
         "goods_revenue": f"{goods:.2f}",
-        "supplier_cost": f"{cost:.2f}",
-        "commissions": f"{commissions:.2f}",
+        "supplier_cost": f"{spent.cost:.2f}",
+        "commissions": f"{spent.commissions:.2f}",
         "refunds": f"{refunds:.2f}",
-        "supplier_shipping": f"{shipping:.2f}",
-        "packaging_cost": f"{packaging:.2f}",
+        "supplier_shipping": f"{spent.shipping:.2f}",
+        "packaging_cost": f"{spent.packaging:.2f}",
         # From the configured fee schedule: the processor's own invoice may differ.
-        "payment_fees": f"{fees:.2f}",
+        "payment_fees": f"{spent.fees:.2f}",
         # What the articles leave once the supplier is paid. Not a profit.
         "gross_margin": f"{gross:.2f}",
         # Before advertising, subscriptions, wages and taxes: not a net profit either.
-        "margin_after_costs": (
-            f"{revenue - cost - shipping - packaging - fees - commissions - refunds:.2f}"
-        ),
+        "margin_after_costs": f"{revenue - spent.total - refunds:.2f}",
         "new_customers": customers,
     }
 
@@ -478,12 +504,19 @@ def _seller_summary(money: Converter, orders: list[Order]) -> dict[str, object]:
 def _seller_products(
     uow: UnitOfWork, money: Converter, orders: list[Order]
 ) -> list[dict[str, object]]:
-    """The order commission is shared between its articles in proportion to their price."""
+    """The order commission is shared as it was worked out, article by article."""
 
     rows: dict[object, _Row] = {}
     for order in orders:
-        goods = sum((item.unit_price * item.quantity for item in order.items), ZERO)
-        for item in order.items:
+        # By price for an order older than the commission kept per article.
+        shares = [
+            item.unit_price * item.quantity
+            if item.commission_amount is None
+            else item.commission_amount
+            for item in order.items
+        ]
+        whole = sum(shares, ZERO)
+        for item, share in zip(order.items, shares, strict=True):
             line = item.unit_price * item.quantity
             variant = uow.get(ProductVariant, item.variant_id)
             key, label = (
@@ -493,9 +526,9 @@ def _seller_products(
             row.orders.add(order.id)
             row.quantity += item.quantity
             row.revenue += money(line, order.currency)
-            if goods:
+            if whole:
                 row.commission += money(
-                    (order.commission_amount or ZERO) * line / goods, order.currency
+                    (order.commission_amount or ZERO) * share / whole, order.currency
                 )
     return [
         {

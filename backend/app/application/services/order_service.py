@@ -13,6 +13,7 @@ from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactor
 from app.application.services import audit
 from app.application.services.english_texts import english
 from app.application.services.return_policy import policy_for, policy_view, refusal
+from app.application.services.seller_program import refund_commission
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import KITTING
 from app.domain.services.cosmetics import return_guidance
@@ -319,6 +320,9 @@ class OrderService:
                     if back >= charge.amount
                     else PaymentStatus.PARTIALLY_REFUNDED
                 )
+                order = uow.get(Order, charge.order_id)
+                if order:
+                    refund_commission(order, back)
             audit.record(uow, actor_id, "refund.sent", "refund", refund_id, status=result.status)
             return refund.status.value
 

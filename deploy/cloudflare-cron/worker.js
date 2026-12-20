@@ -4,7 +4,7 @@ const JOBS = {
   "*/5 * * * *": ["dispatch-paid-orders", "release-abandoned"],
   "*/30 * * * *": ["sync-tracking"],
   "0 * * * *": ["revalidate-publications", "index-photos"],
-  "0 6 * * *": ["sync-catalogs", "refresh-rates", "purge-tokens"],
+  "0 6 * * *": ["sync-catalogs", "refresh-rates", "purge-tokens", "review-sellers"],
 };
 
 async function run(env, job) {

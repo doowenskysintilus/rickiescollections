@@ -114,7 +114,7 @@ class Order(IdMixin, TimestampMixin, Base):
     promotion_id: Mapped[int | None] = fk("promotions.id", ondelete="SET NULL", nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(80))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime)
-    # Seller whose link led to the sale, with the rate and amount frozen at purchase.
+    # Seller whose link led to the sale, with the rate at purchase. A refund lowers the amount.
     seller_id: Mapped[int | None] = fk("sellers.id", ondelete="SET NULL", nullable=True)
     commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     commission_amount: Mapped[Decimal | None] = money(nullable=True)
@@ -140,6 +140,8 @@ class OrderItem(IdMixin, Base):
     cost_currency: Mapped[str] = mapped_column(String(3))
     # What the supplier asked to ship one, same currency. NULL: an older order.
     unit_shipping: Mapped[Decimal | None] = money(nullable=True)
+    # The seller's share of the whole line at purchase. NULL: no seller, or an older order.
+    commission_amount: Mapped[Decimal | None] = money(nullable=True)
     # A bundle component: unit_price is its exact share of the bundle price.
     bundle_plan_id: Mapped[int | None] = fk(
         "bundle_fulfillment_plans.id", ondelete="SET NULL", nullable=True

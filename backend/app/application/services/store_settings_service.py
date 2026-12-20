@@ -9,7 +9,6 @@ from decimal import Decimal
 from app.application.dto.commerce import StoreSettingsInput
 from app.application.interfaces.unit_of_work import UnitOfWorkFactory
 from app.application.services import audit
-from app.application.services.seller_service import commission_rate
 from app.infrastructure.persistence.models.system import StoreSetting
 
 HUNDRED = Decimal(100)
@@ -76,8 +75,6 @@ class StoreSettingsService:
 
     def view(self) -> dict[str, object]:
         values = self.current()
-        with self._uow() as uow:
-            commission = commission_rate(uow) * HUNDRED
         return {
             # :f, never "1E+1" for 10.
             "payment_fee_percent": f"{(values.payment_fee_rate * HUNDRED).normalize():f}",
@@ -88,7 +85,6 @@ class StoreSettingsService:
             "automatic_tax": values.automatic_tax,
             "exchange_rate_source": values.exchange_rate_source,
             "payment_methods": list(values.payment_methods),
-            "commission_percent": f"{commission:.2f}",
         }
 
     def update(self, data: StoreSettingsInput, actor_id: int) -> dict[str, object]:

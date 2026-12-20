@@ -197,12 +197,7 @@ def main() -> int:
     newcomer.open("/vendeur")
     page = newcomer.submit("Devenir vendeur", {"display_name": "Chez Essai", "slug": slug})
     check("devenir vendeur : lien créé", f"http://{slug}.localhost:3000" in page)
-    admin.open("/admin/vendeurs")
-    page = admin.submit("Enregistrer le taux", {"percent": "150"})
-    check("commission hors limites refusée", "entre 0 et 100" in page)
-    page = admin.submit("Enregistrer le taux", {"percent": "12,5"})
-    check("commission modifiée par l'admin", "Enregistré." in page)
-    check("vendeur voit le taux", "12,5 %" in newcomer.open("/vendeur"))
+    check("vendeur voit sa classe", "Bronze" in newcomer.open("/vendeur"))
     visitor = Browser()
     link = {"Host": f"{slug}.localhost:3000"}
     banner = "Boutique recommandée par Chez Essai"

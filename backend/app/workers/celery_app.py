@@ -38,6 +38,7 @@ celery_app.conf.update(
         "app.workers.tasks.suppliers.sync_tracking": {"queue": "synchronization"},
         "app.workers.tasks.suppliers.dispatch_paid_orders": {"queue": "fulfillment"},
         "app.workers.tasks.payments.release_abandoned": {"queue": "fulfillment"},
+        "app.workers.tasks.payments.review_sellers": {"queue": "maintenance"},
     },
     # Hourly, so an expired brand authorization stops sales the same day.
     beat_schedule={
@@ -69,6 +70,10 @@ celery_app.conf.update(
         "release-abandoned-checkouts": {
             "task": "app.workers.tasks.payments.release_abandoned",
             "schedule": 15 * 60,
+        },
+        "review-sellers": {
+            "task": "app.workers.tasks.payments.review_sellers",
+            "schedule": 24 * 60 * 60,
         },
         "dispatch-paid-orders": {
             "task": "app.workers.tasks.suppliers.dispatch_paid_orders",

@@ -20,6 +20,14 @@ certificate, and keep the original `Host` header through the reverse proxy.
 On an existing installation run `alembic upgrade head`, then `flask seed-rbac` so that
 administrators get the `sellers.manage` permission.
 
+### Classes des vendeurs (0.40.0)
+
+Sauvegardez la base, lancez `alembic upgrade head` (0025) et publiez l'API et le site ensemble. La
+commission unique disparaît : tous les vendeurs commencent dans la première classe (5 %), puis la
+vérification de la nuit les fait monter selon leur trimestre. La tâche quotidienne `review-sellers`
+(Celery, ou le minuteur Cloudflare à redéployer) est indispensable : elle fait monter et descendre
+les classes, envoie les avertissements et verse en argent les cadeaux sans choix après 30 jours.
+
 ## Sécurité des comptes
 
 Après la mise à jour : `alembic upgrade head` (0020). Publiez l'API et le site ensemble.

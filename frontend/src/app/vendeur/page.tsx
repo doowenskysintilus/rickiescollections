@@ -3,7 +3,9 @@ import Link from "@/components/ui/link";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Strand } from "@/components/catalog/strand";
+import { ClassTable } from "@/components/seller/class-table";
 import { CopyButton } from "@/components/seller/copy-button";
+import { StandingCard } from "@/components/seller/standing";
 import { Field, Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { becomeSeller } from "@/features/seller/actions";
@@ -12,14 +14,14 @@ import { readParams, type SearchParams } from "@/lib/params";
 import { STORE_DOMAIN, sellerLink } from "@/lib/seller";
 import { api } from "@/services/api";
 import { getMe } from "@/services/session";
-import { type Reward, quarterOf } from "@/types/rewards";
+import { type CurrentRules, type Reward, type Standing, quarterOf } from "@/types/rewards";
 
 export const generateMetadata = titled("Devenir vendeur");
 
 interface SellerProfile {
   seller: { slug: string; display_name: string; is_active: boolean } | null;
-  commission_percent: string;
   earnings: { currency: string; orders: number; commission: string }[];
+  standing: Standing | null;
   rewards: Reward[];
 }
 
@@ -42,7 +44,14 @@ const RULES = [
     "Seules les ventes payées comptent",
     "Un panier abandonné ou un paiement refusé ne donne pas de commission.",
   ],
-  ["Calcul sur les articles", "La commission porte sur le prix des articles, sans la livraison."],
+  [
+    "Calcul sur les articles",
+    "Le pourcentage de votre classe porte sur le prix de chaque article, sans la livraison. Il peut être réduit sur un article qui laisse peu à la boutique : vous voyez le montant exact de chaque vente.",
+  ],
+  [
+    "Remboursements",
+    "Si un client est remboursé, la commission de cet article est retirée.",
+  ],
   ["Pas sur vos propres achats", "Une commande passée avec votre compte ne vous rapporte rien."],
   [
     "Versement",
@@ -70,7 +79,7 @@ const FAQ = [
   ],
   [
     "La commission peut-elle changer ?",
-    "Oui, la boutique fixe un pourcentage commun à tous. Chaque vente garde le taux en vigueur au moment de l’achat.",
+    "Oui, elle suit votre classe. Chaque vente garde le taux en vigueur au moment de l’achat. Si la boutique modifie les classes, c’est à partir du trimestre suivant.",
   ],
 ] as const;
 
@@ -81,10 +90,60 @@ const SHARE = [
   "Dites clairement que vous touchez une commission : vos abonnés doivent le savoir.",
 ] as const;
 
-function Guide() {
+function Guide({ rules, current }: { rules: CurrentRules; current?: string }) {
   const t = useT();
+  const percent = (value: string) => Number(value).toLocaleString(t.tag);
+  const money = (value: string) => t.money(value, rules.currency);
+  const gradual = rules.classes.filter((c) => c.gradual).map((c) => c.class_name);
+  const caption = t("Minimums par trimestre, commission et cadeau de chaque classe");
   return (
     <>
+      <section aria-labelledby="classes" className="space-y-4">
+        <h2 id="classes" className="titre-section">
+          {t("Les classes")}
+        </h2>
+        <p className="max-w-prose leading-relaxed">
+          {t("Plus vous vendez dans un trimestre, plus votre classe monte, avec sa commission et son cadeau. Il faut atteindre les deux minimums : les commandes et les ventes.")}
+        </p>
+        <ClassTable rules={rules} current={current} caption={caption} />
+        {rules.upcoming && (
+          <>
+            <h3 className="pt-2 font-semibold">{t("À partir du {0}", t.day(rules.upcoming_on))}</h3>
+            <ClassTable rules={rules.upcoming} caption={caption} />
+          </>
+        )}
+        <ul className="max-w-prose list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted">
+          <li>
+            {t("Vous montez dès que les deux minimums sont atteints. La nouvelle commission vaut pour les ventes suivantes.")}
+          </li>
+          {gradual.length > 0 && (
+            <li>{t("Ces classes s’atteignent une par trimestre : {0}.", gradual.join(", "))}</li>
+          )}
+          <li>
+            {t("Votre classe est vérifiée 15 jours après la fin de chaque trimestre. Si un minimum n’est pas atteint, vous descendez d’une seule classe.")}
+          </li>
+          <li>
+            {t(
+              "Au-delà de {0} % de commandes remboursées dans le trimestre, vous ne montez pas.",
+              percent(rules.max_refunded),
+            )}
+          </li>
+          <li>
+            {t(
+              "Le cadeau part du minimum de la classe, plus {0} % des ventes et {1} par article de {2} ou plus au-dessus de ses minimums, sans dépasser le maximum.",
+              percent(rules.revenue_bonus),
+              money(rules.item_bonus),
+              money(rules.item_price),
+            )}
+          </li>
+          <li>
+            {t("Vous le prenez en argent ou en articles de la boutique, qui valent alors plus. Sans choix sous 30 jours, il est ajouté à vos gains.")}
+          </li>
+          <li>
+            {t("Montants en dollars canadiens. La livraison, les commandes annulées et les montants remboursés ne comptent pas.")}
+          </li>
+        </ul>
+      </section>
       <section aria-labelledby="regles">
         <h2 id="regles" className="titre-section">
           {t("Comment la commission est comptée")}
@@ -128,9 +187,12 @@ function Guide() {
 export default async function SellerPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const [me, { m }] = await Promise.all([getMe(), readParams(searchParams)]);
-  const result = me ? await api<SellerProfile>("/account/seller") : null;
+  const [result, classes] = await Promise.all([
+    me ? api<SellerProfile>("/account/seller") : null,
+    api<CurrentRules>("/seller-classes"),
+  ]);
+  const rules = classes.ok ? classes.data : null;
   const profile = result?.ok ? result.data : null;
-  const percent = profile && Number(profile.commission_percent).toLocaleString(t.tag);
 
   if (profile?.seller) {
     const { seller } = profile;
@@ -155,10 +217,14 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
             </a>
           </div>
         </section>
+        {profile.standing && rules && (
+          <StandingCard standing={profile.standing} rules={rules} />
+        )}
         <section className="card p-6 sm:p-8">
-          <h2 className="titre-section">{t("Commission")}</h2>
-          <p className="mt-3 font-display text-4xl font-bold">{t("{0} %", percent ?? "")}</p>
-          <p className="mt-2 text-muted">{t("Calculée sur chaque commande payée par votre lien.")}</p>
+          <h2 className="titre-section">{t("Mes gains")}</h2>
+          <p className="mt-2 text-muted">
+            {t("Calculés sur chaque commande payée par votre lien.")}
+          </p>
           {profile.earnings.length === 0 ? (
             <p className="mt-4 text-sm text-muted">{t("Aucune vente pour le moment.")}</p>
           ) : (
@@ -185,33 +251,51 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
               {t("Mes récompenses")}
             </h2>
             <ul className="mt-2 divide-y divide-line">
-              {profile.rewards.map((reward) => (
-                <li key={reward.id} className="flex flex-wrap items-center gap-3 py-4">
-                  <div className="min-w-0 flex-1 basis-56">
-                    <p className="break-words font-semibold">{reward.gift}</p>
-                    <p className="text-sm text-muted">
-                      {t("Trimestre {0} de {1}", ...quarterOf(reward.start))}
-                      {" · "}
-                      {t(
-                        reward.basis === "REVENUE"
-                          ? "n° {0} par chiffre d’affaires"
-                          : "n° {0} par nombre de ventes",
-                        reward.place,
+              {profile.rewards.map((reward) => {
+                const money = (value: string) => t.money(value, reward.currency);
+                const received = [
+                  ...reward.picks.map((pick) => pick.title),
+                  ...(Number(reward.cash_due) > 0
+                    ? [t("{0} avec vos gains", money(reward.cash_due ?? "0"))]
+                    : []),
+                ];
+                return (
+                  <li key={reward.id} className="flex flex-wrap items-center gap-3 py-4">
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="break-words font-semibold">
+                        {reward.chosen
+                          ? received.join(", ")
+                          : t(
+                              "{0} en argent ou {1} d’articles",
+                              money(reward.cash),
+                              money(reward.articles),
+                            )}
+                      </p>
+                      <p className="text-sm text-muted">
+                        {t("Trimestre {0} de {1}", ...quarterOf(reward.start))}, {reward.class_name}
+                      </p>
+                      {!reward.chosen && (
+                        <p className="text-sm text-muted">
+                          {t("À choisir avant le {0}", t.day(reward.choose_by))}
+                        </p>
                       )}
-                    </p>
-                  </div>
-                  <span className={`badge ${reward.delivered ? "badge-succes" : "badge-alerte"}`}>
-                    {reward.delivered ? t("Remis") : t("À recevoir")}
-                  </span>
-                </li>
-              ))}
+                    </div>
+                    {reward.chosen ? (
+                      <span className={`badge ${reward.delivered ? "badge-succes" : "badge-alerte"}`}>
+                        {reward.delivered ? t("Remis") : t("À recevoir")}
+                      </span>
+                    ) : (
+                      <Link href={`/vendeur/cadeau/${reward.id}`} className="btn btn-primary btn-sm">
+                        {t("Choisir mon cadeau")}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
-            <p className="text-sm text-muted">
-              {t("Bravo ! Nous vous écrivons pour convenir de la remise de chaque cadeau.")}
-            </p>
           </section>
         )}
-        <Guide />
+        {rules && <Guide rules={rules} current={profile.standing?.class_name} />}
       </div>
     );
   }
@@ -221,7 +305,12 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
       <PageHeader title={t("Vendez nos produits avec votre propre lien")}>
         <p className="max-w-xl text-white/75">
           {t("Perruques, mèches, soins et bijoux : partagez la boutique, elle s’occupe du stock, du paiement et de la livraison.")}
-          {percent && t(" Vous touchez {0} % sur chaque vente passée par votre lien.", percent)}
+          {rules &&
+            t(
+              " Vous touchez de {0} à {1} % par article vendu, selon votre classe.",
+              Number(rules.classes[0].commission).toLocaleString(t.tag),
+              Number(rules.highest).toLocaleString(t.tag),
+            )}
         </p>
         <p>
           <a href="#inscription" className="btn btn-or">
@@ -243,7 +332,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
       </ol>
 
       <div className="mt-10 space-y-10">
-        <Guide />
+        {rules && <Guide rules={rules} />}
       </div>
 
       <section id="inscription" className="card mt-10 p-6 sm:p-8">

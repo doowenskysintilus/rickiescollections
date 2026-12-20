@@ -43,6 +43,11 @@ def _sync_tracking(services: Container) -> int:
     return updated
 
 
+def _review_sellers(services: Container) -> int:
+    services.reward_service.settle_expired()
+    return services.class_service.review()
+
+
 JOBS: dict[str, Callable[[Container], object]] = {
     "release-abandoned": lambda c: c.checkout_service.sweep(),
     "dispatch-paid-orders": lambda c: c.fulfillment_service.dispatch_paid(),
@@ -52,6 +57,7 @@ JOBS: dict[str, Callable[[Container], object]] = {
     "refresh-rates": lambda c: c.rate_service.refresh(),
     "index-photos": lambda c: c.photo_search_service.index_missing(),
     "purge-tokens": lambda c: c.auth_service.purge_expired(),
+    "review-sellers": _review_sellers,
 }
 
 

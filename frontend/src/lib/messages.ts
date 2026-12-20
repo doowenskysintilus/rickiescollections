@@ -25,10 +25,19 @@ const MESSAGES: Record<string, string> = {
   reward_not_open:
     "Trop tôt : attendez 15 jours après la fin du trimestre, le temps de recevoir les retours.",
   reward_exists: "Ce vendeur a déjà un cadeau pour ce trimestre.",
-  reward_not_eligible:
-    "Ce vendeur n’est plus parmi les gagnants : le classement a changé entre-temps.",
+  reward_not_eligible: "Ce vendeur n’a pas gagné de cadeau pour ce trimestre.",
   reward_delivered: "Ce cadeau est déjà remis : il ne peut plus être retiré.",
-  invalid_commission: "Le pourcentage doit être compris entre 0 et 100.",
+  reward_waiting: "Le vendeur n’a pas encore choisi. Attendez sa réponse ou la date limite.",
+  reward_chosen: "Votre choix est déjà enregistré.",
+  reward_gone: "Ce cadeau n’est pas disponible.",
+  reward_expired: "Le délai pour choisir est passé : l’argent est ajouté à vos gains.",
+  reward_article: "Un des articles n’est plus proposé. Choisissez-en un autre.",
+  reward_too_dear: "Ces articles dépassent la valeur de votre cadeau. Retirez-en un.",
+  reward_saved: "Votre choix est enregistré. La boutique s’occupe de la suite.",
+  seller_suspended: "Votre lien vendeur est suspendu. Écrivez-nous pour en savoir plus.",
+  unknown_class: "Cette classe n’existe plus. Rechargez la page, puis réessayez.",
+  invalid_classes:
+    "Vérifiez les classes : la première commence à 0, chacune demande plus de commandes et de ventes que la précédente, sans commission plus basse, et le cadeau maximum n’est pas sous le minimum.",
   invalid_settings:
     "Vérifiez les valeurs : frais sous 20 %, marge sous 90 %, montants positifs et au moins un moyen de paiement.",
   missing_credentials: "Enregistrez les identifiants avant d’activer ce fournisseur.",
@@ -165,6 +174,7 @@ const MESSAGES: Record<string, string> = {
 
 const SUCCESS = new Set([
   "ok",
+  "reward_saved",
   "account_deleted",
   "password_changed",
   "reset_sent",

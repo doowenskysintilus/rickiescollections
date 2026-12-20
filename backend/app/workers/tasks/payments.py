@@ -1,4 +1,4 @@
-"""Scheduled payment housekeeping."""
+"""Scheduled payment and seller housekeeping."""
 
 from app.core.config.settings import get_settings
 from app.core.container import build_container
@@ -10,5 +10,15 @@ def release_abandoned() -> int:
     container = build_container(get_settings())
     try:
         return container.checkout_service.sweep()
+    finally:
+        container.database.dispose()
+
+
+@celery_app.task(name="app.workers.tasks.payments.review_sellers")
+def review_sellers() -> int:
+    container = build_container(get_settings())
+    try:
+        container.reward_service.settle_expired()
+        return container.class_service.review()
     finally:
         container.database.dispose()

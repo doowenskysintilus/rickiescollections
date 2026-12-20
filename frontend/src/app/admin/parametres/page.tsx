@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { Field, Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { setCommission } from "@/features/seller/actions";
 import { saveSettings } from "@/features/settings/actions";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
@@ -20,7 +19,6 @@ interface Settings {
   automatic_tax: boolean;
   exchange_rate_source: "manual" | "bank_of_canada";
   payment_methods: string[];
-  commission_percent: string;
 }
 
 // Immediate payments only: the order is confirmed when the customer leaves Stripe's page.
@@ -221,30 +219,13 @@ export default async function SettingsPage({
       </form>
 
       {me.permissions.includes("sellers.manage") && (
-        <form
-          action={setCommission}
-          className="card mt-6 flex flex-wrap items-end gap-4 p-5 sm:p-6"
-        >
-          <div className="mr-auto min-w-0">
-            <h2 className="font-semibold">Commission des vendeurs</h2>
-            <p className="mt-1 text-sm text-muted">
-              Le même pourcentage pour tous les vendeurs.
-            </p>
-          </div>
-          <label className="text-sm font-semibold">
-            Pourcentage
-            <input
-              name="percent"
-              inputMode="decimal"
-              autoComplete="off"
-              required
-              defaultValue={s.commission_percent}
-              key={s.commission_percent}
-              className="input mt-1.5 !w-32 tabular-nums"
-            />
-          </label>
-          <SubmitButton>Enregistrer le taux</SubmitButton>
-        </form>
+        <p className="mt-6 text-sm text-muted">
+          La commission des vendeurs se règle dans{" "}
+          <a href="/admin/classes" className="lien">
+            Classes
+          </a>
+          .
+        </p>
       )}
     </>
   );

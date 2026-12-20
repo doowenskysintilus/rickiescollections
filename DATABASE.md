@@ -89,11 +89,13 @@ notifications exist but **no code writes to them yet**.
 ## Sellers (migration 0003)
 
 - `sellers`: one per user; `slug` is the unique, permanent sub-domain.
-- `seller_rewards` (migration 0024): the gift of a seller for a quarter, one at most, with the
-  figures that earned it.
-- `commission_rates`: append-only history of the percentage shared by all sellers; the latest
-  row applies, 10 % when empty. Orders will have to copy the seller and the rate when payment is
-  built.
+- `seller_programs` (migration 0025, replaces `commission_rates`): the rules of the classes, one
+  version per quarter of effect; built-in defaults apply when empty.
+- `seller_class_changes` (0025): append-only history; the last row is the seller's class, none
+  means the first class.
+- `seller_rewards` (0024, rebuilt by 0025): the gift of a seller for a quarter, one at most, with
+  the figures that earned it and the seller's choice (cash or articles).
+- `order_items.commission_amount` (0025): commission of the article, frozen when the order is made.
 
 ## Jewelry suppliers (migration 0004)
 

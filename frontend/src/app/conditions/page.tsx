@@ -66,8 +66,8 @@ export default async function TermsPage() {
               <li>The link is kept for 30 days; if you follow several links, the last one counts.</li>
               <li>A seller earns nothing on their own orders.</li>
               <li>
-                The commission applies to the items, without shipping. Its rate is the same for
-                everyone.
+                The commission applies to the items, without shipping. Its rate depends on the
+                seller’s class and can be lower on some items. A refund takes it back.
               </li>
               <li>
                 It does not change the price paid. The shop pays it to the seller; the payout is not
@@ -148,8 +148,8 @@ export default async function TermsPage() {
             </li>
             <li>Un vendeur ne touche rien sur ses propres commandes.</li>
             <li>
-              La commission porte sur les articles, sans la livraison. Son taux est le même pour
-              tous.
+              La commission porte sur les articles, sans la livraison. Son taux dépend de la classe
+              du vendeur et peut être réduit sur certains articles. Un remboursement la retire.
             </li>
             <li>
               Elle ne change pas le prix payé. La boutique la verse au vendeur ; le versement n’est

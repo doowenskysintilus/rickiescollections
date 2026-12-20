@@ -235,7 +235,7 @@ export default async function SellerSalesPage({ searchParams }: { searchParams: 
         </>
       )}
       <p className="mt-4 text-xs text-muted">
-        {t("Ventes payées entre le {0} et le {1} (heure UTC). Une commande annulée ou remboursée ne compte plus. Le gain d’une commande est réparti entre ses articles selon leur prix. Les gains sont versés par la boutique.", report.start, report.end)}
+        {t("Ventes payées entre le {0} et le {1} (heure UTC). Une commande annulée ou remboursée ne compte plus. Le gain est calculé article par article ; un remboursement le réduit. Les gains sont versés par la boutique.", report.start, report.end)}
       </p>
     </div>
   );

@@ -101,9 +101,12 @@ import, and editing existing products, brands and categories.
 | `GET /api/v1/sellers/{slug}` | public (name only, active sellers) |
 | `GET /api/v1/admin/sellers` | `sellers.manage` |
 | `PATCH /api/v1/admin/sellers/{id}` | `sellers.manage` |
-| `PUT /api/v1/admin/commission` | `sellers.manage` |
-| `GET /api/v1/admin/rewards?period=2026-07-01&basis=SALES` (or `REVENUE`) | `sellers.manage` |
-| `POST /api/v1/admin/rewards` (`seller_id`, `period`, `basis`, `product_id`) | `sellers.manage` |
+| `PUT /api/v1/admin/sellers/{id}/class` (`class_key`, `note`) | `sellers.manage` |
+| `GET /api/v1/seller-classes` | public |
+| `GET`, `PUT /api/v1/admin/seller-classes` (all the rules; applies from the next quarter) | `sellers.manage` |
+| `GET /api/v1/admin/rewards?period=2026-07-01` | `sellers.manage` |
+| `POST /api/v1/admin/rewards` (`seller_id`, `period`; the amount is computed) | `sellers.manage` |
+| `GET`, `POST /api/v1/account/seller/rewards/{id}` (`variant_ids`; empty means cash) | the seller |
 | `PATCH` (`delivered`), `DELETE /api/v1/admin/rewards/{id}` | `sellers.manage` |
 
 ## Jewelry suppliers and fulfillment

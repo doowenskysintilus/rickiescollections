@@ -789,8 +789,6 @@ export const EN = {
 
   // Sellers
   "Vendez nos produits avec votre propre lien": "Sell our products with your own link",
-  " Vous touchez {0} % sur chaque vente passée par votre lien.":
-    " You earn {0}% on every sale made through your link.",
   "Perruques, mèches, soins et bijoux : partagez la boutique, elle s’occupe du stock, du paiement et de la livraison.":
     "Wigs, extensions, hair care and jewelry: share the shop, and it takes care of stock, payment and delivery.",
   "Créez votre lien": "Create your link",
@@ -811,8 +809,6 @@ export const EN = {
   "Un panier abandonné ou un paiement refusé ne donne pas de commission.":
     "An abandoned cart or a declined payment earns no commission.",
   "Calcul sur les articles": "Calculated on the items",
-  "La commission porte sur le prix des articles, sans la livraison.":
-    "The commission applies to the price of the items, without shipping.",
   "Pas sur vos propres achats": "Not on your own purchases",
   "Une commande passée avec votre compte ne vous rapporte rien.":
     "An order placed with your account earns you nothing.",
@@ -844,8 +840,110 @@ export const EN = {
   "Dans « Mes ventes », une fois connecté : vos gains, vos ventes par produit et leur évolution sur la période de votre choix.":
     "In “My sales”, once signed in: your earnings, your sales by product and how they change over the period you choose.",
   "La commission peut-elle changer ?": "Can the commission change?",
-  "Oui, la boutique fixe un pourcentage commun à tous. Chaque vente garde le taux en vigueur au moment de l’achat.":
-    "Yes, the shop sets one percentage for everyone. Each sale keeps the rate in force at the time of purchase.",
+  "Le pourcentage de votre classe porte sur le prix de chaque article, sans la livraison. Il peut être réduit sur un article qui laisse peu à la boutique : vous voyez le montant exact de chaque vente.":
+    "The percentage of your class applies to the price of each item, without shipping. It can be lower on an item that leaves little to the shop: you see the exact amount of every sale.",
+  Remboursements: "Refunds",
+  "Si un client est remboursé, la commission de cet article est retirée.":
+    "If a customer is refunded, the commission on that item is taken back.",
+  "Oui, elle suit votre classe. Chaque vente garde le taux en vigueur au moment de l’achat. Si la boutique modifie les classes, c’est à partir du trimestre suivant.":
+    "Yes, it follows your class. Each sale keeps the rate in force at the time of purchase. If the shop changes the classes, it is from the next quarter.",
+  "Les classes": "The classes",
+  "Plus vous vendez dans un trimestre, plus votre classe monte, avec sa commission et son cadeau. Il faut atteindre les deux minimums : les commandes et les ventes.":
+    "The more you sell in a quarter, the higher your class, with its commission and gift. You need to reach both minimums: orders and sales.",
+  "Minimums par trimestre, commission et cadeau de chaque classe":
+    "Minimums per quarter, commission and gift of each class",
+  "À partir du {0}": "From {0}",
+  "Vous montez dès que les deux minimums sont atteints. La nouvelle commission vaut pour les ventes suivantes.":
+    "You move up as soon as both minimums are reached. The new commission applies to the sales that follow.",
+  "Ces classes s’atteignent une par trimestre : {0}.":
+    "These classes are reached one per quarter: {0}.",
+  "Votre classe est vérifiée 15 jours après la fin de chaque trimestre. Si un minimum n’est pas atteint, vous descendez d’une seule classe.":
+    "Your class is checked 15 days after the end of each quarter. If a minimum is missed, you move down one class only.",
+  "Au-delà de {0} % de commandes remboursées dans le trimestre, vous ne montez pas.":
+    "Above {0}% of orders refunded in the quarter, you do not move up.",
+  "Le cadeau part du minimum de la classe, plus {0} % des ventes et {1} par article de {2} ou plus au-dessus de ses minimums, sans dépasser le maximum.":
+    "The gift starts at the class minimum, plus {0}% of sales and {1} per item of {2} or more above its minimums, up to the maximum.",
+  "Vous le prenez en argent ou en articles de la boutique, qui valent alors plus. Sans choix sous 30 jours, il est ajouté à vos gains.":
+    "You take it in cash, or in items from the shop, which are then worth more. Without a choice within 30 days, it is added to your earnings.",
+  "Montants en dollars canadiens. La livraison, les commandes annulées et les montants remboursés ne comptent pas.":
+    "Amounts in Canadian dollars. Shipping, cancelled orders and refunded amounts do not count.",
+  "Calculés sur chaque commande payée par votre lien.":
+    "Worked out on every order paid through your link.",
+  " Vous touchez de {0} à {1} % par article vendu, selon votre classe.":
+    " You earn {0} to {1}% per item sold, depending on your class.",
+  "{0} avec vos gains": "{0} with your earnings",
+  "{0} en argent ou {1} d’articles": "{0} in cash or {1} in items",
+  "À choisir avant le {0}": "Choose by {0}",
+  "Choisir mon cadeau": "Choose my gift",
+  Classe: "Class",
+  Commandes: "Orders",
+  Cadeau: "Gift",
+  "Votre classe": "Your class",
+  "{0} à {1}": "{0} to {1}",
+  Aucun: "None",
+  "Ma classe": "My class",
+  "jusqu’à {0} % de commission par article": "up to {0}% commission per item",
+  "Ce trimestre, du {0} au {1}": "This quarter, {0} to {1}",
+  "{0} commande{1}": "{0} order{1}",
+  "{0} de ventes": "{0} in sales",
+  "sur {0} pour {1}": "of {0} for {1}",
+  "Plus de {0} % de vos commandes ont été remboursées ce trimestre : vous ne pouvez pas monter de classe pour le moment.":
+    "More than {0}% of your orders were refunded this quarter: you cannot move up for now.",
+  "Plus que {0} pour passer {1} et toucher jusqu’à {2} % par article.":
+    "You still need {0} to reach {1} and earn up to {2}% per item.",
+  "La classe {0} s’atteint après un trimestre commencé dans la classe {1}.":
+    "The {0} class is reached after starting a quarter in the {1} class.",
+  "Vous avez atteint les minimums de la classe {0}. Le changement se fait chaque nuit.":
+    "You have reached the minimums of the {0} class. Changes are made every night.",
+  "Pour rester {0} : encore {1} avant le {2}. La vérification se fait le {3}.":
+    "To stay {0}, you still need {1} by {2}. The check is on {3}.",
+  "Vous avez de quoi rester {0} au prochain trimestre.":
+    "You have enough to stay {0} next quarter.",
+  "Mon cadeau de ce trimestre": "My gift this quarter",
+  "en argent, ou {0} d’articles de la boutique": "in cash, or {0} in items from the shop",
+  "Voir le calcul": "See how it is worked out",
+  "Minimum de la classe {0}": "{0} class minimum",
+  "{0} % des ventes au-dessus du minimum": "{0}% of sales above the minimum",
+  "{0} par article de {1} ou plus, au-dessus du minimum":
+    "{0} per item of {1} or more, above the minimum",
+  "Au plus {0} dans cette classe.": "At most {0} in this class.",
+  "Pas encore de cadeau : il commence à la classe {0}.":
+    "No gift yet: it starts with the {0} class.",
+  "Le montant peut encore changer. Après les retours, la boutique le confirme à partir du {0}.":
+    "The amount can still change. Once returns are in, the shop confirms it from {0}.",
+  "Chercher un article": "Search for an item",
+  "dépasse ce qu’il vous reste": "more than you have left",
+  "{0} d’articles sur {1}": "{0} in items out of {1}",
+  "Le reste vous rapporte {0} en argent.": "The rest earns you {0} in cash.",
+  "Prendre ces articles ?": "Take these items?",
+  "Vous recevrez {0} d’articles et {1} avec vos gains. Ce choix est définitif.":
+    "You will receive {0} in items and {1} with your earnings. This choice is final.",
+  "Prendre ces articles": "Take these items",
+  "Trimestre {0} de {1}, classe {2}. Choisissez avant le {3} : sans réponse, l’argent est ajouté à vos gains.":
+    "Q{0} {1}, {2} class. Choose by {3}: without an answer, the cash is added to your earnings.",
+  "{0} en argent": "{0} in cash",
+  "Ajoutés à vos prochains gains.": "Added to your next earnings.",
+  "Prendre l’argent ?": "Take the cash?",
+  "{0} seront ajoutés à vos gains. Ce choix est définitif.":
+    "{0} will be added to your earnings. This choice is final.",
+  "Prendre l’argent": "Take the cash",
+  "Ou jusqu’à {0} d’articles": "Or up to {0} in items",
+  "La boutique paie la livraison et vous écrit pour l’adresse.":
+    "The shop pays for shipping and writes to you for the address.",
+  "Aucun article ne correspond à ce montant pour le moment. Vous pouvez prendre l’argent.":
+    "No item fits this amount for now. You can take the cash.",
+  "Votre choix est déjà enregistré.": "Your choice is already saved.",
+  "Ce cadeau n’est pas disponible.": "This gift is not available.",
+  "Le délai pour choisir est passé : l’argent est ajouté à vos gains.":
+    "The time to choose has passed: the cash is added to your earnings.",
+  "Un des articles n’est plus proposé. Choisissez-en un autre.":
+    "One of the items is no longer offered. Choose another one.",
+  "Ces articles dépassent la valeur de votre cadeau. Retirez-en un.":
+    "These items are worth more than your gift. Remove one.",
+  "Votre choix est enregistré. La boutique s’occupe de la suite.":
+    "Your choice is saved. The shop takes care of the rest.",
+  "Votre lien vendeur est suspendu. Écrivez-nous pour en savoir plus.":
+    "Your seller link is suspended. Write to us to find out more.",
   "Mon espace vendeur": "My seller space",
   Actif: "Active",
   Suspendu: "Suspended",
@@ -854,19 +952,13 @@ export const EN = {
   "Copier le lien": "Copy the link",
   "Lien copié": "Link copied",
   Commission: "Commission",
-  "Calculée sur chaque commande payée par votre lien.":
-    "Calculated on every order paid through your link.",
   "Aucune vente pour le moment.": "No sales yet.",
   "{0} vente{1} en {2}": "{0} sale{1} in {2}",
   "Voir mes ventes et mes gains": "View my sales and earnings",
   "Mes récompenses": "My rewards",
   "Trimestre {0} de {1}": "Q{0} {1}",
-  "n° {0} par nombre de ventes": "No. {0} by number of sales",
-  "n° {0} par chiffre d’affaires": "No. {0} by revenue",
   Remis: "Handed over",
   "À recevoir": "To receive",
-  "Bravo ! Nous vous écrivons pour convenir de la remise de chaque cadeau.":
-    "Well done! We write to you to arrange the handover of each gift.",
   "Nom affiché sur votre boutique": "Name shown on your shop",
   "Nom de votre lien": "Name of your link",
   "Lettres minuscules, chiffres et tirets. Votre adresse : votre-nom.{0}. Il ne pourra plus être changé.":
@@ -895,8 +987,8 @@ export const EN = {
   Date: "Date",
   Statut: "Status",
   "Mon gain": "My earnings",
-  "Ventes payées entre le {0} et le {1} (heure UTC). Une commande annulée ou remboursée ne compte plus. Le gain d’une commande est réparti entre ses articles selon leur prix. Les gains sont versés par la boutique.":
-    "Sales paid between {0} and {1} (UTC). A cancelled or refunded order no longer counts. An order’s earnings are split between its items according to their price. Earnings are paid by the shop.",
+  "Ventes payées entre le {0} et le {1} (heure UTC). Une commande annulée ou remboursée ne compte plus. Le gain est calculé article par article ; un remboursement le réduit. Les gains sont versés par la boutique.":
+    "Sales paid between {0} and {1} (UTC). A cancelled or refunded order no longer counts. Earnings are worked out item by item; a refund lowers them. Earnings are paid by the shop.",
   "7 jours": "7 days",
   "30 jours": "30 days",
   "90 jours": "90 days",

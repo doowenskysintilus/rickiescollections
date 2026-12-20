@@ -13,6 +13,7 @@ from app.application.services.bundle_service import BundleService
 from app.application.services.cart_service import CartService
 from app.application.services.catalog_service import CatalogService
 from app.application.services.checkout_service import CheckoutService
+from app.application.services.class_service import ClassService
 from app.application.services.collection_service import CollectionService
 from app.application.services.cosmetic_service import CosmeticService
 from app.application.services.fulfillment_service import FulfillmentService
@@ -76,6 +77,7 @@ class Container:
     collection_service: CollectionService
     account_service: AccountService
     seller_service: SellerService
+    class_service: ClassService
     reward_service: RewardService
     supplier_sync_service: SupplierSyncService
     syncee_webhook_service: SynceeWebhookService
@@ -161,6 +163,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         ),
         settings.site_url,
         LiveShipping(store),
+        fees,
     )
     sync_service = SupplierSyncService(uow, access, fees)
     fulfillment_service = FulfillmentService(uow, access)
@@ -176,6 +179,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         checkout_service=checkout_service,
         account_service=AccountService(uow),
         seller_service=SellerService(uow),
+        class_service=ClassService(uow, fees),
         reward_service=RewardService(uow),
         catalog_service=CatalogService(uow),
         brand_service=BrandService(uow),

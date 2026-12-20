@@ -12,7 +12,7 @@ import { getT } from "@/lib/i18n/server";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requirePermission } from "@/services/session";
-import { type Reward, type RewardBasis, quarterOf } from "@/types/rewards";
+import { type Reward, quarterOf } from "@/types/rewards";
 
 export const metadata: Metadata = { title: "Récompenses" };
 
@@ -21,30 +21,23 @@ interface Rewards {
   end: string;
   opens_on: string;
   open: boolean;
-  basis: RewardBasis;
   quarters: string[];
-  winners: number;
-  min_orders: number;
   currency: string;
   missing_rates: string[];
-  ranking: {
-    place: number;
+  due: {
     seller_id: number;
     display_name: string;
     email: string;
+    class_name: string;
     orders: number;
+    items: number;
     revenue: string;
-    eligible: boolean;
-    rewarded: boolean;
+    cash: string;
+    articles: string;
   }[];
   rewards: (Reward & { display_name: string; email: string; orders: number; revenue: string })[];
-  gifts: { id: number; title: string }[];
 }
 
-const BASES: Record<RewardBasis, string> = {
-  SALES: "Plus de ventes",
-  REVENUE: "Plus de chiffre d’affaires",
-};
 const PILL =
   "btn btn-secondary btn-sm aria-[current=true]:!border-prune aria-[current=true]:!bg-prune-pale aria-[current=true]:!text-prune";
 
@@ -52,30 +45,31 @@ const quarterName = (start: string) => {
   const [quarter, year] = quarterOf(start);
   return `T${quarter} ${year}`;
 };
-const ordinal = (place: number) => (place === 1 ? "1er" : `${place}e`);
-const sales = (count: number) => `${count} vente${count > 1 ? "s" : ""}`;
+const count = (value: number, word: string) => `${value} ${word}${value > 1 ? "s" : ""}`;
 
 export default async function RewardsPage({ searchParams }: { searchParams: SearchParams }) {
   await requirePermission("sellers.manage");
   const t = await getT();
-  const { m, period, basis } = await readParams(searchParams);
-  const query = new URLSearchParams({ ...(period && { period }), ...(basis && { basis }) });
+  const { m, period } = await readParams(searchParams);
+  const query = new URLSearchParams({ ...(period && { period }) });
   const result = await api<Rewards>(`/admin/rewards?${query}`);
   if (!result.ok) {
     return <Notice code={result.status === 422 ? "invalid_quarter" : result.code} />;
   }
   const page = result.data;
-  const link = (change: Record<string, string>) =>
-    `/admin/recompenses?${new URLSearchParams({ period: page.start, basis: page.basis, ...change })}`;
+  const money = (value: string) => t.money(value, page.currency);
 
   return (
     <>
       <PageHeader title="Récompenses" />
       <Notice code={m} />
       <p className="mb-6 max-w-prose text-sm text-muted">
-        Chaque trimestre, offrez un article de la boutique aux {page.winners} premiers vendeurs, à
-        partir de {page.min_orders} ventes. Rien n’est attribué sans votre accord, et un vendeur
-        reçoit un seul cadeau par trimestre.
+        Le montant vient des résultats du trimestre et des{" "}
+        <Link href="/admin/classes" className="lien">
+          classes
+        </Link>
+        . Rien n’est offert sans votre accord. Le vendeur a ensuite 30 jours pour choisir entre
+        l’argent et des articles.
       </p>
 
       <div className="card mb-6 space-y-4 p-4 sm:p-5">
@@ -85,27 +79,12 @@ export default async function RewardsPage({ searchParams }: { searchParams: Sear
             {page.quarters.map((start, index) => (
               <Link
                 key={start}
-                href={link({ period: start })}
+                href={`/admin/recompenses?period=${start}`}
                 aria-current={start === page.start ? "true" : undefined}
                 className={PILL}
               >
                 {quarterName(start)}
                 {index === 0 && " (en cours)"}
-              </Link>
-            ))}
-          </div>
-        </nav>
-        <nav aria-label="Classement">
-          <p className="label">Classement</p>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(BASES) as RewardBasis[]).map((key) => (
-              <Link
-                key={key}
-                href={link({ basis: key })}
-                aria-current={key === page.basis ? "true" : undefined}
-                className={PILL}
-              >
-                {BASES[key]}
               </Link>
             ))}
           </div>
@@ -119,111 +98,68 @@ export default async function RewardsPage({ searchParams }: { searchParams: Sear
       </MissingRates>
       {!page.open && (
         <p role="status" className="mb-6 rounded-control bg-alerte-pale px-4 py-3 text-sm text-alerte">
-          Classement provisoire : les cadeaux pourront être attribués à partir du{" "}
+          Montants provisoires : les cadeaux pourront être offerts à partir du{" "}
           {t.day(page.opens_on)}, 15 jours après la fin du trimestre, une fois les retours reçus.
         </p>
       )}
 
-      <section aria-labelledby="classement">
-        <h2 id="classement" className="titre-section mb-4">
-          Classement du {t.day(page.start)} au {t.day(page.end)}
+      <section aria-labelledby="a-offrir">
+        <h2 id="a-offrir" className="titre-section mb-4">
+          À offrir, du {t.day(page.start)} au {t.day(page.end)}
         </h2>
-        {page.ranking.length === 0 ? (
+        {page.due.length === 0 ? (
           <EmptyState
-            title="Aucune vente sur ce trimestre"
-            detail="Les vendeurs apparaissent ici dès qu’une commande passée par leur lien est payée."
+            title="Aucun cadeau à offrir pour ce trimestre"
+            detail="Les vendeurs apparaissent ici quand leurs commandes et leurs ventes atteignent les minimums d’une classe avec cadeau."
           />
         ) : (
-          <ol className="card divide-y divide-line">
-            {page.ranking.map((row) => (
+          <ul className="card divide-y divide-line">
+            {page.due.map((row) => (
               <li key={row.seller_id} className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-                <span
-                  className={`grid size-11 shrink-0 place-items-center rounded-full font-bold ${
-                    row.eligible ? "bg-prune text-white" : "bg-canvas text-muted"
-                  }`}
-                >
-                  {ordinal(row.place)}
-                </span>
-                <div className="min-w-0 flex-1 basis-40">
-                  <p className="truncate font-semibold">{row.display_name}</p>
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">
+                    <span className="break-words">{row.display_name}</span>
+                    <span className="badge badge-neutre">{row.class_name}</span>
+                  </p>
                   <p className="truncate text-sm text-muted">{row.email}</p>
                   <p className="mt-1 text-sm tabular-nums">
-                    <span className={page.basis === "SALES" ? "font-bold" : "text-muted"}>
-                      {sales(row.orders)}
-                    </span>
-                    {" · "}
-                    <span className={page.basis === "REVENUE" ? "font-bold" : "text-muted"}>
-                      {t.money(row.revenue, page.currency)}
-                    </span>
+                    {count(row.orders, "commande")}, {money(row.revenue)},{" "}
+                    {count(row.items, "article")} pour le calcul
                   </p>
                 </div>
-                {row.rewarded ? (
-                  <span className="badge badge-succes">Déjà récompensé</span>
-                ) : !row.eligible ? (
-                  <span className="text-sm text-muted">
-                    {row.orders < page.min_orders
-                      ? `Moins de ${page.min_orders} ventes`
-                      : `Après la ${page.winners}e place`}
-                  </span>
-                ) : (
-                  page.open &&
-                  (page.gifts.length === 0 ? (
-                    <span className="text-sm text-muted">Aucun article en vente à offrir</span>
-                  ) : (
-                    <form
-                      action={giveReward}
-                      className="flex w-full flex-wrap items-end gap-3 sm:w-auto"
+                <p className="tabular-nums">
+                  <span className="block text-xl font-bold">{money(row.cash)}</span>
+                  <span className="text-sm text-muted">ou {money(row.articles)} d’articles</span>
+                </p>
+                {page.open && (
+                  <form action={giveReward}>
+                    <input type="hidden" name="seller_id" value={row.seller_id} />
+                    <input type="hidden" name="period" value={page.start} />
+                    <ConfirmButton
+                      title={`Offrir ${money(row.cash)} à ${row.display_name} ?`}
+                      detail={`Le vendeur recevra un courriel et choisira entre l’argent et ${money(row.articles)} d’articles.`}
+                      className="btn btn-primary"
                     >
-                      <input type="hidden" name="seller_id" value={row.seller_id} />
-                      <input type="hidden" name="period" value={page.start} />
-                      <input type="hidden" name="basis" value={page.basis} />
-                      <div className="w-full sm:w-64">
-                        <label htmlFor={`cadeau-${row.seller_id}`} className="label">
-                          Cadeau
-                        </label>
-                        <select
-                          id={`cadeau-${row.seller_id}`}
-                          name="product_id"
-                          required
-                          defaultValue=""
-                          className="input"
-                        >
-                          <option value="" disabled>
-                            Choisir un article
-                          </option>
-                          {page.gifts.map((gift) => (
-                            <option key={gift.id} value={gift.id}>
-                              {gift.title}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <ConfirmButton
-                        title={`Offrir ce cadeau à ${row.display_name} ?`}
-                        detail="Le vendeur le verra dans son espace et recevra un courriel."
-                        className="btn btn-primary"
-                      >
-                        Attribuer
-                      </ConfirmButton>
-                    </form>
-                  ))
+                      Offrir
+                    </ConfirmButton>
+                  </form>
                 )}
               </li>
             ))}
-          </ol>
+          </ul>
         )}
         <p className="mt-3 max-w-prose text-xs text-muted">
           Prix des articles, sans la livraison, en {page.currency}. Les commandes annulées et les
-          montants remboursés sont retirés. À égalité, l’autre classement départage.
+          montants remboursés sont retirés.
         </p>
       </section>
 
       <section aria-labelledby="attribues" className="mt-10">
         <h2 id="attribues" className="titre-section mb-4">
-          Cadeaux attribués
+          Cadeaux offerts
         </h2>
         {page.rewards.length === 0 ? (
-          <p className="card p-4 text-sm text-muted">Aucun cadeau attribué pour le moment.</p>
+          <p className="card p-4 text-sm text-muted">Aucun cadeau offert pour le moment.</p>
         ) : (
           <>
             <ul className="card divide-y divide-line">
@@ -231,28 +167,58 @@ export default async function RewardsPage({ searchParams }: { searchParams: Sear
                 <li key={reward.id} className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="flex flex-wrap items-center gap-2 font-semibold">
-                      <span className="break-words">{reward.gift}</span>
-                      <span className={`badge ${reward.delivered ? "badge-succes" : "badge-alerte"}`}>
-                        {reward.delivered ? "Remis" : "À remettre"}
+                      <span className="break-words">{reward.display_name}</span>
+                      <span
+                        className={`badge ${
+                          reward.delivered
+                            ? "badge-succes"
+                            : reward.chosen
+                              ? "badge-alerte"
+                              : "badge-neutre"
+                        }`}
+                      >
+                        {reward.delivered
+                          ? "Remis"
+                          : reward.chosen
+                            ? "À remettre"
+                            : "Choix en attente"}
                       </span>
                     </p>
-                    <p className="truncate text-sm text-muted">
-                      {reward.display_name}, {reward.email}
-                    </p>
+                    <p className="truncate text-sm text-muted">{reward.email}</p>
                     <p className="text-sm text-muted">
-                      {quarterName(reward.start)}, {ordinal(reward.place)} :{" "}
-                      {BASES[reward.basis].toLowerCase()} ({sales(reward.orders)},{" "}
-                      {t.money(reward.revenue, page.currency)})
+                      {quarterName(reward.start)}, {reward.class_name} (
+                      {count(reward.orders, "commande")}, {money(reward.revenue)})
                     </p>
+                    {reward.chosen ? (
+                      <ul className="mt-2 space-y-1 text-sm tabular-nums">
+                        {reward.picks.map((pick, index) => (
+                          <li key={index} className="break-words">
+                            {[pick.title, pick.name, pick.sku].filter(Boolean).join(", ")}
+                            {Number(pick.price) > 0 && ` : ${money(pick.price)}`}
+                          </li>
+                        ))}
+                        {Number(reward.cash_due) > 0 && (
+                          <li className="font-semibold">
+                            {money(reward.cash_due ?? "0")} à verser avec sa commission
+                          </li>
+                        )}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-sm tabular-nums">
+                        {money(reward.cash)} ou {money(reward.articles)} d’articles, à choisir avant
+                        le {t.day(reward.choose_by)}
+                      </p>
+                    )}
                   </div>
                   <form action={setRewardDelivered} className="flex flex-wrap gap-2">
                     <input type="hidden" name="reward_id" value={reward.id} />
                     <input type="hidden" name="period" value={page.start} />
-                    <input type="hidden" name="basis" value={page.basis} />
                     <input type="hidden" name="delivered" value={String(!reward.delivered)} />
-                    <SubmitButton className="btn btn-secondary btn-sm">
-                      {reward.delivered ? "Pas encore remis" : "Marquer comme remis"}
-                    </SubmitButton>
+                    {reward.chosen && (
+                      <SubmitButton className="btn btn-secondary btn-sm">
+                        {reward.delivered ? "Pas encore remis" : "Marquer comme remis"}
+                      </SubmitButton>
+                    )}
                     {!reward.delivered && (
                       <ConfirmButton
                         title="Retirer ce cadeau ?"
@@ -267,8 +233,8 @@ export default async function RewardsPage({ searchParams }: { searchParams: Sear
               ))}
             </ul>
             <p className="mt-3 max-w-prose text-xs text-muted">
-              Convenez de la taille, de la couleur et de l’adresse avec le vendeur, puis commandez
-              l’article vous-même : le stock et le fournisseur ne sont pas touchés ici.
+              Demandez l’adresse au vendeur, puis commandez les articles vous-même, livraison à
+              votre charge : le stock et le fournisseur ne sont pas touchés ici.
             </p>
           </>
         )}

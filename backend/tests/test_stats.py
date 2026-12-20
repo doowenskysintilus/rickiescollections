@@ -68,7 +68,7 @@ def test_a_seller_sees_only_their_own_sales_and_earnings(shop, stripe, app):  # 
     def report() -> dict:
         return services.stats_service.seller_report(identity.user_id, today, today, "CAD")
 
-    ready_cart(shop, quantity=2)  # 2 x 199.00 CAD, 10 % commission
+    ready_cart(shop, quantity=2)  # 2 x 199.00 CAD, 5 % for the first class
     assert checkout(shop, seller_slug="nadia").status_code == 201
     assert report()["summary"]["orders"] == 0  # not paid yet
     webhook(shop, stripe.pay())
@@ -81,15 +81,15 @@ def test_a_seller_sees_only_their_own_sales_and_earnings(shop, stripe, app):  # 
             "orders": 1,
             "items_sold": 2,
             "sales": "398.00",
-            "commission": "39.80",
-            "average_commission": "39.80",
+            "commission": "19.90",
+            "average_commission": "19.90",
         }
     )
     assert mine["products"] == [
-        {"label": "Silk Wig", "orders": 1, "quantity": 2, "sales": "398.00", "commission": "39.80"}
+        {"label": "Silk Wig", "orders": 1, "quantity": 2, "sales": "398.00", "commission": "19.90"}
     ]
-    assert mine["series"] == [{"period": today.isoformat(), "revenue": "39.80"}]
-    assert mine["recent"][0]["commission"] == "39.80"
+    assert mine["series"] == [{"period": today.isoformat(), "revenue": "19.90"}]
+    assert mine["recent"][0]["commission"] == "19.90"
     assert "cost" not in str(mine) and "email" not in str(mine)  # nothing about the shop or buyers
 
     with pytest.raises(NotFoundError):  # an account that is not a seller

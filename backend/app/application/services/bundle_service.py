@@ -24,7 +24,7 @@ from app.application.services.currency_service import convert, find_rate, requir
 from app.application.services.english_texts import category_name_en, english, options_en
 from app.application.services.price_view import current_price, price_in
 from app.application.services.pricing_service import FeeSchedule
-from app.application.services.seller_service import commission_rate
+from app.application.services.seller_program import highest_commission
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS, KITTING
 from app.domain.services.pricing import CostInputs, analyze
@@ -297,7 +297,7 @@ class BundleService:
                 fee_rate=self._fees.rate,
                 fee_fixed=self._fees.fixed,
                 tax_rate=tax_rate,
-                commission_rate=commission_rate(uow),
+                commission_rate=highest_commission(uow),
             ),
         )
         cent = Decimal("0.01")

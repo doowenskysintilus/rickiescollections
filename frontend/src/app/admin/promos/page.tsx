@@ -267,7 +267,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
         arrondi au cent ; si le prix courant change, le rabais en pourcentage est conservé. La marge
         compte le fournisseur le plus cher, les frais de paiement{" "}
         {`(${(rates.feeRate * 100).toLocaleString("fr-CA")} % + ${rates.feeFixed.toLocaleString("fr-CA", { minimumFractionDigits: 2 })} par vente)`}{" "}
-        et la commission vendeur ({(rates.commission * 100).toLocaleString("fr-CA")} %), comme si
+        et la commission vendeur la plus haute ({(rates.commission * 100).toLocaleString("fr-CA")} %), comme si
         chaque vente passait par un vendeur.
       </p>
     </>

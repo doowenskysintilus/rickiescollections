@@ -20,7 +20,7 @@ Send = Callable[[str, str, str], None]  # (to, subject, plain-text body)
 
 SHIPPED, DELIVERED = "parcel.shipped", "parcel.delivered"
 RESET, VERIFY = "account.reset", "account.verify"
-REWARD = "seller.reward"
+REWARD, RISK = "seller.reward", "seller.risk"
 # How long each e-mail is worth sending: a week-old "your parcel left" is noise (e.g. when SMTP
 # is configured long after launch), and an account link is useless once it has expired.
 LINK_LIFETIME = {RESET: timedelta(hours=1), VERIFY: timedelta(days=2)}
@@ -28,6 +28,7 @@ STALE_AFTER = {
     SHIPPED: timedelta(days=7),
     DELIVERED: timedelta(days=7),
     REWARD: timedelta(days=30),
+    RISK: timedelta(days=14),
     **LINK_LIFETIME,
 }
 
@@ -95,37 +96,78 @@ class NotificationService:
             return self._account_link(user, notification)
         if notification.kind == REWARD:
             return self._reward(user, notification)
+        if notification.kind == RISK:
+            return self._risk(user, notification)
         return self._parcel(user, notification)
 
     def _reward(self, user: User, notification: Notification) -> tuple[str, str]:
         reward = notification.payload
-        place, start = int(str(reward["place"])), str(reward["start"])
+        start = str(reward["start"])
         year, quarter = start[:4], (int(start[5:7]) + 2) // 3
-        revenue = reward["basis"] == "REVENUE"
+        cash, articles = str(reward["cash"]), str(reward["articles"]).removesuffix(".00")
         name = user.customer.first_name if user.customer else ""
         lines = [
             f"Bonjour {name},".replace(" ,", ","),
             "",
-            f"Bravo ! Vous êtes {place}{'re' if place == 1 else 'e'} au classement des vendeurs "
-            f"par {"chiffre d'affaires" if revenue else 'nombre de ventes'} "
-            f"(trimestre {quarter} de {year}).",
-            f"Votre cadeau : {reward['gift']}",
-            "Nous vous écrirons pour convenir de la remise. Votre espace vendeur :",
+            f"Bravo ! Vos résultats du trimestre {quarter} de {year} sont de la classe "
+            f"{reward['class_name']}.",
+            f"Votre cadeau, au choix : {cash.replace('.', ',')} $ ajoutés à vos gains, ou des "
+            f"articles de la boutique pour {articles} $ (dollars canadiens).",
+            f"Choisissez avant le {reward['choose_by']} dans votre espace vendeur. Sans réponse, "
+            "le montant est ajouté à vos gains :",
             f"{self._site_url}/vendeur",
             "",
             "-----",
             "",
             f"Hello {name},".replace(" ,", ","),
             "",
-            f"Well done! You are number {place} in the sellers' ranking "
-            f"by {'revenue' if revenue else 'number of sales'} (Q{quarter} {year}).",
-            f"Your gift: {reward['gift_en']}",
-            "We will write to you to arrange the handover. Your seller space:",
+            f"Well done! Your results for Q{quarter} {year} are in the "
+            f"{reward['class_name_en']} class.",
+            f"Your gift, as you prefer: ${cash} added to your earnings, or articles from the "
+            f"shop worth ${articles} (Canadian dollars).",
+            f"Choose by {reward['choose_by']} in your seller space. Without an answer, the amount "
+            "is added to your earnings:",
             f"{self._site_url}/en/vendeur",
             "",
             "Rickie Collection",
         ]
-        return "Vous avez gagné un cadeau / You won a gift", "\n".join(lines)
+        return "Votre cadeau du trimestre / Your quarterly gift", "\n".join(lines)
+
+    def _risk(self, user: User, notification: Notification) -> tuple[str, str]:
+        news = notification.payload
+        orders, revenue = int(str(news["orders_left"])), str(news["revenue_left"])
+        fr, en = [], []
+        if orders:
+            fr.append(f"{orders} commande{'s' if orders > 1 else ''}")
+            en.append(f"{orders} more order{'s' if orders > 1 else ''}")
+        if float(revenue) > 0:
+            fr.append(f"{revenue.replace('.', ',')} $ de ventes")
+            en.append(f"${revenue} more in sales")
+        name = user.customer.first_name if user.customer else ""
+        lines = [
+            f"Bonjour {name},".replace(" ,", ","),
+            "",
+            f"Pour rester dans la classe {news['class_name']}, il vous manque "
+            f"{' et '.join(fr)} avant le {news['end']} (dollars canadiens).",
+            f"Sinon, vous passerez dans la classe {news['below']}. Vous pourrez remonter dès que "
+            "vos ventes le permettront.",
+            "Votre espace vendeur :",
+            f"{self._site_url}/vendeur",
+            "",
+            "-----",
+            "",
+            f"Hello {name},".replace(" ,", ","),
+            "",
+            f"To stay in the {news['class_name_en']} class, you need {' and '.join(en)} "
+            f"by {news['end']} (Canadian dollars).",
+            f"Otherwise you will move to the {news['below_en']} class. You can move back up as "
+            "soon as your sales allow it.",
+            "Your seller space:",
+            f"{self._site_url}/en/vendeur",
+            "",
+            "Rickie Collection",
+        ]
+        return "Gardez votre classe de vendeur / Keep your seller class", "\n".join(lines)
 
     def _account_link(self, user: User, notification: Notification) -> tuple[str, str]:
         token = quote(str(notification.payload["token"]))
