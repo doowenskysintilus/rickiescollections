@@ -53,6 +53,7 @@ export interface SupplierCard {
   jewelry: boolean;
   verification: keyof typeof VERIFICATION;
   product_types: string[];
+  website: string;
   mode: "AUTOMATIC" | "MANUAL_MODE";
   capabilities: string[];
   credentials: "CONFIGURED" | "MISSING" | "NOT_APPLICABLE";

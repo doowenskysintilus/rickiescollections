@@ -595,6 +595,7 @@ class SupplierSyncService:
             "jewelry": not cosmetics or ProductType.JEWELRY in kinds,
             "verification": (profile.status if profile else SupplierStatus.NOT_VERIFIED).value,
             "product_types": sorted(kinds),
+            "website": profile.website if profile else "",
             "mode": "AUTOMATIC" if "create_order" in capabilities else "MANUAL_MODE",
             "capabilities": capabilities,
             "credentials": credentials,

@@ -87,6 +87,16 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
                       <Link href={`/admin/fournisseurs/${s.id}`} className="font-semibold hover:underline">
                         {s.name}
                       </Link>
+                      {s.website && (
+                        <a
+                          href={s.website}
+                          className="lien mt-0.5 block break-all text-xs"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {s.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                        </a>
+                      )}
                       <div className="mt-1">
                         {s.is_active ? (
                           <SupplierBadges supplier={s} />
