@@ -94,7 +94,7 @@ export function CameraScanner({
         <dialog
           ref={dialog}
           aria-labelledby="scan-title"
-          className="modale !w-[min(34rem,calc(100vw-1.5rem))] overflow-hidden p-0"
+          className="modale !w-[min(34rem,calc(100vw-1.5rem))] overflow-y-auto p-0"
           onClose={() => setOpen(false)}
         >
           <div className="flex items-center justify-between gap-3 px-5 py-4">
@@ -110,7 +110,8 @@ export function CameraScanner({
               <CloseIcon />
             </button>
           </div>
-          <div className="relative aspect-[4/3] overflow-hidden bg-ink">
+          {/* Never so tall that Capturer leaves the screen. */}
+          <div className="relative aspect-[4/3] max-h-[calc(100dvh-17rem)] w-full overflow-hidden bg-ink">
             <video ref={video} muted playsInline className="size-full object-cover" />
             {!problem && (
               <div

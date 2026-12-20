@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.3
+
+- Boutique : sur un écran peu haut, le filtre défile seul et reste accessible en entier ; le bouton
+  *Capturer* du scanner reste toujours visible.
+
 ## 0.36.2
 
 - Recherche par photo ou code-barres sans changer de page : caméra et import d'image dans le champ

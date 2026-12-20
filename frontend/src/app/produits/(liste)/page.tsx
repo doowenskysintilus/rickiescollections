@@ -191,7 +191,12 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         <aside aria-label="Filtres" className="lg:sticky lg:top-24">
           <FilterPanel count={active.length}>
             {/* Applied as it changes: the URL carries the filters and can be shared. */}
-            <LiveForm id={FORM} action="/produits" className="card space-y-4 p-5">
+            <LiveForm
+              id={FORM}
+              action="/produits"
+              // Taller than a laptop screen: it scrolls by itself, below the sticky menu.
+              className="card space-y-4 p-5 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:[scrollbar-width:thin]"
+            >
               {kept && <input type="hidden" name="type" value={kept} />}
               <Select label="Catégorie" name="category" value={params.category}>
                 <option value="">Toutes les catégories</option>
