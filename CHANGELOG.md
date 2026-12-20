@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.4
+
+- Boutique : changer de catégorie retire tous les choix qui ne la concernent pas (taille, matière et
+  public de la mode, famille et notes des parfums, texture et longueur des cheveux), dans la page
+  comme dans son adresse.
+- La catégorie *Parfums* montre les filtres des parfums.
+- Site en anglais : `/en` s'affiche en anglais aussi avec `next dev -H 127.0.0.1`.
+
 ## 0.38.3
 
 - Boutique : la texture et la longueur choisies sont retirées quand on passe à une catégorie sans

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import Link from "@/components/ui/link";
 
@@ -15,6 +16,7 @@ import { CloseIcon, SearchIcon } from "@/components/ui/icons";
 import { LiveForm } from "@/components/ui/live-form";
 import { Pagination } from "@/components/ui/pagination";
 import { categoryPath } from "@/lib/categories";
+import { localPath } from "@/lib/i18n/core";
 import { getT } from "@/lib/i18n/server";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { alternates, sharing } from "@/lib/seo";
@@ -81,6 +83,19 @@ const FILTERS = [
   "on_sale",
 ] as const;
 
+// The main category decides which filters make sense; any other one is sold as hair.
+const KINDS: Record<string, string> = {
+  mode: "fashion",
+  parfums: "perfume",
+  bijoux: "other",
+  maquillage: "other",
+};
+const ONLY_FOR: Record<string, string[]> = {
+  hair: ["texture", "length"],
+  fashion: ["gender", "size", "material"],
+  perfume: [...Object.keys(SCENT), "note", "volume"],
+};
+
 function Select({
   label,
   name,
@@ -109,22 +124,27 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   const params = await readParams(searchParams);
   const currency = toCurrency(params.currency);
   const sort = SORTS.includes(params.sort) ? params.sort : "";
-  const perfume = params.type === "FRAGRANCE";
   const categories = await getCategories();
   let root = categories.find((c) => c.slug === params.category);
   while (root?.parent_id) root = categories.find((c) => c.id === root?.parent_id);
-  // Clothes, shoes, bags: sizes and materials instead of hair textures and lengths.
-  const fashion =
-    isFashion(params.type) ||
-    Boolean(params.gender || params.size || params.material) ||
-    root?.slug === "mode";
-  // Texture and length describe hair only: left over from another category, they are dropped.
-  const hair =
-    !perfume && !fashion && !["bijoux", "maquillage", "parfums"].includes(root?.slug ?? "");
-  if (!hair) {
-    delete params.texture;
-    delete params.length;
+  const uses = (kind: string) => ONLY_FOR[kind].some((key) => params[key]);
+  const typed =
+    params.type === "FRAGRANCE" ? "perfume" : isFashion(params.type) ? "fashion" : undefined;
+  const kind = root
+    ? (KINDS[root.slug] ?? "hair")
+    : (typed ?? (uses("perfume") ? "perfume" : uses("fashion") ? "fashion" : "hair"));
+  const perfume = kind === "perfume";
+  const fashion = kind === "fashion";
+
+  // Choices left over from another category would hide everything: the address drops them.
+  const stale = Object.keys(ONLY_FOR).flatMap((other) => (other === kind ? [] : ONLY_FOR[other]));
+  if (perfume) stale.push("color");
+  if (typed && typed !== kind) stale.push("type");
+  if (stale.some((key) => params[key])) {
+    const rest = Object.entries(params).filter(([key, value]) => value && !stale.includes(key));
+    redirect(localPath(t.locale, `/produits?${new URLSearchParams(rest)}`));
   }
+
   const active = FILTERS.filter((key) => params[key]);
   // The other filters describe single products: bundles only answer a search by words.
   const wordsOnly = active.length === 1 && active[0] === "q" && (Number(params.page) || 1) === 1;
@@ -137,7 +157,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   const options = categories
     .map((category) => ({ ...category, path: categoryPath(category, categories) }))
     .sort((a, b) => a.path.localeCompare(b.path, t.locale));
-  const kept = perfume || isFashion(params.type) ? params.type : "";
+  const kept = typed ? params.type : "";
 
   const labelFor = (key: (typeof FILTERS)[number]) => {
     const value = params[key];
@@ -329,7 +349,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                 </>
               ) : (
                 <>
-                  {hair && (
+                  {kind === "hair" && (
                     <>
                       <Select label={t("Texture")} name="texture" value={params.texture}>
                         <option value="">{t("Toutes les textures")}</option>

@@ -8,9 +8,12 @@ import { forwardedFor } from "@/lib/visitor";
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const path = withoutLocale(pathname);
-  const english = path !== pathname;
+  const prefixed = path !== pathname;
+  // Bound to another host name than the one in request.url (next dev -H 127.0.0.1), the server
+  // sends the rewrite below back to itself: without /en, but with the language already set.
+  const english = prefixed || request.headers.get(LOCALE_HEADER) === "en";
   // The back office exists in French only.
-  if (english && /^\/admin(\/|$)/.test(path)) {
+  if (prefixed && /^\/admin(\/|$)/.test(path)) {
     return NextResponse.redirect(new URL(path + search, request.url));
   }
   // A prefetch only needs its address understood.
@@ -21,7 +24,7 @@ export async function proxy(request: NextRequest) {
   headers.set(LOCALE_HEADER, english ? "en" : "fr");
   headers.set(PATH_HEADER, path);
   // /en/produits shows the page of /produits: one page per address, in two languages.
-  const response = english
+  const response = prefixed
     ? NextResponse.rewrite(new URL(path + search, request.url), { request: { headers } })
     : NextResponse.next({ request: { headers } });
   if (tokens) {
