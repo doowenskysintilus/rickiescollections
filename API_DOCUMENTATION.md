@@ -102,6 +102,9 @@ import, and editing existing products, brands and categories.
 | `GET /api/v1/admin/sellers` | `sellers.manage` |
 | `PATCH /api/v1/admin/sellers/{id}` | `sellers.manage` |
 | `PUT /api/v1/admin/commission` | `sellers.manage` |
+| `GET /api/v1/admin/rewards?period=2026-07-01&basis=SALES` (or `REVENUE`) | `sellers.manage` |
+| `POST /api/v1/admin/rewards` (`seller_id`, `period`, `basis`, `product_id`) | `sellers.manage` |
+| `PATCH` (`delivered`), `DELETE /api/v1/admin/rewards/{id}` | `sellers.manage` |
 
 ## Jewelry suppliers and fulfillment
 

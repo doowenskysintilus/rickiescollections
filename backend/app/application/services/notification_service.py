@@ -1,4 +1,4 @@
-"""Customer e-mails about their parcels, sent from the notifications table (an outbox).
+"""E-mails about parcels, accounts and seller gifts, sent from the notifications table (an outbox).
 
 Fulfillment writes a row in the same transaction as the parcel change, so no e-mail is lost when
 the mail server is down; this service sends the waiting rows and marks them sent.
@@ -20,10 +20,16 @@ Send = Callable[[str, str, str], None]  # (to, subject, plain-text body)
 
 SHIPPED, DELIVERED = "parcel.shipped", "parcel.delivered"
 RESET, VERIFY = "account.reset", "account.verify"
+REWARD = "seller.reward"
 # How long each e-mail is worth sending: a week-old "your parcel left" is noise (e.g. when SMTP
 # is configured long after launch), and an account link is useless once it has expired.
 LINK_LIFETIME = {RESET: timedelta(hours=1), VERIFY: timedelta(days=2)}
-STALE_AFTER = {SHIPPED: timedelta(days=7), DELIVERED: timedelta(days=7), **LINK_LIFETIME}
+STALE_AFTER = {
+    SHIPPED: timedelta(days=7),
+    DELIVERED: timedelta(days=7),
+    REWARD: timedelta(days=30),
+    **LINK_LIFETIME,
+}
 
 
 def notify_parcel(uow: UnitOfWork, user_id: int, kind: str, parcel: dict[str, str | None]) -> None:
@@ -87,7 +93,39 @@ class NotificationService:
     def _compose(self, user: User, notification: Notification) -> tuple[str, str]:
         if notification.kind in LINK_LIFETIME:
             return self._account_link(user, notification)
+        if notification.kind == REWARD:
+            return self._reward(user, notification)
         return self._parcel(user, notification)
+
+    def _reward(self, user: User, notification: Notification) -> tuple[str, str]:
+        reward = notification.payload
+        place, start = int(str(reward["place"])), str(reward["start"])
+        year, quarter = start[:4], (int(start[5:7]) + 2) // 3
+        revenue = reward["basis"] == "REVENUE"
+        name = user.customer.first_name if user.customer else ""
+        lines = [
+            f"Bonjour {name},".replace(" ,", ","),
+            "",
+            f"Bravo ! Vous êtes {place}{'re' if place == 1 else 'e'} au classement des vendeurs "
+            f"par {"chiffre d'affaires" if revenue else 'nombre de ventes'} "
+            f"(trimestre {quarter} de {year}).",
+            f"Votre cadeau : {reward['gift']}",
+            "Nous vous écrirons pour convenir de la remise. Votre espace vendeur :",
+            f"{self._site_url}/vendeur",
+            "",
+            "-----",
+            "",
+            f"Hello {name},".replace(" ,", ","),
+            "",
+            f"Well done! You are number {place} in the sellers' ranking "
+            f"by {'revenue' if revenue else 'number of sales'} (Q{quarter} {year}).",
+            f"Your gift: {reward['gift_en']}",
+            "We will write to you to arrange the handover. Your seller space:",
+            f"{self._site_url}/en/vendeur",
+            "",
+            "Rickie Collection",
+        ]
+        return "Vous avez gagné un cadeau / You won a gift", "\n".join(lines)
 
     def _account_link(self, user: User, notification: Notification) -> tuple[str, str]:
         token = quote(str(notification.payload["token"]))

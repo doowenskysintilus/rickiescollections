@@ -89,6 +89,8 @@ notifications exist but **no code writes to them yet**.
 ## Sellers (migration 0003)
 
 - `sellers`: one per user; `slug` is the unique, permanent sub-domain.
+- `seller_rewards` (migration 0024): the gift of a seller for a quarter, one at most, with the
+  figures that earned it.
 - `commission_rates`: append-only history of the percentage shared by all sellers; the latest
   row applies, 10 % when empty. Orders will have to copy the seller and the rate when payment is
   built.

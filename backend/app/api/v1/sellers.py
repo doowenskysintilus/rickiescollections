@@ -7,6 +7,9 @@ from flask_jwt_extended import jwt_required
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.commerce import (
     CommissionInput,
+    RewardInput,
+    RewardQuery,
+    RewardUpdate,
     SellerRegistration,
     SellerUpdate,
     StatsQuery,
@@ -18,7 +21,8 @@ sellers_blueprint = Blueprint("sellers", __name__)
 @sellers_blueprint.get("/account/seller")
 @jwt_required()
 def my_seller_profile() -> ResponseReturnValue:
-    return container().seller_service.mine(current_user_id())
+    mine = container().seller_service.mine(current_user_id())
+    return mine | {"rewards": container().reward_service.mine(current_user_id())}
 
 
 @sellers_blueprint.post("/account/seller")
@@ -92,4 +96,32 @@ def update_seller(seller_id: int) -> ResponseReturnValue:
 @require_permission("sellers.manage")
 def set_commission() -> ResponseReturnValue:
     container().seller_service.set_commission(body(CommissionInput), current_user_id())
+    return "", 204
+
+
+@sellers_blueprint.get("/admin/rewards")
+@require_permission("sellers.manage")
+def list_rewards() -> ResponseReturnValue:
+    query = RewardQuery.model_validate(request.args.to_dict())
+    return container().reward_service.overview(query)
+
+
+@sellers_blueprint.post("/admin/rewards")
+@require_permission("sellers.manage")
+def give_reward() -> ResponseReturnValue:
+    reward_id = container().reward_service.award(body(RewardInput), current_user_id())
+    return {"id": reward_id}, 201
+
+
+@sellers_blueprint.patch("/admin/rewards/<int:reward_id>")
+@require_permission("sellers.manage")
+def update_reward(reward_id: int) -> ResponseReturnValue:
+    container().reward_service.set_delivered(reward_id, body(RewardUpdate), current_user_id())
+    return "", 204
+
+
+@sellers_blueprint.delete("/admin/rewards/<int:reward_id>")
+@require_permission("sellers.manage")
+def cancel_reward(reward_id: int) -> ResponseReturnValue:
+    container().reward_service.cancel(reward_id, current_user_id())
     return "", 204

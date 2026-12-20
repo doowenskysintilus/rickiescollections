@@ -12,6 +12,7 @@ import { readParams, type SearchParams } from "@/lib/params";
 import { STORE_DOMAIN, sellerLink } from "@/lib/seller";
 import { api } from "@/services/api";
 import { getMe } from "@/services/session";
+import { type Reward, quarterOf } from "@/types/rewards";
 
 export const generateMetadata = titled("Devenir vendeur");
 
@@ -19,6 +20,7 @@ interface SellerProfile {
   seller: { slug: string; display_name: string; is_active: boolean } | null;
   commission_percent: string;
   earnings: { currency: string; orders: number; commission: string }[];
+  rewards: Reward[];
 }
 
 const STEPS = [
@@ -177,6 +179,38 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
             {t("Voir mes ventes et mes gains")}
           </Link>
         </section>
+        {profile.rewards.length > 0 && (
+          <section aria-labelledby="recompenses" className="card p-6 sm:p-8">
+            <h2 id="recompenses" className="titre-section">
+              {t("Mes récompenses")}
+            </h2>
+            <ul className="mt-2 divide-y divide-line">
+              {profile.rewards.map((reward) => (
+                <li key={reward.id} className="flex flex-wrap items-center gap-3 py-4">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="break-words font-semibold">{reward.gift}</p>
+                    <p className="text-sm text-muted">
+                      {t("Trimestre {0} de {1}", ...quarterOf(reward.start))}
+                      {" · "}
+                      {t(
+                        reward.basis === "REVENUE"
+                          ? "n° {0} par chiffre d’affaires"
+                          : "n° {0} par nombre de ventes",
+                        reward.place,
+                      )}
+                    </p>
+                  </div>
+                  <span className={`badge ${reward.delivered ? "badge-succes" : "badge-alerte"}`}>
+                    {reward.delivered ? t("Remis") : t("À recevoir")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted">
+              {t("Bravo ! Nous vous écrivons pour convenir de la remise de chaque cadeau.")}
+            </p>
+          </section>
+        )}
         <Guide />
       </div>
     );

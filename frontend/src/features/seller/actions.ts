@@ -33,3 +33,39 @@ export async function setSellerActive(form: FormData) {
   });
   return go(`/admin/vendeurs?m=${result.ok ? "ok" : result.code}`);
 }
+
+/** Back to the same quarter and ranking. */
+function backToRewards(form: FormData, result: { ok: boolean; code: string }) {
+  const query = new URLSearchParams({
+    period: String(form.get("period") ?? ""),
+    basis: String(form.get("basis") ?? ""),
+    m: result.ok ? "ok" : result.code,
+  });
+  return go(`/admin/recompenses?${query}`);
+}
+
+export async function giveReward(form: FormData) {
+  const result = await api("/admin/rewards", {
+    method: "POST",
+    body: {
+      seller_id: Number(form.get("seller_id")),
+      period: String(form.get("period") ?? ""),
+      basis: String(form.get("basis") ?? ""),
+      product_id: Number(form.get("product_id")),
+    },
+  });
+  return backToRewards(form, result);
+}
+
+export async function setRewardDelivered(form: FormData) {
+  const result = await api(`/admin/rewards/${Number(form.get("reward_id"))}`, {
+    method: "PATCH",
+    body: { delivered: form.get("delivered") === "true" },
+  });
+  return backToRewards(form, result);
+}
+
+export async function cancelReward(form: FormData) {
+  const result = await api(`/admin/rewards/${Number(form.get("reward_id"))}`, { method: "DELETE" });
+  return backToRewards(form, result);
+}

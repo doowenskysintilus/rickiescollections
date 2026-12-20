@@ -21,6 +21,13 @@ const MESSAGES: Record<string, string> = {
   seller_slug_taken: "Ce nom de lien n’est pas disponible. Choisissez-en un autre.",
   invalid_seller:
     "Vérifiez les noms : le lien accepte 3 à 40 lettres minuscules, chiffres et tirets.",
+  invalid_quarter: "Ce trimestre n’existe pas. Choisissez-en un dans la liste.",
+  reward_not_open:
+    "Trop tôt : attendez 15 jours après la fin du trimestre, le temps de recevoir les retours.",
+  reward_exists: "Ce vendeur a déjà un cadeau pour ce trimestre.",
+  reward_not_eligible:
+    "Ce vendeur n’est plus parmi les gagnants : le classement a changé entre-temps.",
+  reward_delivered: "Ce cadeau est déjà remis : il ne peut plus être retiré.",
   invalid_commission: "Le pourcentage doit être compris entre 0 et 100.",
   invalid_settings:
     "Vérifiez les valeurs : frais sous 20 %, marge sous 90 %, montants positifs et au moins un moyen de paiement.",

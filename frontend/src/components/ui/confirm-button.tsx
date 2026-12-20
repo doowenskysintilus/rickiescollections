@@ -40,7 +40,8 @@ export function ConfirmButton({
             return;
           }
           event.preventDefault();
-          setOpen(true);
+          // A missing field is pointed out now: behind the dialog the browser could not show it.
+          if (formAction || event.currentTarget.form?.reportValidity()) setOpen(true);
         }}
       >
         {children}

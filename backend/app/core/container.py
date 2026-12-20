@@ -26,6 +26,7 @@ from app.application.services.pricing_service import FeeSchedule, PricingService
 from app.application.services.quality_service import QualityService
 from app.application.services.rate_service import RateService
 from app.application.services.review_service import FavoriteService, ReviewService
+from app.application.services.reward_service import RewardService
 from app.application.services.sale_service import SaleService
 from app.application.services.seller_service import SellerService
 from app.application.services.shipping_review_service import ShippingReviewService
@@ -75,6 +76,7 @@ class Container:
     collection_service: CollectionService
     account_service: AccountService
     seller_service: SellerService
+    reward_service: RewardService
     supplier_sync_service: SupplierSyncService
     syncee_webhook_service: SynceeWebhookService
     quality_service: QualityService
@@ -174,6 +176,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         checkout_service=checkout_service,
         account_service=AccountService(uow),
         seller_service=SellerService(uow),
+        reward_service=RewardService(uow),
         catalog_service=CatalogService(uow),
         brand_service=BrandService(uow),
         supplier_service=SupplierService(uow, access),

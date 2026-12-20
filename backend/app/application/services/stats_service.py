@@ -89,7 +89,7 @@ class StatsService:
         """Paid orders whose payment falls between start and end, both days included."""
 
         with self._uow() as uow:
-            money = _Converter(uow, currency)
+            money = Converter(uow, currency)
             current = uow.stats.paid_orders(start, end, EARNED)
             length = end - start + timedelta(days=1)
             previous = uow.stats.paid_orders(start - length, start - timedelta(1), EARNED)
@@ -116,7 +116,7 @@ class StatsService:
             seller = uow.sellers.by_user(user_id)
             if seller is None:
                 raise NotFoundError("Seller", str(user_id))
-            money = _Converter(uow, currency)
+            money = Converter(uow, currency)
             orders = [
                 o for o in uow.find(Order, seller_id=seller.id) if o.status in EARNED and o.paid_at
             ]
@@ -150,7 +150,7 @@ class StatsService:
         """The perfume dashboard: stock and order counts now, sales over the period."""
 
         with self._uow() as uow:
-            money = _Converter(uow, currency)
+            money = Converter(uow, currency)
             current = uow.stats.paid_orders(start, end, EARNED)
             tables = _tables(uow, money, current, keep=_is_perfume)
             counts, _ = _counts(uow, {ProductType.FRAGRANCE}, limit=0)
@@ -170,7 +170,7 @@ class StatsService:
         """Clothes, shoes, bags, accessories: stock and orders now, sales over the period."""
 
         with self._uow() as uow:
-            money = _Converter(uow, currency)
+            money = Converter(uow, currency)
             current = uow.stats.paid_orders(start, end, EARNED)
             tables = _tables(uow, money, current, keep=_is_fashion)
             counts, unavailable = _counts(uow, FASHION_TYPES, limit=UNAVAILABLE_SHOWN)
@@ -208,7 +208,7 @@ class StatsService:
             return report | {"missing_rates": sorted(money.missing)}
 
 
-class _Converter:
+class Converter:
     """Into the report currency. Without a recorded rate the amount is left as it is."""
 
     def __init__(self, uow: UnitOfWork, currency: str) -> None:
@@ -239,7 +239,7 @@ class _Converter:
         return self(convert(amount, Decimal(frozen)), order.currency)
 
 
-def _shipping(uow: UnitOfWork, money: _Converter, order: Order, item: OrderItem) -> Decimal:
+def _shipping(uow: UnitOfWork, money: Converter, order: Order, item: OrderItem) -> Decimal:
     """What the supplier asked to ship the line. Older orders did not keep it: today's price."""
 
     if item.unit_shipping is not None:
@@ -255,7 +255,7 @@ def _within(order: Order, start: date, end: date) -> bool:
 
 def _summary(
     uow: UnitOfWork,
-    money: _Converter,
+    money: Converter,
     schedule: FeeSchedule,
     orders: list[Order],
     start: date,
@@ -307,7 +307,7 @@ def _summary(
 
 
 def _series(
-    money: _Converter,
+    money: Converter,
     orders: list[Order],
     start: date,
     end: date,
@@ -400,7 +400,7 @@ def _supplier_performance(
 
 def _tables(
     uow: UnitOfWork,
-    money: _Converter,
+    money: Converter,
     orders: list[Order],
     keep: Callable[[ProductVariant], bool] | None = None,
 ) -> dict[str, object]:
@@ -461,7 +461,7 @@ def _tables(
     return tables
 
 
-def _seller_summary(money: _Converter, orders: list[Order]) -> dict[str, object]:
+def _seller_summary(money: Converter, orders: list[Order]) -> dict[str, object]:
     """Sales are the articles only, as the commission is: shipping is left out."""
 
     sales = sum((money(o.subtotal, o.currency) for o in orders), ZERO)
@@ -476,7 +476,7 @@ def _seller_summary(money: _Converter, orders: list[Order]) -> dict[str, object]
 
 
 def _seller_products(
-    uow: UnitOfWork, money: _Converter, orders: list[Order]
+    uow: UnitOfWork, money: Converter, orders: list[Order]
 ) -> list[dict[str, object]]:
     """The order commission is shared between its articles in proportion to their price."""
 

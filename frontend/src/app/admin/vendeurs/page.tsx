@@ -41,6 +41,10 @@ export default async function SellersPage({ searchParams }: { searchParams: Sear
         <a href="/admin/parametres" className="lien">
           La modifier dans Paramètres
         </a>
+        {" · "}
+        <a href="/admin/recompenses" className="lien">
+          Récompenser les meilleurs vendeurs
+        </a>
       </p>
 
       {items.length === 0 ? (

@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, SecretStr, field_validator, model_validator
 
 from app.application.dto.catalog import Country, Currency, Input
 
@@ -153,6 +153,34 @@ class SellerUpdate(Input):
 
 class CommissionInput(Input):
     percent: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
+
+
+RewardBasis = Literal["SALES", "REVENUE"]
+
+
+def _first_day(day: date) -> date:
+    if day.day != 1 or day.month % 3 != 1 or day.year < 2020 or day > datetime.now(UTC).date():
+        raise ValueError("period must be the first day of a past or current quarter")
+    return day
+
+
+Quarter = Annotated[date, AfterValidator(_first_day)]
+
+
+class RewardQuery(BaseModel):
+    period: Quarter | None = None
+    basis: RewardBasis = "SALES"
+
+
+class RewardInput(Input):
+    seller_id: int = Field(gt=0)
+    period: Quarter
+    basis: RewardBasis
+    product_id: int = Field(gt=0)
+
+
+class RewardUpdate(Input):
+    delivered: bool
 
 
 PaymentMethod = Literal["card", "klarna", "afterpay_clearpay", "affirm"]

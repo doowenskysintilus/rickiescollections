@@ -859,6 +859,14 @@ export const EN = {
   "Aucune vente pour le moment.": "No sales yet.",
   "{0} vente{1} en {2}": "{0} sale{1} in {2}",
   "Voir mes ventes et mes gains": "View my sales and earnings",
+  "Mes récompenses": "My rewards",
+  "Trimestre {0} de {1}": "Q{0} {1}",
+  "n° {0} par nombre de ventes": "No. {0} by number of sales",
+  "n° {0} par chiffre d’affaires": "No. {0} by revenue",
+  Remis: "Handed over",
+  "À recevoir": "To receive",
+  "Bravo ! Nous vous écrivons pour convenir de la remise de chaque cadeau.":
+    "Well done! We write to you to arrange the handover of each gift.",
   "Nom affiché sur votre boutique": "Name shown on your shop",
   "Nom de votre lien": "Name of your link",
   "Lettres minuscules, chiffres et tirets. Votre adresse : votre-nom.{0}. Il ne pourra plus être changé.":

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.39.0
+
+- Récompenses des vendeurs (*Administration › Partenaires › Récompenses*) : classement de chaque
+  trimestre par nombre de ventes ou par chiffre d'affaires, sans les commandes annulées ni les
+  montants remboursés. Les 3 premiers, à partir de 5 ventes, peuvent recevoir un article de la
+  boutique, 15 jours après la fin du trimestre et avec l'accord de l'administrateur. Un cadeau au
+  plus par vendeur et par trimestre.
+- Suivi *À remettre* / *Remis*, courriel au gagnant, cadeaux visibles dans son espace vendeur.
+- Migration 0024. L'API et le site doivent être publiés ensemble.
+
 ## 0.38.4
 
 - Boutique : changer de catégorie retire tous les choix qui ne la concernent pas (taille, matière et
