@@ -9,7 +9,7 @@
   déjà traduits et restent modifiables.
 - Ajouter un texte en français seul retire l'article de la boutique jusqu'à sa traduction.
 - Ensembles et collections : nom et description exigés dans les deux langues.
-- Migration 0023. Les articles déjà en vente sans anglais sont retirés au contrôle quotidien.
+- Migration 0023. Les articles déjà en vente sans anglais sont retirés au contrôle automatique, chaque heure.
 
 ## 0.37.0
 
