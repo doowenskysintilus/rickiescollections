@@ -175,7 +175,10 @@ class RewardService:
                 price = _offered(uow, reward, variant) if variant else None
                 if variant is None or price is None:
                     raise _refused("reward_article", "An article is no longer offered.")
-                picks.append(_pick(variant, price) | {"sku": variant.sku})
+                cost = (landed_cost(uow, variant.id, CURRENCY) or price).quantize(
+                    CENT, ROUND_HALF_UP
+                )
+                picks.append(_pick(variant, price) | {"sku": variant.sku, "cost": str(cost)})
                 total += price
             if total > reward.articles:
                 raise _refused("reward_too_dear", "The articles are worth more than the gift.")
@@ -245,9 +248,23 @@ def reward_view(reward: SellerReward) -> dict[str, object]:
         "choose_by": reward.choose_by.isoformat(),
         "chosen": reward.chosen_at is not None,
         "cash_due": None if reward.cash_due is None else str(reward.cash_due),
-        "picks": reward.picks,
+        # What the shop pays its supplier stays with the shop.
+        "picks": [{k: v for k, v in pick.items() if k != "cost"} for pick in reward.picks],
         "delivered": reward.delivered_at is not None,
     }
+
+
+def reward_cost(reward: SellerReward) -> Decimal:
+    """What the gift costs the shop. Until the seller chooses, the cash: the most it can cost."""
+
+    if reward.cash_due is None:
+        return reward.cash
+    cost = reward.cash_due
+    for pick in reward.picks:
+        # Chosen before the cost was kept: no article offered costs more than this share.
+        ceiling = Decimal(str(pick.get("price") or 0)) * reward.article_share / 100
+        cost += Decimal(str(pick["cost"])) if "cost" in pick else ceiling
+    return cost
 
 
 def _earned(uow: UnitOfWork, money: Converter, start: date) -> list[tuple[Seller, Results, Gift]]:

@@ -297,6 +297,24 @@ def test_what_a_seller_leaves_the_shop(race):
     assert race.listed("ana")["left"] == f"{expected - 40:.2f}"
 
 
+def test_a_gift_is_taken_off_what_the_seller_leaves(race):
+    karim(race)
+    before = D(race.listed("karim")["left"])
+    mine = f"/account/seller/rewards/{race.award('karim').json['id']}"
+    assert before - D(race.listed("karim")["left"]) == D("56.70")  # the cash, until the choice
+    race.call("POST", mine, {"variant_ids": [race.variant]}, name="karim")
+    with race.database.session() as session:
+        (reward,) = session.query(SellerReward)
+        cost = D(reward.picks[0]["cost"])
+        assert D(20) <= cost < D(48)  # the supplier's price, not the shop's
+        reward_id = reward.id
+    assert before - D(race.listed("karim")["left"]) == D("28.20") + cost
+    assert "cost" not in str(race.mine("karim")["rewards"])
+    with race.database.session() as session:
+        session.get(SellerReward, reward_id).created_at = utcnow() - timedelta(366)
+    assert D(race.listed("karim")["left"]) == before
+
+
 def test_the_warning_is_sent_once_a_month_before_the_end(race):
     karim(race)
     race.review(LAST + timedelta(61))

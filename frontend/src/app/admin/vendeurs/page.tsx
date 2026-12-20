@@ -66,8 +66,8 @@ export default async function SellersPage({ searchParams }: { searchParams: Sear
           classe du vendeur
         </a>
         . « Ce que ses ventes vous laissent » compte les 12 derniers mois, après le fournisseur, la
-        livraison, les frais de paiement, les remboursements et sa commission. Le vendeur ne le voit
-        pas.
+        livraison, les frais de paiement, les remboursements, sa commission et ses cadeaux. Le vendeur
+        ne le voit pas.
       </p>
       <MissingRates rates={missing_rates} currency={currency} />
 

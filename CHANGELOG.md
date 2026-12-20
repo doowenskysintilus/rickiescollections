@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.40.1
+
+- *Vendeurs* : « Ce que ses ventes vous laissent » retire aussi les cadeaux offerts dans les 12 derniers
+  mois. Un article compte pour ce qu'il coûte chez le fournisseur, livraison comprise ; tant que le
+  vendeur n'a pas choisi, le montant en argent est retiré.
+
 ## 0.40.0
 
 - Classes de vendeurs (*Administration › Partenaires › Classes*) : Bronze, Argent, Or, Platine,

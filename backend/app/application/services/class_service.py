@@ -5,17 +5,20 @@ time, 15 days after its end.
 """
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 from app.application.dto.commerce import SellerClass, SellerClassUpdate, SellerProgram
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.notification_service import RISK
 from app.application.services.pricing_service import FeeSchedule
+from app.application.services.reward_service import reward_cost
 from app.application.services.seller_program import (
     CURRENCY,
     DROP,
     MANUAL,
     RISE,
+    ZERO,
     Results,
     gift_for,
     history,
@@ -37,6 +40,7 @@ from app.infrastructure.persistence.models.sellers import (
     Seller,
     SellerClassChange,
     SellerProgramVersion,
+    SellerReward,
 )
 from app.infrastructure.persistence.models.system import Notification, StoreSetting
 
@@ -191,6 +195,11 @@ class ClassService:
             for order in uow.stats.paid_orders(today - YEAR, today, EARNED):
                 if order.seller_id is not None:
                     year.setdefault(order.seller_id, []).append(order)
+            gifts: dict[int, Decimal] = {}
+            for reward in uow.list_all(SellerReward):
+                if reward.created_at.date() >= today - YEAR:
+                    given = gifts.get(reward.seller_id, ZERO)
+                    gifts[reward.seller_id] = given + reward_cost(reward)
             recent = [
                 o for own in year.values() for o in own if o.paid_at and o.paid_at.date() >= start
             ]
@@ -201,6 +210,7 @@ class ClassService:
                 past, figures = changes[seller.id], quarter[seller.id]
                 place = level(program, past)
                 left = left_to_shop(uow, money, self._fees, year.get(seller.id, []))
+                left -= gifts.get(seller.id, ZERO)
                 items.append(
                     {
                         "id": seller.id,
