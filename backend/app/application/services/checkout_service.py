@@ -17,6 +17,7 @@ from decimal import Decimal
 from app.application.dto.commerce import CheckoutInput
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.account_service import remember_address
 from app.application.services.availability import ranked_offers
 from app.application.services.bundle_rules import (
     Line,
@@ -138,9 +139,13 @@ class CheckoutService:
         for order_id in waiting:
             self._abandon(order_id)
 
+        english = data.language == "en"
+        site = f"{self._site}/en" if english else self._site
         with self._uow() as uow:
             customer = self._customer(uow, user_id)
             order = self._create_order(uow, user_id, customer, token, data)
+            if data.save_address:
+                remember_address(customer, data)
             lines = [
                 CheckoutLine(item.title, cents(item.unit_price), item.quantity)
                 for item in order.items
@@ -149,10 +154,14 @@ class CheckoutService:
             for plan in order.bundle_plans:
                 lines.append(CheckoutLine(plan.title, cents(plan.unit_price), plan.quantity))
                 if plan.packaging_price:
-                    label = f"Emballage : {plan.title}"
+                    label = f"{'Packaging:' if english else 'Emballage :'} {plan.title}"
                     lines.append(CheckoutLine(label, cents(plan.packaging_price), plan.quantity))
             if order.shipping_total:
-                lines.append(CheckoutLine("Livraison", cents(order.shipping_total), 1))
+                lines.append(
+                    CheckoutLine(
+                        "Shipping" if english else "Livraison", cents(order.shipping_total), 1
+                    )
+                )
             order_id, number, currency = order.id, order.number, order.currency
             email, address = customer.user.email, dict(order.shipping_address)
         try:
@@ -161,10 +170,11 @@ class CheckoutService:
                 currency=currency,
                 lines=lines,
                 email=email,
-                success_url=f"{self._site}/commande/retour?order={number}",
-                cancel_url=f"{self._site}/panier?m=payment_cancelled",
+                success_url=f"{site}/commande/retour?order={number}",
+                cancel_url=f"{site}/panier?m=payment_cancelled",
                 expires_at=int(time.time()) + SESSION_SECONDS,
                 address=address,
+                locale="en" if english else "fr-CA",
             )
         except ApplicationError:
             self._release(order_id)
@@ -252,10 +262,10 @@ class CheckoutService:
                 need.entry.offers[need.position] = offer
                 continue
             price = price_in(uow, need.variant, data.currency).current
-            items.append(self._item(need.variant, offer, need.units, price))
+            items.append(self._item(need.variant, offer, need.units, price, data.language))
         plans = []
         for entry in entries:
-            plan, parts = self._plan(uow, entry, data.currency)
+            plan, parts = self._plan(uow, entry, data.currency, data.language)
             plans.append(plan)
             items += parts
         subtotal = sum((i.unit_price * i.quantity for i in items), Decimal("0.00"))
@@ -309,13 +319,16 @@ class CheckoutService:
         offer: SupplierOffer,
         quantity: int,
         price: Decimal,
+        language: str,
         plan: BundleFulfillmentPlan | None = None,
     ) -> OrderItem:
+        product = variant.product
+        title = (language == "en" and product.title_en) or product.title
         return OrderItem(
             variant_id=variant.id,
             offer_id=offer.id,
             sku=variant.sku,
-            title=f"{variant.product.title} ({variant.name})",
+            title=f"{title} ({variant.name})",
             quantity=quantity,
             unit_price=price,
             unit_cost=offer.cost,
@@ -325,7 +338,7 @@ class CheckoutService:
         )
 
     def _plan(
-        self, uow: UnitOfWork, entry: _Entry, currency: str
+        self, uow: UnitOfWork, entry: _Entry, currency: str, language: str
     ) -> tuple[BundleFulfillmentPlan, list[OrderItem]]:
         """The preparation snapshot, and the components priced so that they add up exactly."""
 
@@ -359,7 +372,7 @@ class CheckoutService:
         plan = BundleFulfillmentPlan(
             bundle_id=bundle.id,
             cart_bundle_id=entry.cart_line.id,
-            title=bundle.title,
+            title=(language == "en" and bundle.title_en) or bundle.title,
             quantity=quantity,
             unit_price=price,
             packaging_price=packaging_price(uow, bundle, entry.packaging, currency),
@@ -377,7 +390,7 @@ class CheckoutService:
             list(zip(worth(uow, entry.lines, currency), units, strict=True)),
         )
         return plan, [
-            self._item(part.variant, offer, count, unit_price, plan)
+            self._item(part.variant, offer, count, unit_price, language, plan)
             for part, offer, split in zip(entry.lines, offers, shares, strict=True)
             for count, unit_price in split
         ]

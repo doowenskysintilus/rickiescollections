@@ -82,6 +82,9 @@ class Bundle(IdMixin, TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(140), unique=True)
     description: Mapped[str] = mapped_column(Text, default="")
+    # Shown on the English site. NULL: the French text is used.
+    title_en: Mapped[str | None] = mapped_column(String(200))
+    description_en: Mapped[str | None] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(String(500))
     bundle_type: Mapped[BundleType] = mapped_column(enum_type(BundleType, "bundle_type"))
     status: Mapped[BundleStatus] = mapped_column(

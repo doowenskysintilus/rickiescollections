@@ -80,6 +80,8 @@ class BundleInput(Input):
     title: str = Field(min_length=1, max_length=200)
     slug: Slug
     description: str = Field(default="", max_length=5000)
+    title_en: str | None = Field(default=None, max_length=200)
+    description_en: str | None = Field(default=None, max_length=5000)
     image_url: HttpUrl | None = None
     bundle_type: BundleType
     assembly_supplier_id: Id | None = None

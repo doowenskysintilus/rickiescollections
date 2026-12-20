@@ -64,9 +64,20 @@ class CartQuantityInput(Input):
     quantity: int = Field(ge=0, le=MAX_LINE_QUANTITY)
 
 
-class CheckoutInput(Input):
-    """Where to ship, in which currency, and a key that makes a double submit harmless."""
+class AccountDeletion(Input):
+    password: SecretStr = Field(max_length=128)
+    code: str = Field(default="", max_length=10)  # with two-step sign-in
 
+
+class VisitInput(Input):
+    """A page seen on the storefront, without its query string."""
+
+    path: str = Field(pattern=r"^/[^?#]*$", max_length=200)
+    referrer: str = Field(default="", max_length=100)
+    language: Literal["fr", "en"] = "fr"
+
+
+class AddressInput(Input):
     name: str = Field(min_length=2, max_length=150)
     line1: str = Field(min_length=3, max_length=200)
     line2: str = Field(default="", max_length=200)
@@ -75,12 +86,20 @@ class CheckoutInput(Input):
     postal_code: str = Field(min_length=3, max_length=20)
     country: Country
     phone: str = Field(default="", max_length=40)
+
+
+class CheckoutInput(AddressInput):
+    """Where to ship, in which currency, and a key that makes a double submit harmless."""
+
     currency: Currency
+    # The customer's language, for the payment page and the names kept on the order.
+    language: Literal["fr", "en"] = "fr"
+    save_address: bool = False
     request_key: str = Field(min_length=8, max_length=80)
     seller_slug: str | None = Field(default=None, max_length=40)
 
     def address(self) -> dict[str, str]:
-        return self.model_dump(exclude={"currency", "request_key", "seller_slug"})
+        return self.model_dump(include=set(AddressInput.model_fields))
 
 
 class SaleInput(Input):

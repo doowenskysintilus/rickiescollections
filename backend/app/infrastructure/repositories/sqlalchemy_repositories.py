@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import ColumnElement, Select, and_, case, delete, func, or_, select
-from sqlalchemy.orm import Session, aliased, joinedload, selectinload
+from sqlalchemy.orm import InstrumentedAttribute, Session, aliased, joinedload, selectinload
 
 from app.application.dto.catalog import ProductFilters
 from app.application.interfaces.unit_of_work import (
@@ -20,6 +20,7 @@ from app.application.interfaces.unit_of_work import (
     UserRepository,
 )
 from app.core.database.database import Database
+from app.domain.services.english import category_en
 from app.domain.services.text_search import matches, terms
 from app.domain.value_objects.statuses import (
     FashionAudience,
@@ -58,6 +59,7 @@ from app.infrastructure.persistence.models.suppliers import (
     SupplierOffer,
     SupplierProduct,
 )
+from app.infrastructure.persistence.models.system import Visit
 
 
 def _sale_active() -> ColumnElement[bool]:
@@ -158,7 +160,11 @@ class SqlUserRepository:
     def purge_expired(self, now: datetime) -> int:
         revoked = self._session.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
         links = self._session.execute(delete(AccountToken).where(AccountToken.expires_at < now))
-        return int(revoked.rowcount or 0) + int(links.rowcount or 0)
+        # Visit counts too: 400 days are enough to compare a month with the same one a year ago.
+        visits = self._session.execute(
+            delete(Visit).where(Visit.day < (now - timedelta(days=400)).date())
+        )
+        return sum(int(r.rowcount or 0) for r in (revoked, links, visits))
 
 
 class SqlCatalogRepository:
@@ -318,11 +324,13 @@ class SqlCatalogRepository:
             select(
                 Product.id,
                 Product.title,
-                Product.description,
-                Brand.name,
+                Product.title_en,
                 Category.name,
                 parent.name,
                 grandparent.name,
+                Product.description,
+                Product.description_en,
+                Brand.name,
             )
             .join(Brand, Product.brand_id == Brand.id)
             .join(Category, Product.category_id == Category.id)
@@ -331,11 +339,13 @@ class SqlCatalogRepository:
             .where(Product.status == ProductStatus.PUBLISHED, Product.deleted_at.is_(None))
         )
         found, in_title = [], []
-        for product_id, title, *texts in rows:
-            if matches(wanted, title):
+        for product_id, title, title_en, *categories, about, about_en, brand in rows:
+            texts = [about, about_en, brand, *categories]
+            texts += [category_en(name) for name in categories if name]
+            if matches(wanted, title) or matches(wanted, title_en):
                 in_title.append(product_id)
                 found.append(product_id)
-            elif matches(wanted, title, *texts, *models.get(product_id, [])):
+            elif matches(wanted, title, title_en, *texts, *models.get(product_id, [])):
                 found.append(product_id)
         return found, in_title
 
@@ -520,6 +530,31 @@ class SqlStatsRepository:
             )
         )
         return [(amount, currency) for amount, currency in rows]
+
+    def visits(self, start: date, end: date) -> dict[str, object]:
+        """A visitor is counted once per day."""
+
+        period = Visit.day.between(start, end)
+        views, people = func.sum(Visit.views), func.count(func.distinct(Visit.visitor))
+
+        def ranked(column: InstrumentedAttribute[str]) -> list[dict[str, object]]:
+            rows = self._session.execute(
+                select(column, views, people)
+                .where(period, column != "")
+                .group_by(column)
+                .order_by(people.desc(), views.desc(), column)
+                .limit(20)
+            )
+            return [{"label": label, "views": int(v), "visitors": n} for label, v, n in rows]
+
+        total, visitors = self._session.execute(select(views, people).where(period)).one()
+        return {
+            "views": int(total or 0),
+            "visitors": visitors,
+            "pages": ranked(Visit.path),
+            "referrers": ranked(Visit.referrer),
+            "languages": ranked(Visit.language),
+        }
 
     def new_customers(self, first: datetime, last: datetime) -> int:
         query = select(func.count(Customer.id)).where(

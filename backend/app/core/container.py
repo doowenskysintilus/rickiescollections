@@ -41,6 +41,7 @@ from app.application.services.supplier_service import SupplierService
 from app.application.services.supplier_sync_service import SupplierSyncService
 from app.application.services.syncee_webhook_service import SynceeWebhookService
 from app.application.services.user_admin_service import UserAdminService
+from app.application.services.visit_service import VisitService
 from app.core.config.settings import Settings
 from app.core.database.database import Database
 from app.domain.value_objects.statuses import QualityDocumentKind
@@ -61,6 +62,7 @@ class Container:
     database: Database
     health_service: HealthService
     auth_service: AuthService
+    visit_service: VisitService
     catalog_service: CatalogService
     brand_service: BrandService
     supplier_service: SupplierService
@@ -165,6 +167,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         database=database,
         health_service=HealthService(probes=probes),
         auth_service=AuthService(uow, cipher, notifications, settings.mfa_enforced),
+        visit_service=VisitService(uow, settings.secret_key.get_secret_value()),
         user_admin_service=UserAdminService(uow),
         sale_service=SaleService(uow, fees),
         cart_service=cart_service,

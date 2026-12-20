@@ -123,6 +123,7 @@ class StripeGateway:
         cancel_url: str,
         expires_at: int,
         address: Mapping[str, str] | None = None,
+        locale: str = "auto",
     ) -> CheckoutSession:
         form: dict[str, str] = {
             "mode": "payment",
@@ -131,6 +132,7 @@ class StripeGateway:
             "success_url": success_url,
             "cancel_url": cancel_url,
             "expires_at": str(expires_at),
+            "locale": locale,
         }
         # Immediate methods only, as chosen in the dashboard (Apple Pay and Google Pay are card
         # payments). Each must also be turned on in the Stripe Dashboard.

@@ -104,7 +104,9 @@ def _cosmetic_gaps(uow: UnitOfWork, product: Product) -> list[str]:
 
     if product.product_type not in COSMETIC_TYPES:
         return []
-    gaps = medical_claims(product.title, product.description)
+    gaps = medical_claims(
+        product.title, product.description, product.title_en or "", product.description_en or ""
+    )
     found = [f"Unsupported medical claim in the product text: {word}." for word in gaps]
     seen = set()
     for variant in product.variants:

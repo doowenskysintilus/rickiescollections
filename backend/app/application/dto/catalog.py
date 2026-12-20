@@ -125,6 +125,8 @@ class ProductInput(Input):
     title: str = Field(min_length=1, max_length=200)
     slug: Slug
     description: str = Field(default="", max_length=20000)
+    title_en: str | None = Field(default=None, max_length=200)
+    description_en: str | None = Field(default=None, max_length=20000)
     product_type: ProductType
     seo_title: str | None = Field(default=None, max_length=200)
     seo_description: str | None = Field(default=None, max_length=320)
@@ -139,8 +141,12 @@ class LinkInput(Input):
 
 
 class ProductEdit(Input):
+    """An English text left out of the request keeps its value; empty erases it."""
+
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=20000)
+    title_en: str | None = Field(default=None, max_length=200)
+    description_en: str | None = Field(default=None, max_length=20000)
 
 
 Note = Annotated[str, Field(min_length=1, max_length=60)]
@@ -257,6 +263,8 @@ class CollectionInput(Input):
     title: str = Field(min_length=1, max_length=200)
     slug: Slug
     description: str = Field(default="", max_length=5000)
+    title_en: str | None = Field(default=None, max_length=200)
+    description_en: str | None = Field(default=None, max_length=5000)
     image_url: HttpUrl | None = None
     items: list[CollectionItemInput] = Field(min_length=1, max_length=60)
 

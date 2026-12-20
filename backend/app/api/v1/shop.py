@@ -8,13 +8,16 @@ from app.api.v1.support import body, container, current_user_id
 from app.application.dto.bundles import BundleCartInput
 from app.application.dto.catalog import ProductQuery, ReviewInput
 from app.application.dto.commerce import (
+    AccountDeletion,
+    AddressInput,
     CartBatchInput,
     CartItemInput,
     CartQuantityInput,
     PasswordChange,
     ProfileUpdate,
+    VisitInput,
 )
-from app.core.security.extensions import limiter
+from app.core.security.extensions import client_address, limiter
 
 shop_blueprint = Blueprint("shop", __name__)
 
@@ -49,6 +52,46 @@ def update_profile() -> ResponseReturnValue:
 @limiter.limit("5 per minute", key_func=lambda: str(get_jwt_identity()))
 def change_password() -> ResponseReturnValue:
     container().account_service.change_password(current_user_id(), body(PasswordChange))
+    return "", 204
+
+
+@shop_blueprint.get("/account/addresses")
+@jwt_required()
+def addresses() -> ResponseReturnValue:
+    return {"items": container().account_service.addresses(current_user_id())}
+
+
+@shop_blueprint.post("/account/addresses")
+@jwt_required()
+def add_address() -> ResponseReturnValue:
+    container().account_service.add_address(current_user_id(), body(AddressInput))
+    return "", 204
+
+
+@shop_blueprint.delete("/account/addresses/<int:address_id>")
+@jwt_required()
+def remove_address(address_id: int) -> ResponseReturnValue:
+    container().account_service.remove_address(current_user_id(), address_id)
+    return "", 204
+
+
+@shop_blueprint.post("/account/delete")
+@jwt_required()
+@limiter.limit("5 per minute", key_func=lambda: str(get_jwt_identity()))
+def delete_account() -> ResponseReturnValue:
+    data = body(AccountDeletion)
+    container().auth_service.delete_account(
+        current_user_id(), data.password.get_secret_value(), data.code
+    )
+    return "", 204
+
+
+@shop_blueprint.post("/visits")
+@limiter.limit("60 per minute")
+def record_visit() -> ResponseReturnValue:
+    container().visit_service.record(
+        body(VisitInput), client_address(), request.headers.get("User-Agent", "")
+    )
     return "", 204
 
 

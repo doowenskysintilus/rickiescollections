@@ -13,9 +13,14 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.notification_service import LINK_LIFETIME, RESET, VERIFY
+from app.application.services.seller_service import EARNED
 from app.core.exceptions.errors import ApplicationError
 from app.domain.services import totp
+from app.domain.value_objects.statuses import OrderStatus, ReturnStatus
 from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.models.catalog import Favorite, ProductReview
+from app.infrastructure.persistence.models.commerce import Cart, Order
+from app.infrastructure.persistence.models.fulfillment import ReturnRequest
 from app.infrastructure.persistence.models.identity import AccountToken, Customer, User
 from app.infrastructure.persistence.models.system import Notification
 from app.infrastructure.vision.barcode import qr_data_uri
@@ -26,6 +31,8 @@ _DUMMY_HASH = generate_password_hash("not-a-real-password")
 MAX_FAILURES = 10  # wrong passwords or codes in a row
 LOCK_FOR = timedelta(minutes=15)
 ISSUER = "Rickie Collection"  # the name authenticator apps show
+# Nothing left to deliver, collect or decide.
+SETTLED = (OrderStatus.DELIVERED, OrderStatus.CANCELLED, OrderStatus.REFUNDED)
 PURPOSES = {RESET: "reset", VERIFY: "verify"}
 
 
@@ -204,6 +211,49 @@ class AuthService:
             user.totp_secret = user.totp_enabled_at = user.totp_last_step = None
             user.auth_version += 1
             audit.record(uow, user.id, "auth.mfa_disabled", "user", user.id)
+
+    # Closing the account ----------------------------------------------------------------------
+
+    def delete_account(self, user_id: int, password: str, code: str) -> None:
+        """Erases the person. Their orders stay, with the address shipped to: the law asks shops to
+        keep them."""
+
+        with self._uow() as uow:
+            user = self._active(uow, user_id)
+            if not check_password_hash(user.password_hash, password):
+                raise _error("wrong_password", "The password is incorrect.", 403)
+            if user.totp_enabled_at and self._step(user, code) is None:
+                raise _error("invalid_code", "This code is not valid. Try the next one.")
+            if user.roles:
+                raise _error("account_staff", "A team account is closed by an administrator.", 409)
+            customer = user.customer
+            orders = uow.find(Order, customer_id=customer.id) if customer else []
+            if any(o.status not in SETTLED for o in orders) or any(
+                uow.find(ReturnRequest, order_item_id=item.id, status=ReturnStatus.REQUESTED)
+                for o in orders
+                for item in o.items
+            ):
+                raise _error("account_in_use", "An order or a return is still under way.", 409)
+            seller = uow.sellers.by_user(user_id)
+            if seller:
+                if any(o.status in EARNED for o in uow.find(Order, seller_id=seller.id)):
+                    raise _error("account_seller", "Commissions must be settled first.", 409)
+                uow.delete(seller)
+            for owned in (Favorite, ProductReview, Notification, AccountToken):
+                for row in uow.find(owned, user_id=user_id):
+                    uow.delete(row)
+            if customer:
+                for cart in uow.find(Cart, customer_id=customer.id):
+                    uow.delete(cart)
+                customer.addresses = []
+                customer.first_name = customer.last_name = ""
+                customer.phone = None
+            user.email = f"deleted-{user_id}@account.invalid"
+            user.password_hash = generate_password_hash(secrets.token_urlsafe(32))
+            user.totp_secret = user.totp_enabled_at = user.totp_last_step = None
+            user.is_active, user.deleted_at = False, utcnow()
+            user.auth_version += 1
+            audit.record(uow, None, "account.deleted", "user", user_id)
 
     # E-mailed links ---------------------------------------------------------------------------
 

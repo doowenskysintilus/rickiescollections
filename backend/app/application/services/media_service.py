@@ -131,6 +131,8 @@ class MediaService:
         with self._uow() as uow:
             product = self._require(uow, product_id)
             product.title, product.description = data.title, data.description
+            for field in data.model_fields_set & {"title_en", "description_en"}:
+                setattr(product, field, getattr(data, field) or None)
             audit.record(uow, actor_id, "product.edited", "product", product_id)
 
     def edit_variant(self, variant_id: int, data: VariantEdit, actor_id: int) -> None:

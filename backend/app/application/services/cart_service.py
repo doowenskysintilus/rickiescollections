@@ -237,6 +237,7 @@ class CartService:
                 {
                     "variant_id": shown.id,
                     "title": shown.product.title,
+                    "title_en": shown.product.title_en,
                     "slug": shown.product.slug,
                     "name": shown.name,
                     "image_url": images[0].url if images else None,
@@ -282,12 +283,18 @@ class CartService:
         return {
             "id": line.id,
             "title": bundle.title,
+            "title_en": bundle.title_en,
             "slug": bundle.slug,
             "image_url": bundle.image_url,
             "physical": bundle.assembly_supplier_id is not None,
             "quantity": line.quantity,
             "contents": [
                 f"{x.units} × {x.variant.product.title} ({x.variant.name})" for x in lines or []
+            ],
+            "contents_en": [
+                f"{x.units} × {x.variant.product.title_en or x.variant.product.title}"
+                f" ({x.variant.name})"
+                for x in lines or []
             ],
             "packaging": [row.label for row in packaging or []],
             "gift_message": line.gift_message,

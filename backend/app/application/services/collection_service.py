@@ -9,7 +9,7 @@ from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.value_objects.statuses import CollectionKind, ProductStatus
 from app.infrastructure.persistence.models.catalog import Collection, CollectionItem, Product
 
-_PLAIN = ("kind", "title", "slug", "description", "image_url")
+_PLAIN = ("kind", "title", "slug", "description", "title_en", "description_en", "image_url")
 
 
 class CollectionService:
@@ -156,8 +156,10 @@ def _summary(
         "id": collection.id,
         "kind": collection.kind.value,
         "title": collection.title,
+        "title_en": collection.title_en,
         "slug": collection.slug,
         "description": collection.description,
+        "description_en": collection.description_en,
         "image_url": cover,
         "pieces": len(pieces),
         "currency": currency,

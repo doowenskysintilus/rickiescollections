@@ -23,6 +23,7 @@ from app.application.services.publication_service import (
 from app.application.services.return_policy import policy_for, policy_view
 from app.application.services.shipping_compliance import destinations
 from app.core.exceptions.errors import ApplicationError, NotFoundError
+from app.domain.services.english import category_en
 from app.domain.services.scent import likeness
 from app.domain.value_objects.statuses import (
     COSMETIC_TYPES,
@@ -59,7 +60,13 @@ class CatalogService:
     def list_categories(self) -> list[dict[str, object]]:
         with self._uow() as uow:
             return [
-                {"id": c.id, "name": c.name, "slug": c.slug, "parent_id": c.parent_id}
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "name_en": category_en(c.name),
+                    "slug": c.slug,
+                    "parent_id": c.parent_id,
+                }
                 for c in uow.list_all(Category)
             ]
 
@@ -356,11 +363,17 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
     return {
         "id": product.id,
         "title": product.title,
+        "title_en": product.title_en,
         "slug": product.slug,
         "description": product.description,
+        "description_en": product.description_en,
         "product_type": product.product_type.value,
         "brand": {"name": product.brand.name, "slug": product.brand.slug},
-        "category": {"name": product.category.name, "slug": product.category.slug},
+        "category": {
+            "name": product.category.name,
+            "name_en": category_en(product.category.name),
+            "slug": product.category.slug,
+        },
         "images": [
             {"url": i.url, "alt_text": i.alt_text, "color": i.color}
             for i in product.images
@@ -400,6 +413,7 @@ def _fashion(product: Product) -> dict[str, object] | None:
 def _guide_view(guide: SizeGuide, category: str) -> dict[str, object]:
     return {
         "category": category,
+        "category_en": category_en(category),
         "size_system": guide.size_system,
         "source": guide.source,
         "rows": guide.rows,

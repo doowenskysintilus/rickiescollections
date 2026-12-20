@@ -26,6 +26,7 @@ from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_service import commission_rate
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS, KITTING
+from app.domain.services.english import category_en
 from app.domain.services.pricing import CostInputs, analyze
 from app.domain.services.text_search import matches, terms
 from app.domain.value_objects.statuses import BundlePricing, BundleStatus, PackagingCapability
@@ -43,6 +44,8 @@ _PLAIN = (
     "title",
     "slug",
     "description",
+    "title_en",
+    "description_en",
     "image_url",
     "bundle_type",
     "assembly_supplier_id",
@@ -393,14 +396,15 @@ def _option_view(option: SupplierPackagingOption) -> dict[str, object]:
 
 
 def _mentions(uow: UnitOfWork, bundle: Bundle, search: str) -> bool:
-    texts = [bundle.title, bundle.description]
+    texts = [bundle.title, bundle.description, bundle.title_en, bundle.description_en]
     for item in bundle.items:
         texts.append(item.label)
         for row in item.variants:
             variant = sellable_variant(uow, row.variant_id)
             if variant:
                 product = variant.product
-                texts += [product.title, product.brand.name, product.category.name]
+                texts += [product.title, product.title_en, product.brand.name]
+                texts += [product.category.name, category_en(product.category.name)]
     return matches(terms(search), *texts)
 
 
@@ -421,6 +425,7 @@ def _public(uow: UnitOfWork, bundle: Bundle, currency: str) -> dict[str, object]
                 {
                     "variant_id": variant.id,
                     "title": variant.product.title,
+                    "title_en": variant.product.title_en,
                     "name": variant.name,
                     "slug": variant.product.slug,
                     # What the shop's option picker asks about.
@@ -451,8 +456,10 @@ def _public(uow: UnitOfWork, bundle: Bundle, currency: str) -> dict[str, object]
     return {
         "id": bundle.id,
         "title": bundle.title,
+        "title_en": bundle.title_en,
         "slug": bundle.slug,
         "description": bundle.description,
+        "description_en": bundle.description_en,
         "image_url": bundle.image_url,
         "bundle_type": bundle.bundle_type.value,
         "physical": physical,
@@ -477,6 +484,7 @@ def _public(uow: UnitOfWork, bundle: Bundle, currency: str) -> dict[str, object]
                 "included": row.included,
                 "card": row.option.capability in CARDS,
                 "covers": covered_titles(uow, bundle, lines or [], row),
+                "covers_en": covered_titles(uow, bundle, lines or [], row, english=True),
             }
             for row in bundle.packaging
         ],
@@ -496,12 +504,16 @@ def _max_parcels(uow: UnitOfWork, bundle: Bundle) -> int:
 
 
 def covered_titles(
-    uow: UnitOfWork, bundle: Bundle, lines: Sequence[Line], row: BundlePackaging
+    uow: UnitOfWork,
+    bundle: Bundle,
+    lines: Sequence[Line],
+    row: BundlePackaging,
+    english: bool = False,
 ) -> list[str]:
     """The components this packaging can hold: only those its supplier ships."""
 
     return [
-        line.variant.product.title
+        (english and line.variant.product.title_en) or line.variant.product.title
         for line in lines
         if ranked_offers(uow, line.variant.id, None, row.option.supplier_id)
     ]
