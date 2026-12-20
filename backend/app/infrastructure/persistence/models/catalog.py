@@ -83,6 +83,8 @@ class Category(IdMixin, TimestampMixin, Base):
 
     parent_id: Mapped[int | None] = fk("categories.id", nullable=True)
     name: Mapped[str] = mapped_column(String(120))
+    # NULL for the usual categories: domain/services/english.py knows them.
+    name_en: Mapped[str | None] = mapped_column(String(120))
     slug: Mapped[str] = mapped_column(String(140), unique=True)
     # Share of the price wanted after supplier and fees. NULL: that of the category above.
     target_margin_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
@@ -97,9 +99,11 @@ class Product(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     title: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(220), unique=True)
     description: Mapped[str] = mapped_column(Text, default="")
-    # Shown on the English site. NULL: the French text is used.
+    # Shown on the English site, and required to be on sale.
     title_en: Mapped[str | None] = mapped_column(String(200))
     description_en: Mapped[str | None] = mapped_column(Text)
+    # French text -> English text: models, options, notes, care, photos.
+    texts_en: Mapped[dict[str, str] | None] = mapped_column(JSON)
     product_type: Mapped[ProductType] = mapped_column(enum_type(ProductType, "product_type"))
     status: Mapped[ProductStatus] = mapped_column(
         enum_type(ProductStatus, "product_status"), default=ProductStatus.DRAFT
@@ -187,6 +191,7 @@ class SizeGuide(IdMixin, TimestampMixin, Base):
     # [{"size": "M", "eu": "38", "chest_cm": "88"}]: only the columns the brand gives.
     rows: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
     notes: Mapped[str] = mapped_column(Text, default="")
+    notes_en: Mapped[str | None] = mapped_column(Text)
 
 
 class Collection(IdMixin, TimestampMixin, Base):

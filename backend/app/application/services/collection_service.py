@@ -5,6 +5,7 @@ from app.application.dto.catalog import CollectionInput
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.catalog_service import product_view
+from app.application.services.english_texts import both_or_neither
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.value_objects.statuses import CollectionKind, ProductStatus
 from app.infrastructure.persistence.models.catalog import Collection, CollectionItem, Product
@@ -74,6 +75,13 @@ class CollectionService:
                     "collection_empty",
                     "None of its products is published.",
                     status_code=409,
+                )
+            if published and not (
+                (collection.title_en or "").strip()
+                and both_or_neither(collection.description, collection.description_en)
+            ):
+                raise ApplicationError(
+                    "english_missing", "Write its texts in both languages.", status_code=409
                 )
             collection.is_published = published
             audit.record(

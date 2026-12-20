@@ -46,6 +46,7 @@ def approved(shop, app, perfume):  # noqa: F811
     (item,) = items(shop, perfume)
     assert review(shop, item["supplier_product_id"], APPROVAL).status_code == 200
     on_sale(app, perfume)
+    shop.translate(perfume)
     return perfume
 
 

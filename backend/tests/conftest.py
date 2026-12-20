@@ -118,7 +118,24 @@ class Shop:
             },
         )
 
+    def translate(self, product_id: int) -> None:
+        """Every text in English, so that a test can publish without being about languages."""
+
+        path = f"/api/v1/admin/products/{product_id}"
+        page = self.client.get(path, headers=self.headers).json
+        texts = {"title": page["title"], "description": page["description"]}
+        english = {f"{name}_en": text for name, text in texts.items()}
+        self.client.patch(path, json=texts | english, headers=self.headers)
+        category = page["category_to_name"]
+        body = {
+            "texts": {row["text"]: row["english"] or row["text"] for row in page["english"]},
+            "category": category and (category["name_en"] or category["name"]),
+        }
+        response = self.client.put(f"{path}/english", json=body, headers=self.headers)
+        assert response.status_code == 204, response.json
+
     def publish(self, product_id: int):
+        self.translate(product_id)
         return self.client.post(
             f"/api/v1/admin/products/{product_id}/publish", headers=self.headers
         )

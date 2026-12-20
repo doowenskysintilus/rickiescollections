@@ -4,6 +4,7 @@ from datetime import date
 
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.services import audit
+from app.application.services.english_texts import english_gaps
 from app.application.services.shipping_compliance import transport_gaps
 from app.application.services.supplier_access import status_of
 from app.domain.services.cosmetics import CosmeticFacts, medical_claims, publication_gaps
@@ -52,6 +53,7 @@ def violations_for(uow: UnitOfWork, product: Product) -> list[str]:
     )
     return [
         *publication_violations(candidate, date.today()),
+        *english_gaps(uow, product),
         *_cosmetic_gaps(uow, product),
         *_supplier_gaps(uow, product),
         *transport_gaps(uow, product),
@@ -150,6 +152,13 @@ def _unverified(uow: UnitOfWork, product: Product) -> list[str]:
             if item.verification is None or item.verification.status is not QualityStatus.VERIFIED
         }
     )
+
+
+def recheck(uow: UnitOfWork, product: Product, actor_id: int) -> None:
+    """After an edit: a product on sale leaves the shop when a text is now in one language."""
+
+    if product.status is ProductStatus.PUBLISHED and english_gaps(uow, product):
+        withdraw_non_compliant(uow, [product], actor_id)
 
 
 def withdraw_non_compliant(

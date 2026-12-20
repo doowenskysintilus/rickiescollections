@@ -11,6 +11,7 @@ export interface Choosable {
   color?: string | null;
   volume_ml?: string | null;
   attributes?: Partial<Record<string, string>>;
+  options_en?: Record<string, string>;
 }
 
 export interface Dimension {

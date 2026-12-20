@@ -12,6 +12,12 @@ export function ProductStatus({ status }: { status: string }) {
 
 // The API explains in English why a product cannot be sold.
 const REASONS: [string, string][] = [
+  ["English name", "Écrivez le nom en anglais (section Informations)."],
+  ["The description must", "Écrivez la description en français et en anglais (section Informations)."],
+  ["without an English version", "Traduisez les textes marqués « À traduire » (section Textes en anglais)."],
+  ["category has no English", "Donnez le nom anglais de la catégorie (section Textes en anglais)."],
+  ["size guide notes", "Complétez en anglais le conseil du guide des tailles (page Guides des tailles)."],
+  ["return conditions", "Complétez en anglais les conditions de retour de la catégorie (page Conditions de retour)."],
   ["product image", "Ajoutez au moins une photo (une vidéo ne suffit pas)."],
   ["active variant is required", "Ajoutez au moins un modèle."],
   ["needs an offer", "Indiquez le stock et la livraison de chaque modèle."],

@@ -13,7 +13,7 @@ from app.application.dto.catalog import (
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
 from app.application.services.price_view import reprice
-from app.application.services.publication_service import withdraw_non_compliant
+from app.application.services.publication_service import recheck, withdraw_non_compliant
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.catalog import Product, ProductImage, ProductVariant
@@ -71,7 +71,14 @@ class MediaService:
         self.store = store
         self._encoder = encoder
 
-    def add(self, product_id: int, content: bytes, alt_text: str, actor_id: int) -> int:
+    def add(
+        self,
+        product_id: int,
+        content: bytes,
+        alt_text: str,
+        actor_id: int,
+        alt_text_en: str = "",
+    ) -> int:
         found = sniff(content[:16])
         if found is None:
             raise ApplicationError(
@@ -88,18 +95,22 @@ class MediaService:
                 raise ApplicationError(
                     "too_many_media", "A product holds 20 files at most.", status_code=409
                 )
+            french, translated = alt_text.strip()[:200], alt_text_en.strip()[:200]
             media = ProductImage(
                 url=MEDIA_URL_PREFIX + name,
                 kind=kind,
-                alt_text=alt_text.strip()[:200],
+                alt_text=french,
                 vector=vector,
                 position=max((i.position for i in product.images), default=-1) + 1,
             )
             product.images.append(media)
+            if french and translated:
+                product.texts_en = {**(product.texts_en or {}), french: translated}
             uow.flush()
             # Written before the commit: a failed write rolls the row back.
             self.store.save(name, content)
             audit.record(uow, actor_id, "product.media_added", "product", product_id, kind=kind)
+            recheck(uow, product, actor_id)
             return media.id
 
     def remove(self, product_id: int, media_id: int, actor_id: int) -> list[int]:
@@ -134,6 +145,7 @@ class MediaService:
             for field in data.model_fields_set & {"title_en", "description_en"}:
                 setattr(product, field, getattr(data, field) or None)
             audit.record(uow, actor_id, "product.edited", "product", product_id)
+            recheck(uow, product, actor_id)
 
     def edit_variant(self, variant_id: int, data: VariantEdit, actor_id: int) -> None:
         with self._uow() as uow:
@@ -152,6 +164,7 @@ class MediaService:
             audit.record(
                 uow, actor_id, "variant.edited", "variant", variant_id, price=str(data.price)
             )
+            recheck(uow, variant.product, actor_id)
 
     def add_variant(self, product_id: int, data: VariantInput, actor_id: int) -> int:
         return self.add_variants(product_id, [data], actor_id)[0]

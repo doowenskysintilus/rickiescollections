@@ -64,7 +64,7 @@ export function VariantChooser({ variants }: { variants: Variant[] }) {
               {facts.map(([key, label]) => (
                 <div key={key} className="flex gap-1">
                   <dt className="text-muted">{t("{0} :", t.text(label))}</dt>
-                  <dd className="font-medium">{t.variant(options[key])}</dd>
+                  <dd className="font-medium">{t.variant(options[key], current.options_en)}</dd>
                 </div>
               ))}
             </dl>

@@ -126,23 +126,25 @@ export function BundleForm({
           />
         </div>
         <Field
-          label="Nom en anglais (facultatif)"
+          label="Nom en anglais"
           name="title_en"
           lang="en"
+          required
           maxLength={200}
           value={draft.title_en ?? ""}
-          hint="Sans lui, le site anglais montre le nom français."
+          hint="Le nom et la description doivent exister dans les deux langues pour la mise en vente."
           onChange={(e) => set({ title_en: e.target.value })}
         />
         <div className="sm:col-span-2">
           <label htmlFor="description-en" className="label">
-            Description en anglais (facultatif)
+            Description en anglais
           </label>
           <textarea
             id="description-en"
             lang="en"
             rows={3}
             maxLength={5000}
+            required={draft.description.trim() !== ""}
             value={draft.description_en ?? ""}
             onChange={(e) => set({ description_en: e.target.value })}
             className="input"

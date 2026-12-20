@@ -81,6 +81,7 @@ class Sets:
     def payload(self, variants, **changes) -> dict:
         return {
             "title": "Coffret Éclat",
+            "title_en": "Radiance Set",
             "slug": "coffret-eclat",
             "bundle_type": "GIFT_SET",
             "pricing": "FIXED",

@@ -1,7 +1,9 @@
-"""English names of the categories the seed commands create.
+"""English of the words the shop uses most: category names, colours, sizes, perfume notes.
 
-Category names are stored in French; a name missing here is shown as stored.
+The team can type another translation; a text unknown here has to be translated by hand.
 """
+
+import re
 
 _NAMES = {
     # Hair
@@ -170,5 +172,202 @@ _NAMES = {
 }
 
 
-def category_en(name: str) -> str:
-    return _NAMES.get(name, name)
+def category_known(name: str) -> str | None:
+    return _NAMES.get(name)
+
+
+_WORDS = {
+    # Models and sizes
+    "taille unique": "one size",
+    "modèle unique": "one model",
+    "taille ajustable": "adjustable size",
+    "grand format": "large size",
+    "petit format": "small size",
+    "la paire": "the pair",
+    "taille": "size",
+    "pointure": "size",
+    "avec chaîne": "with chain,",
+    "petit": "small",
+    "moyen": "medium",
+    "grand": "large",
+    "étroite": "narrow",
+    "normale": "regular",
+    "large": "wide",
+    "court": "short",
+    "long": "long",
+    # Textures
+    "lisse": "straight",
+    "ondulée": "wavy",
+    "bouclée": "curly",
+    "crépue": "kinky",
+    # Colours
+    "noir": "black",
+    "noir naturel": "natural black",
+    "blanc": "white",
+    "blanc cassé": "off-white",
+    "ivoire": "ivory",
+    "crème": "cream",
+    "gris": "gray",
+    "argent": "silver",
+    "argenté": "silver",
+    "or": "gold",
+    "doré": "gold",
+    "or rose": "rose gold",
+    "cuivré": "copper",
+    "roux": "red",
+    "brun": "brown",
+    "brun foncé": "dark brown",
+    "brun clair": "light brown",
+    "marron": "brown",
+    "chocolat": "chocolate",
+    "châtain": "chestnut",
+    "châtain clair": "light chestnut",
+    "châtain foncé": "dark chestnut",
+    "blond": "blonde",
+    "blond platine": "platinum blonde",
+    "miel": "honey",
+    "caramel": "caramel",
+    "camel": "camel",
+    "beige": "beige",
+    "sable": "sand",
+    "nude": "nude",
+    "rouge": "red",
+    "bordeaux": "burgundy",
+    "prune": "plum",
+    "rose": "pink",
+    "corail": "coral",
+    "orange": "orange",
+    "jaune": "yellow",
+    "moutarde": "mustard",
+    "vert": "green",
+    "kaki": "khaki",
+    "turquoise": "turquoise",
+    "bleu": "blue",
+    "bleu marine": "navy blue",
+    "marine": "navy",
+    "violet": "purple",
+    "lilas": "lilac",
+    "multicolore": "multicolor",
+    "transparent": "clear",
+    # Finishes
+    "mat": "matte",
+    "satiné": "satin",
+    "brillant": "glossy",
+    "nacré": "pearly",
+    "pailleté": "glitter",
+    "métallisé": "metallic",
+    "naturel": "natural",
+    "poudre": "powder",
+    "liquide": "liquid",
+    "clair": "light",
+    "foncé": "dark",
+    # Parts and closures
+    "tige": "upper",
+    "semelle": "sole",
+    "semelle intérieure": "insole",
+    "semelle extérieure": "outsole",
+    "doublure": "lining",
+    "extérieur": "outer",
+    "intérieur": "inner",
+    "corps": "body",
+    "manches": "sleeves",
+    "col": "collar",
+    "dentelle": "lace",
+    "fermeture éclair": "zipper",
+    "fermeture à glissière": "zipper",
+    "bouton": "button",
+    "boutons": "buttons",
+    "bouton pression": "snap button",
+    "bouton aimanté": "magnetic snap",
+    "rabat": "flap",
+    "lacets": "laces",
+    "cordon": "drawstring",
+    "boucle": "buckle",
+    # Perfume notes
+    "ambre": "amber",
+    "amande": "almond",
+    "ananas": "pineapple",
+    "bergamote": "bergamot",
+    "bois de cèdre": "cedarwood",
+    "bois de santal": "sandalwood",
+    "cacao": "cocoa",
+    "café": "coffee",
+    "cannelle": "cinnamon",
+    "cardamome": "cardamom",
+    "cassis": "blackcurrant",
+    "cèdre": "cedar",
+    "citron": "lemon",
+    "citron vert": "lime",
+    "cuir": "leather",
+    "encens": "incense",
+    "fève tonka": "tonka bean",
+    "fleur d'oranger": "orange blossom",
+    "fleur d’oranger": "orange blossom",
+    "fraise": "strawberry",
+    "framboise": "raspberry",
+    "fruits rouges": "red berries",
+    "géranium": "geranium",
+    "gingembre": "ginger",
+    "iris": "iris",
+    "jasmin": "jasmine",
+    "lavande": "lavender",
+    "lys": "lily",
+    "mandarine": "mandarin",
+    "menthe": "mint",
+    "muguet": "lily of the valley",
+    "musc": "musk",
+    "musc blanc": "white musk",
+    "mûre": "blackberry",
+    "néroli": "neroli",
+    "noix de coco": "coconut",
+    "oud": "oud",
+    "pamplemousse": "grapefruit",
+    "patchouli": "patchouli",
+    "pêche": "peach",
+    "pivoine": "peony",
+    "poire": "pear",
+    "poivre": "pepper",
+    "poivre noir": "black pepper",
+    "poivre rose": "pink pepper",
+    "pomme": "apple",
+    "safran": "saffron",
+    "santal": "sandalwood",
+    "sauge": "sage",
+    "tabac": "tobacco",
+    "tubéreuse": "tuberose",
+    "vanille": "vanilla",
+    "vétiver": "vetiver",
+    "violette": "violet",
+    "ylang-ylang": "ylang-ylang",
+}
+# In the perfume record this word is the flower, not the colour.
+_NOTES = {"rose": "rose"}
+# Written the same in both languages: "S", "2XL", "US 7", "1B", "30 ml", "#27".
+_SAME = re.compile(
+    r"#?\d[\d.,/x× -]*( ?(ml|cm|mm|g|kg|oz|W|V|%))?|X{0,4}[SML]|\d?X+[SML]|(US|EU|UK) [\d.,]+"
+    r"|#?\d{0,2}[A-Z]{1,2}"
+)
+_PARTS = re.compile(r"( / |, | - | · )")
+
+
+def option_en(text: str, note: bool = False) -> str | None:
+    """ "Noir / 18 pouces" -> "Black / 18 inches". None as soon as one word is unknown."""
+
+    text = text.strip()
+    if not text:
+        return None
+    if known := (note and _NOTES.get(text.lower())) or _WORDS.get(text.lower()):
+        return known[0].upper() + known[1:] if text[0].isupper() else known
+    if _SAME.fullmatch(text):
+        return text
+    if inches := re.fullmatch(r"(\d+) (pouces?|po)", text):
+        return f"{inches[1]} {'inch' if inches[1] == '1' else 'inches'}"
+    pieces = _PARTS.split(text)
+    if len(pieces) == 1:
+        # "110 ivoire", "Avec chaîne 45 cm": a number beside words.
+        beside = re.fullmatch(r"([\d.,]+)( )(\D+)|(\D+)( )(\d[\d.,]*(?: ?[a-z]{1,2})?)", text)
+        pieces = [piece for piece in beside.groups() if piece] if beside else []
+    if len(pieces) < 2:
+        return None
+    english = [piece if i % 2 else option_en(piece) for i, piece in enumerate(pieces)]
+    return None if None in english else "".join(str(piece) for piece in english)

@@ -30,7 +30,8 @@ export function OptionPicker<T extends Choosable>({
   onChange: (next: T) => void;
 }) {
   const t = useT();
-  const label = (value: string) => (value ? t.variant(value) : t("Standard"));
+  const english = Object.assign({}, ...items.map((item) => item.options_en));
+  const label = (value: string) => (value ? t.variant(value, english) : t("Standard"));
   const id = useId();
   const answers = optionsOf(current);
   const states = new Set<State>();

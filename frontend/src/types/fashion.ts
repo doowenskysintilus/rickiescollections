@@ -109,6 +109,7 @@ export interface SizeGuide {
   source: string;
   rows: SizeRow[];
   notes: string;
+  notes_en: string | null;
 }
 
 export interface StoredSizeGuide extends SizeGuide {

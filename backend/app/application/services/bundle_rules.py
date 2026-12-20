@@ -9,6 +9,7 @@ from decimal import Decimal
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.services.availability import ranked_offers, sellable_variant
 from app.application.services.currency_service import convert, require_rate
+from app.application.services.english_texts import both_or_neither
 from app.application.services.price_view import price_in
 from app.application.services.shipping_compliance import destinations
 from app.domain.services.bundles import KITTING, structure_gaps
@@ -45,6 +46,10 @@ def gaps(uow: UnitOfWork, bundle: Bundle) -> list[str]:
 
     physical = bundle.assembly_supplier_id is not None
     found = structure_gaps(bundle.bundle_type, physical, [len(i.variants) for i in bundle.items])
+    if not (bundle.title_en or "").strip():
+        found.append("Le nom anglais manque.")
+    if not both_or_neither(bundle.description, bundle.description_en):
+        found.append("La description doit exister en français et en anglais.")
     countries = set(bundle.destination_countries)
     suppliers: set[int] = set()
     types: set[str] = set()

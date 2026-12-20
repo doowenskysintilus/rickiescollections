@@ -7,6 +7,7 @@ export interface Variant {
   id: number;
   sku: string;
   name: string;
+  options_en: Record<string, string>;
   texture: string | null;
   length_inches: number | null;
   color: string | null;

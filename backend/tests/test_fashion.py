@@ -105,7 +105,12 @@ def test_unknown_facts_stay_empty_and_the_record_is_replaced(shop, categories):
     assert view(shop, dress)["fashion"] is None
     assert save(shop, dress, RECORD).status_code == 204
     saved = view(shop, dress)["fashion"]
-    assert saved["composition"][2] == {"part": "Doublure", "material": "VISCOSE", "percent": None}
+    assert saved["composition"][2] == {
+        "part": "Doublure",
+        "part_en": "Lining",
+        "material": "VISCOSE",
+        "percent": None,
+    }
     assert {k: saved[k] for k in ("audience", "origin_country", "fit", "seasons")} == {
         "audience": "WOMEN",
         "origin_country": "PT",
@@ -210,7 +215,9 @@ def test_a_size_guide_belongs_to_one_brand_and_the_closest_category(shop, catego
     closer = guide(shop, brand, categories["chaussures-femme-escarpins"], size_system="US")
     assert view(shop, shoe)["size_guide"]["size_system"] == "US"
     # Saving again replaces the guide of the same brand and category.
-    again = guide(shop, brand, categories["chaussures-femme-escarpins"], notes="Chausse petit")
+    assert guide(shop, brand, categories["mode-femme"], notes="Chausse petit").status_code == 422
+    notes = {"notes": "Chausse petit", "notes_en": "Runs small"}
+    again = guide(shop, brand, categories["chaussures-femme-escarpins"], **notes)
     assert again.json["id"] == closer.json["id"]
     assert view(shop, shoe)["size_guide"]["notes"] == "Chausse petit"
 

@@ -178,3 +178,10 @@ supprimées chaque jour.
 - `visits` : une ligne par jour, visiteur et page (unique), avec `views`, le site d'origine et la
   langue de la première vue. `visitor` est une empreinte à clé qui change chaque jour ; aucune
   adresse IP n'est enregistrée.
+
+## Textes anglais obligatoires (migration 0023)
+
+- `products.texts_en` : liste JSON texte français → texte anglais (modèles, options, notes,
+  entretien, photos). Changer le français rend la traduction manquante. Un mot courant absent de la
+  liste est traduit par `domain/services/english.py`.
+- `categories.name_en`, `size_guides.notes_en`, `category_return_policies.conditions_en`.

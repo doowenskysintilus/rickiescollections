@@ -26,8 +26,6 @@ export function localize<T>(locale: Locale, data: T): T {
   const source = data as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(source).map(([key, value]) => {
-      // Photo descriptions exist in French only: without one, the page uses the product's name.
-      if (key === "alt_text") return [key, null];
       const english = source[`${key}_en`];
       const filled = Array.isArray(english) ? english.length > 0 : Boolean(english);
       return [key, localize(locale, filled ? english : value)];
@@ -66,11 +64,12 @@ export function translator(locale: Locale) {
     tag: TAG[locale],
     /** A text only known when the page runs (a label from a list, a colour): French if unknown. */
     text: find,
-    /** "Noir / 18 pouces" -> "Black / 18 inches": each part of an option is looked up apart. */
-    variant: (name: string) =>
+    /** An option, in the product's own words if given; else each part of it is looked up. */
+    variant: (name: string, options?: Record<string, string>) =>
       locale === "fr"
         ? name
-        : name
+        : options?.[name] ||
+          name
             .split(/( \/ |, | - | · )/)
             .map((part) => find(part).replace(/^(\d+) (pouces|po)$/, "$1 in"))
             .join(""),

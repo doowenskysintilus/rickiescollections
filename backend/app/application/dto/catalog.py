@@ -27,6 +27,10 @@ Country = Literal["CA", "US"]
 # Variant options for makeup; values are only what the manufacturer declares.
 VariantAttribute = Literal["shade", "finish", "size", "formulation", "skin_tone", "width"]
 SizeSystem = Literal["ALPHA", "NUMERIC", "EU", "US", "UK", "BRAND"]
+# French text -> English text.
+Texts = dict[
+    Annotated[str, Field(min_length=1, max_length=1000)], Annotated[str, Field(max_length=1000)]
+]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=140)]
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 Price = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
@@ -85,6 +89,7 @@ class AuthorizationReview(Input):
 
 class CategoryInput(Input):
     name: str = Field(min_length=1, max_length=120)
+    name_en: str | None = Field(default=None, max_length=120)
     slug: Slug
     parent_id: int | None = None
 
@@ -127,6 +132,7 @@ class ProductInput(Input):
     description: str = Field(default="", max_length=20000)
     title_en: str | None = Field(default=None, max_length=200)
     description_en: str | None = Field(default=None, max_length=20000)
+    texts_en: Texts = Field(default_factory=dict, max_length=1000)
     product_type: ProductType
     seo_title: str | None = Field(default=None, max_length=200)
     seo_description: str | None = Field(default=None, max_length=320)
@@ -147,6 +153,14 @@ class ProductEdit(Input):
     description: str = Field(default="", max_length=20000)
     title_en: str | None = Field(default=None, max_length=200)
     description_en: str | None = Field(default=None, max_length=20000)
+
+
+class EnglishInput(Input):
+    """The short texts of a product in English; an empty one is no longer translated."""
+
+    texts: Texts = Field(default_factory=dict, max_length=1000)
+    # For a category the shop created itself.
+    category: str | None = Field(default=None, max_length=120)
 
 
 Note = Annotated[str, Field(min_length=1, max_length=60)]
@@ -244,9 +258,12 @@ class SizeGuideInput(Input):
     source: str = Field(min_length=3, max_length=300)
     rows: list[SizeRow] = Field(min_length=1, max_length=40)
     notes: str = Field(default="", max_length=1000)
+    notes_en: str = Field(default="", max_length=1000)
 
     @model_validator(mode="after")
     def _distinct(self) -> "SizeGuideInput":
+        if bool(self.notes) != bool(self.notes_en):
+            raise ValueError("write the notes in French and in English")
         sizes = [row.size.lower() for row in self.rows]
         if len(set(sizes)) != len(sizes):
             raise ValueError("each size is listed once")

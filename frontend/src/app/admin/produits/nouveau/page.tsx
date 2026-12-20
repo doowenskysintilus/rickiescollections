@@ -125,24 +125,29 @@ export default async function NewProductPage({ searchParams }: { searchParams: S
           </div>
 
           <Field
-            label="Nom en anglais (facultatif)"
+            label="Nom en anglais"
             name="title_en"
             lang="en"
+            required
             maxLength={200}
-            hint="Sans lui, le site anglais montre le nom français."
           />
           <div>
             <label htmlFor="champ-description-en" className="label">
-              Description en anglais (facultatif)
+              Description en anglais
             </label>
             <textarea
               id="champ-description-en"
               name="description_en"
               lang="en"
-              rows={3}
+              rows={5}
               maxLength={20000}
+              aria-describedby="champ-description-en-aide"
               className="input"
             />
+            <p id="champ-description-en-aide" className="mt-1.5 text-sm text-muted">
+              Obligatoire pour la mise en vente. Les autres textes (modèles, couleurs, photos) se
+              traduisent ensuite sur la fiche.
+            </p>
           </div>
 
           {found && found.images.length > 0 && (

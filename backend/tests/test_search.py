@@ -40,6 +40,7 @@ def catalog(shop, app):
         necklace.title, necklace.category.name = "Collier doré", "Colliers"
         necklace.category.parent_id = steel.id
         necklace.description = "Se porte avec une perruque."
+        necklace.description_en = "Worn with a hairpiece."
         oil.title, oil.category.name = "Huile", "Soins"
         oil.variants[0].texture, oil.variants[0].color = None, "Ambre"
         oil.variants[0].sku, oil.variants[0].gtin = "RC-OIL-050", "4006381333931"

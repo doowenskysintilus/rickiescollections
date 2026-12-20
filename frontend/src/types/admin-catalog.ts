@@ -22,6 +22,10 @@ export interface AdminProduct {
   product_type: string;
   status: string;
   publication_violations: string[];
+  /** The short texts of the page, with their English when it is known or typed. */
+  english: { text: string; kind: string; english: string | null }[];
+  /** A category the shop created itself: its English name is typed here. */
+  category_to_name: { name: string; name_en: string | null } | null;
   fragrance: Fragrance | null;
   fashion: Fashion | null;
   media: {

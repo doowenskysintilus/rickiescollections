@@ -105,7 +105,10 @@ calculateur et aux statistiques.
 
 ## Anglais, référencement et visites
 
-Après la mise à jour : `alembic upgrade head` (0022). Publiez l'API et le site ensemble.
+Après la mise à jour : `alembic upgrade head` (0022 et 0023). Publiez l'API et le site ensemble.
+
+**Avant de publier** : complétez l'anglais des articles en vente, sinon ils quittent la boutique au
+contrôle quotidien (état « À vérifier »).
 
 - `STORE_DOMAIN` sert aussi aux adresses du plan du site, des données produit et des images de
   partage : il doit être le vrai domaine public.

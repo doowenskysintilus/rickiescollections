@@ -171,6 +171,20 @@ export function SizeGuideForm({
         />
       </div>
       <div className="sm:col-span-2">
+        <label htmlFor={`${key}-notes-en`} className="label">
+          Le même conseil en anglais
+        </label>
+        <textarea
+          id={`${key}-notes-en`}
+          name="notes_en"
+          lang="en"
+          rows={2}
+          maxLength={1000}
+          defaultValue={guide?.notes_en ?? ""}
+          className="input"
+        />
+      </div>
+      <div className="sm:col-span-2">
         <SubmitButton>{guide ? "Enregistrer le guide" : "Ajouter le guide"}</SubmitButton>
       </div>
     </form>

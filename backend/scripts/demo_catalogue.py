@@ -17,6 +17,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from scripts.demo_english import ENGLISH, english_description
+
 API = "http://127.0.0.1:5077/api/v1"
 DATA = Path(__file__).resolve().parents[1] / "data"
 PHOTOS = DATA / "catalogue"
@@ -260,7 +262,9 @@ def main():
                     "title": article["title"],
                     "slug": article["slug"],
                     "product_type": article["type"],
-                    "description": "\n\n".join(parts),
+                    "description": (description := "\n\n".join(parts)),
+                    "title_en": ENGLISH[article["title"]][0],
+                    "description_en": english_description(article["title"], description),
                     "variants": variants,
                 },
             )["id"]

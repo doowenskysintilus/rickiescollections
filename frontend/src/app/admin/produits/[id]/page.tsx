@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { EnglishForm } from "@/components/admin/english-form";
 import { FashionForm } from "@/components/admin/fashion-form";
 import { FragranceForm } from "@/components/admin/fragrance-form";
 import { MediaInput } from "@/components/admin/media-input";
@@ -78,6 +79,14 @@ export default async function EditProductPage({ params, searchParams }: Props) {
         </Link>
         <p>
           <ProductStatus status={product.status} />
+          {product.status === "PENDING_REVIEW" && product.publication_violations.length > 0 && (
+            <>
+              {" "}
+              <a href="#vente" className="lien text-sm">
+                Hors de la boutique : voir ce qui manque
+              </a>
+            </>
+          )}
         </p>
       </PageHeader>
       <Notice code={m} />
@@ -177,6 +186,15 @@ export default async function EditProductPage({ params, searchParams }: Props) {
             maxLength={200}
             hint="Lu aux personnes qui ne voient pas l’image."
           />
+          <div className="sm:col-start-2">
+            <Field
+              label="La même chose en anglais"
+              name="alt_text_en"
+              lang="en"
+              maxLength={200}
+              hint="À remplir si vous décrivez l’image en français."
+            />
+          </div>
           <div className="sm:col-span-2">
             <SubmitButton>Envoyer</SubmitButton>
           </div>
@@ -211,26 +229,30 @@ export default async function EditProductPage({ params, searchParams }: Props) {
               />
             </div>
             <Field
-              label="Nom en anglais (facultatif)"
+              label="Nom en anglais"
               name="title_en"
               lang="en"
+              required
               maxLength={200}
               defaultValue={product.title_en ?? ""}
-              hint="Sans lui, le site anglais montre le nom français."
             />
             <div>
               <label htmlFor="champ-description-en" className="label">
-                Description en anglais (facultatif)
+                Description en anglais
               </label>
               <textarea
                 id="champ-description-en"
                 name="description_en"
                 lang="en"
+                aria-describedby="champ-description-en-aide"
                 rows={6}
                 maxLength={20000}
                 defaultValue={product.description_en ?? ""}
                 className="input"
               />
+              <p id="champ-description-en-aide" className="mt-1.5 text-sm text-muted">
+                Obligatoire pour la mise en vente, dès qu’il y a une description en français.
+              </p>
             </div>
             <SubmitButton>Enregistrer</SubmitButton>
           </form>
@@ -526,6 +548,7 @@ export default async function EditProductPage({ params, searchParams }: Props) {
       {product.product_type === "FRAGRANCE" && (
         <FragranceForm productId={product.id} fragrance={product.fragrance} />
       )}
+      <EnglishForm product={product} />
       {product.product_type === "FRAGRANCE" && shipping?.ok && (
         <ShippingReviews productId={product.id} items={shipping.data.items} />
       )}

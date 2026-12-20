@@ -181,3 +181,7 @@ Les réponses publiques d'un produit séparent `images` et `videos`.
 - `GET /api/v1/admin/stats/visits` : visiteurs, pages vues, pages, sites d'origine et langues.
 
 Les textes anglais accompagnent le français sous le même nom suivi de `_en`.
+
+- `PUT /api/v1/admin/products/{id}/english` (`catalog.write`) : `texts` (texte français → texte
+  anglais, remplace la liste) et `category` (nom anglais d'une catégorie créée par la boutique).
+  La publication répond 409 `publication_blocked` tant qu'un texte manque dans une langue.

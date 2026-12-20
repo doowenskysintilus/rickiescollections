@@ -51,6 +51,8 @@ export function SizeGuideTable({ guide, brand }: { guide: SizeGuide; brand: stri
           <a href={guide.source} className="lien break-all" rel="noopener noreferrer nofollow">
             {t("guide publié par la marque")}
           </a>
+        ) : t.locale === "en" ? (
+          t("guide publié par la marque")
         ) : (
           guide.source
         )}

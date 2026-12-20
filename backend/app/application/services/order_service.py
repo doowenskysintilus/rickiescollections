@@ -11,6 +11,7 @@ from app.application.dto.suppliers import (
 )
 from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from app.application.services import audit
+from app.application.services.english_texts import english
 from app.application.services.return_policy import policy_for, policy_view, refusal
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import KITTING
@@ -442,7 +443,7 @@ class OrderService:
         if policy is not None and (not policy.exchange_allowed or policy.final_sale):
             return []
         return [
-            {"id": v.id, "name": v.name}
+            {"id": v.id, "name": v.name, "name_en": english(v.product, v.name)}
             for v in bought.product.variants
             if v.is_active and v.id != bought.id
         ]
@@ -462,6 +463,7 @@ class OrderService:
         return {
             "resolution": claim.resolution.value if claim.resolution else None,
             "exchange_for": wanted.name if wanted else None,
+            "exchange_for_en": english(wanted.product, wanted.name) if wanted else None,
             "carrier": claim.return_carrier,
             "tracking_number": claim.return_tracking_number,
             "label_url": claim.return_label_url or None,

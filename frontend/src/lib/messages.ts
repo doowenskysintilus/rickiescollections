@@ -77,6 +77,8 @@ const MESSAGES: Record<string, string> = {
     "Colonnes non reconnues : il faut une référence (sku ou ean), puis un coût, un stock ou les deux.",
   file_refused:
     "Rien n’a été enregistré : corrigez les lignes ci-dessous, puis renvoyez le fichier.",
+  english_missing:
+    "Publication impossible : écrivez le nom et la description en français et en anglais.",
   publication_blocked: "Il manque des éléments avant la mise en vente.",
   invalid_variant:
     "Modèle non enregistré. Le code-barres compte 8, 12, 13 ou 14 chiffres et le dernier doit être exact ; la longueur est en pouces entiers (1 à 60), le volume en ml, le poids en grammes, les dimensions en millimètres entiers.",
@@ -84,7 +86,7 @@ const MESSAGES: Record<string, string> = {
   not_a_fragrance: "Cet article n’est pas un parfum.",
   not_fashion: "Cet article n’est pas un article de mode.",
   invalid_size_guide:
-    "Vérifiez le guide : une marque, une catégorie, la source, au moins une taille, chaque taille une seule fois et des mesures en centimètres.",
+    "Vérifiez le guide : une marque, une catégorie, la source, au moins une taille, chaque taille une seule fois, des mesures en centimètres et le conseil dans les deux langues.",
   size_without_name: "Une ligne a des mesures mais pas de taille : donnez sa taille ou videz-la.",
   bag_fields: "La fermeture, les compartiments et la bandoulière ne concernent que les sacs.",
   invalid_fashion:
@@ -119,7 +121,8 @@ const MESSAGES: Record<string, string> = {
     "La Banque du Canada n’a pas répondu. Les taux enregistrés restent en vigueur ; réessayez plus tard.",
   invalid_margin: "La marge visée doit être comprise entre 1 et 80 %.",
   invalid_category: "Choisissez une catégorie.",
-  invalid_return_terms: "Le délai doit être compris entre 0 et 365 jours.",
+  invalid_return_terms:
+    "Le délai doit être compris entre 0 et 365 jours, et les conditions écrites en français et en anglais.",
   invalid_quote:
     "Vérifiez les montants (nombres positifs) et les pourcentages (marge et taxes sous 100 %).",
   nothing_picked: "Cochez au moins un article.",

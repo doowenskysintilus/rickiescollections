@@ -2,6 +2,7 @@ export interface BundleChoice {
   variant_id: number;
   title: string;
   name: string;
+  options_en: Record<string, string>;
   slug: string;
   image_url: string | null;
   separate_price: string;

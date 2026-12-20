@@ -144,6 +144,18 @@ export async function setMediaColor(form: FormData) {
   back(productPage(form), result);
 }
 
+export async function saveEnglish(form: FormData) {
+  const texts: Record<string, string> = {};
+  for (let i = 0; form.has(`fr_${i}`); i++) {
+    texts[JSON.parse(String(form.get(`fr_${i}`)))] = text(form, `en_${i}`);
+  }
+  const result = await api(`/admin/products/${id(form, "product_id")}/english`, {
+    method: "PUT",
+    body: { texts, category: form.has("category_en") ? text(form, "category_en") : null },
+  });
+  back(productPage(form), result);
+}
+
 export async function saveFragrance(form: FormData) {
   const notes = (name: string) =>
     text(form, name)
@@ -266,6 +278,7 @@ export async function uploadMedia(form: FormData) {
     const body = new FormData();
     body.set("file", file);
     body.set("alt_text", text(form, "alt_text"));
+    body.set("alt_text_en", text(form, "alt_text_en"));
     result = await api(`/admin/products/${id(form, "product_id")}/media`, {
       method: "POST",
       body,

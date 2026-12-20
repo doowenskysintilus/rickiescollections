@@ -22,6 +22,7 @@ export async function setReturnTerms(form: FormData) {
       exchange_allowed: form.get("exchange_allowed") === "on",
       final_sale: form.get("final_sale") === "on",
       conditions: String(form.get("conditions") ?? "").trim(),
+      conditions_en: String(form.get("conditions_en") ?? "").trim(),
     },
   });
   back(result.ok ? "ok" : result.code === "validation_error" ? "invalid_return_terms" : result.code);

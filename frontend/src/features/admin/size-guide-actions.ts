@@ -30,6 +30,7 @@ export async function saveSizeGuide(form: FormData) {
       size_system: text(form, "size_system"),
       source: text(form, "source"),
       notes: text(form, "notes"),
+      notes_en: text(form, "notes_en"),
       rows,
     },
   });

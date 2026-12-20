@@ -21,12 +21,12 @@ from app.application.services.bundle_rules import (
 )
 from app.application.services.catalog_service import volume_text
 from app.application.services.currency_service import convert, find_rate, require_rate
+from app.application.services.english_texts import category_name_en, english, options_en
 from app.application.services.price_view import current_price, price_in
 from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_service import commission_rate
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS, KITTING
-from app.domain.services.english import category_en
 from app.domain.services.pricing import CostInputs, analyze
 from app.domain.services.text_search import matches, terms
 from app.domain.value_objects.statuses import BundlePricing, BundleStatus, PackagingCapability
@@ -404,7 +404,7 @@ def _mentions(uow: UnitOfWork, bundle: Bundle, search: str) -> bool:
             if variant:
                 product = variant.product
                 texts += [product.title, product.title_en, product.brand.name]
-                texts += [product.category.name, category_en(product.category.name)]
+                texts += [product.category.name, category_name_en(product.category)]
     return matches(terms(search), *texts)
 
 
@@ -427,6 +427,8 @@ def _public(uow: UnitOfWork, bundle: Bundle, currency: str) -> dict[str, object]
                     "title": variant.product.title,
                     "title_en": variant.product.title_en,
                     "name": variant.name,
+                    "name_en": english(variant.product, variant.name),
+                    "options_en": options_en(variant),
                     "slug": variant.product.slug,
                     # What the shop's option picker asks about.
                     "texture": variant.texture,

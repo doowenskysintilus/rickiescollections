@@ -142,3 +142,4 @@ class CategoryReturnPolicy(IdMixin, TimestampMixin, Base):
     # Swimwear, underwear, earrings...: returned only when faulty.
     final_sale: Mapped[bool] = mapped_column(default=False)
     conditions: Mapped[str] = mapped_column(String(500), default="")
+    conditions_en: Mapped[str | None] = mapped_column(String(500))

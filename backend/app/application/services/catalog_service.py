@@ -2,6 +2,7 @@
 
 from app.application.dto.catalog import (
     CategoryInput,
+    EnglishInput,
     FashionInput,
     FragranceInput,
     ProductFilters,
@@ -14,16 +15,26 @@ from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactor
 from app.application.services import audit
 from app.application.services.cosmetic_service import public_details
 from app.application.services.currency_service import find_rate
+from app.application.services.english_texts import (
+    NOTE_FIELDS,
+    category_name_en,
+    english,
+    fashion_en,
+    options_en,
+    size_guide_of,
+    texts_of,
+)
 from app.application.services.media_service import SYNCED_ADAPTERS, supplier_of
 from app.application.services.price_view import on_sale, price_in
 from app.application.services.publication_service import (
+    recheck,
     violations_for,
     withdraw_non_compliant,
 )
 from app.application.services.return_policy import policy_for, policy_view
 from app.application.services.shipping_compliance import destinations
 from app.core.exceptions.errors import ApplicationError, NotFoundError
-from app.domain.services.english import category_en
+from app.domain.services.english import category_known
 from app.domain.services.scent import likeness
 from app.domain.value_objects.statuses import (
     COSMETIC_TYPES,
@@ -63,7 +74,7 @@ class CatalogService:
                 {
                     "id": c.id,
                     "name": c.name,
-                    "name_en": category_en(c.name),
+                    "name_en": category_name_en(c),
                     "slug": c.slug,
                     "parent_id": c.parent_id,
                 }
@@ -99,6 +110,19 @@ class CatalogService:
             for field, value in data.model_dump().items():
                 setattr(product.fragrance, field, value)
             audit.record(uow, actor_id, "product.fragrance_saved", "product", product_id)
+            recheck(uow, product, actor_id)
+
+    def save_english(self, product_id: int, data: EnglishInput, actor_id: int) -> None:
+        """Replaces the list; a text the product no longer shows is dropped."""
+
+        with self._uow() as uow:
+            product = self._require(uow, product_id)
+            shown = texts_of(product)
+            product.texts_en = {k: v for k, v in data.texts.items() if k in shown and v}
+            if data.category is not None:
+                product.category.name_en = data.category or None
+            audit.record(uow, actor_id, "product.english_saved", "product", product_id)
+            recheck(uow, product, actor_id)
 
     def save_fashion(self, product_id: int, data: FashionInput, actor_id: int) -> None:
         """Replaces the whole record: a field left out is no longer stated."""
@@ -119,6 +143,7 @@ class CatalogService:
             for field, value in data.model_dump().items():
                 setattr(product.fashion, field, value)
             audit.record(uow, actor_id, "product.fashion_saved", "product", product_id)
+            recheck(uow, product, actor_id)
 
     def save_size_guide(self, data: SizeGuideInput, actor_id: int) -> int:
         """Creates or replaces the guide of one brand for one category."""
@@ -134,7 +159,8 @@ class CatalogService:
                 if found
                 else SizeGuide(**data.model_dump(include={"brand_id", "category_id"}))
             )
-            guide.size_system, guide.source, guide.notes = data.size_system, data.source, data.notes
+            guide.size_system, guide.source = data.size_system, data.source
+            guide.notes, guide.notes_en = data.notes, data.notes_en or None
             guide.rows = [row.model_dump(mode="json", exclude_none=True) for row in data.rows]
             uow.add(guide)
             uow.flush()
@@ -143,7 +169,7 @@ class CatalogService:
 
     def list_size_guides(self) -> list[dict[str, object]]:
         with self._uow() as uow:
-            categories = {c.id: c.name for c in uow.list_all(Category)}
+            categories = {c.id: c for c in uow.list_all(Category)}
             return [
                 _guide_view(guide, categories[guide.category_id])
                 | {
@@ -170,6 +196,14 @@ class CatalogService:
                 **product_view(uow, product, "CAD"),
                 "status": product.status.value,
                 "publication_violations": violations_for(uow, product),
+                "english": [
+                    {"text": text, "kind": kind, "english": english(product, text)}
+                    for text, kind in texts_of(product).items()
+                ],
+                # None: the shop already knows this category's English name.
+                "category_to_name": None
+                if category_known(product.category.name)
+                else {"name": product.category.name, "name_en": product.category.name_en},
                 "stored_variants": [
                     {
                         "id": v.id,
@@ -348,6 +382,8 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
                 "id": variant.id,
                 "sku": variant.sku,
                 "name": variant.name,
+                "name_en": english(product, variant.name),
+                "options_en": options_en(variant),
                 "texture": variant.texture,
                 "length_inches": variant.length_inches,
                 "color": variant.color,
@@ -371,16 +407,23 @@ def product_view(uow: UnitOfWork, product: Product, currency: str) -> dict[str, 
         "brand": {"name": product.brand.name, "slug": product.brand.slug},
         "category": {
             "name": product.category.name,
-            "name_en": category_en(product.category.name),
+            "name_en": category_name_en(product.category),
             "slug": product.category.slug,
         },
         "images": [
-            {"url": i.url, "alt_text": i.alt_text, "color": i.color}
+            {
+                "url": i.url,
+                "alt_text": i.alt_text,
+                "alt_text_en": english(product, i.alt_text),
+                "color": i.color,
+            }
             for i in product.images
             if i.kind == "IMAGE"
         ],
         "videos": [
-            {"url": i.url, "alt_text": i.alt_text} for i in product.images if i.kind == "VIDEO"
+            {"url": i.url, "alt_text": i.alt_text, "alt_text_en": english(product, i.alt_text)}
+            for i in product.images
+            if i.kind == "VIDEO"
         ],
         "seo": {"title": product.seo_title, "description": product.seo_description},
         "variants": variants,
@@ -401,38 +444,37 @@ def volume_text(variant: ProductVariant) -> str | None:
 def _fragrance(product: Product) -> dict[str, object] | None:
     if product.product_type is not ProductType.FRAGRANCE or product.fragrance is None:
         return None
-    return {field: getattr(product.fragrance, field) for field in FragranceInput.model_fields}
+    profile = product.fragrance
+    return {field: getattr(profile, field) for field in FragranceInput.model_fields} | {
+        f"{field}_en": [english(product, note) or note for note in getattr(profile, field) or []]
+        for field in NOTE_FIELDS
+    }
 
 
 def _fashion(product: Product) -> dict[str, object] | None:
     if product.product_type not in FASHION_TYPES or product.fashion is None:
         return None
-    return {field: getattr(product.fashion, field) for field in FashionInput.model_fields}
+    profile = product.fashion
+    return {field: getattr(profile, field) for field in FashionInput.model_fields} | fashion_en(
+        product, profile
+    )
 
 
-def _guide_view(guide: SizeGuide, category: str) -> dict[str, object]:
+def _guide_view(guide: SizeGuide, category: Category) -> dict[str, object]:
     return {
-        "category": category,
-        "category_en": category_en(category),
+        "category": category.name,
+        "category_en": category_name_en(category),
         "size_system": guide.size_system,
         "source": guide.source,
         "rows": guide.rows,
         "notes": guide.notes,
+        "notes_en": guide.notes_en,
     }
 
 
 def _size_guide(uow: UnitOfWork, product: Product) -> dict[str, object] | None:
-    """The product brand's guide for its category, else for the closest category above."""
-
-    if product.product_type not in FASHION_TYPES:
-        return None
-    category: Category | None = product.category
-    while category is not None:
-        found = uow.find(SizeGuide, brand_id=product.brand_id, category_id=category.id)
-        if found:
-            return _guide_view(found[0], category.name)
-        category = uow.get(Category, category.parent_id) if category.parent_id else None
-    return None
+    found = size_guide_of(uow, product)
+    return _guide_view(*found) if found else None
 
 
 def _cosmetic(uow: UnitOfWork, product: Product) -> dict[str, object] | None:

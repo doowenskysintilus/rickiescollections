@@ -6,6 +6,7 @@ from werkzeug.exceptions import BadRequest, NotFound
 
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.catalog import (
+    EnglishInput,
     FashionInput,
     FragranceInput,
     MediaColor,
@@ -86,6 +87,13 @@ def delete_size_guide(guide_id: int) -> ResponseReturnValue:
     return "", 204
 
 
+@media_blueprint.put(f"{_PRODUCT}/english")
+@require_permission("catalog.write")
+def save_english(product_id: int) -> ResponseReturnValue:
+    container().catalog_service.save_english(product_id, body(EnglishInput), current_user_id())
+    return "", 204
+
+
 @media_blueprint.put(f"{_PRODUCT}/fragrance")
 @require_permission("catalog.write")
 def save_fragrance(product_id: int) -> ResponseReturnValue:
@@ -145,7 +153,11 @@ def add_media(product_id: int) -> ResponseReturnValue:
     if upload is None:
         raise BadRequest("A file is required.")
     new_id = container().media_service.add(
-        product_id, upload.read(), request.form.get("alt_text", ""), current_user_id()
+        product_id,
+        upload.read(),
+        request.form.get("alt_text", ""),
+        current_user_id(),
+        request.form.get("alt_text_en", ""),
     )
     return {"id": new_id}, 201
 

@@ -35,6 +35,7 @@ def policy_view(policy: CategoryReturnPolicy | None) -> dict[str, object] | None
         "exchange_allowed": policy.exchange_allowed,
         "final_sale": policy.final_sale,
         "conditions": policy.conditions,
+        "conditions_en": policy.conditions_en,
     }
 
 

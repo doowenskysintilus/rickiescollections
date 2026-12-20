@@ -19,6 +19,7 @@ interface Terms {
   exchange_allowed: boolean;
   final_sale: boolean;
   conditions: string;
+  conditions_en: string | null;
 }
 
 function summary(t: Terms): string {
@@ -61,6 +62,18 @@ function TermsFields({ terms, id }: { terms?: Terms; id: string }) {
           maxLength={500}
           defaultValue={terms?.conditions ?? ""}
           placeholder="Non porté, étiquettes attachées, dans son emballage"
+          className="input mt-1.5"
+        />
+      </label>
+      <label htmlFor={`conditions-en-${id}`} className="w-full text-sm font-semibold">
+        Les mêmes conditions en anglais
+        <input
+          id={`conditions-en-${id}`}
+          name="conditions_en"
+          lang="en"
+          maxLength={500}
+          defaultValue={terms?.conditions_en ?? ""}
+          placeholder="Unworn, tags attached, in its packaging"
           className="input mt-1.5"
         />
       </label>

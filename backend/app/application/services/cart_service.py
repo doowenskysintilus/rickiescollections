@@ -15,6 +15,7 @@ from app.application.services.bundle_rules import (
     in_stock,
     packaging_price,
 )
+from app.application.services.english_texts import english
 from app.application.services.price_view import on_sale, price_in
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.services.bundles import CARDS
@@ -240,6 +241,7 @@ class CartService:
                     "title_en": shown.product.title_en,
                     "slug": shown.product.slug,
                     "name": shown.name,
+                    "name_en": english(shown.product, shown.name),
                     "image_url": images[0].url if images else None,
                     "quantity": item.quantity,
                     "unit_price": str(price),
@@ -293,7 +295,7 @@ class CartService:
             ],
             "contents_en": [
                 f"{x.units} × {x.variant.product.title_en or x.variant.product.title}"
-                f" ({x.variant.name})"
+                f" ({english(x.variant.product, x.variant.name) or x.variant.name})"
                 for x in lines or []
             ],
             "packaging": [row.label for row in packaging or []],

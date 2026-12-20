@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.0
+
+- Un article n'est mis en vente que si **tous** ses textes existent en français et en anglais : nom,
+  description, modèles, couleurs et autres options, notes de parfum, entretien, fermeture, photos,
+  catégorie, conseil du guide des tailles et conditions de retour.
+- Fiche produit : section *Textes en anglais*, les deux langues côte à côte. Les mots courants sont
+  déjà traduits et restent modifiables.
+- Ajouter un texte en français seul retire l'article de la boutique jusqu'à sa traduction.
+- Ensembles et collections : nom et description exigés dans les deux langues.
+- Migration 0023. Les articles déjà en vente sans anglais sont retirés au contrôle quotidien.
+
 ## 0.37.0
 
 - Site en anglais : chaque page de la boutique existe sous `/en`, avec un lien *English / Français*

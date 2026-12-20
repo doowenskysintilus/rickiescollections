@@ -32,6 +32,7 @@ from app.application.services.bundle_rules import (
 )
 from app.application.services.cart_service import CartService
 from app.application.services.currency_service import convert, find_rate, require_rate
+from app.application.services.english_texts import english
 from app.application.services.price_view import price_in
 from app.application.services.seller_service import DEFAULT_COMMISSION
 from app.core.exceptions.errors import ApplicationError, NotFoundError
@@ -323,12 +324,14 @@ class CheckoutService:
         plan: BundleFulfillmentPlan | None = None,
     ) -> OrderItem:
         product = variant.product
-        title = (language == "en" and product.title_en) or product.title
+        title, model = product.title, variant.name
+        if language == "en":
+            title, model = product.title_en or title, english(product, model) or model
         return OrderItem(
             variant_id=variant.id,
             offer_id=offer.id,
             sku=variant.sku,
-            title=f"{title} ({variant.name})",
+            title=f"{title} ({model})",
             quantity=quantity,
             unit_price=price,
             unit_cost=offer.cost,

@@ -275,3 +275,10 @@ class CategoryReturnPolicyInput(Input):
     exchange_allowed: bool = True
     final_sale: bool = False
     conditions: str = Field(default="", max_length=500)
+    conditions_en: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def _both_languages(self) -> "CategoryReturnPolicyInput":
+        if bool(self.conditions) != bool(self.conditions_en):
+            raise ValueError("write the conditions in French and in English")
+        return self

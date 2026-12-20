@@ -20,7 +20,7 @@ from app.application.interfaces.unit_of_work import (
     UserRepository,
 )
 from app.core.database.database import Database
-from app.domain.services.english import category_en
+from app.domain.services.english import category_known
 from app.domain.services.text_search import matches, terms
 from app.domain.value_objects.statuses import (
     FashionAudience,
@@ -325,6 +325,8 @@ class SqlCatalogRepository:
                 Product.id,
                 Product.title,
                 Product.title_en,
+                Product.texts_en,
+                Category.name_en,
                 Category.name,
                 parent.name,
                 grandparent.name,
@@ -339,9 +341,10 @@ class SqlCatalogRepository:
             .where(Product.status == ProductStatus.PUBLISHED, Product.deleted_at.is_(None))
         )
         found, in_title = [], []
-        for product_id, title, title_en, *categories, about, about_en, brand in rows:
+        for product_id, title, title_en, typed, *categories, about, about_en, brand in rows:
             texts = [about, about_en, brand, *categories]
-            texts += [category_en(name) for name in categories if name]
+            texts += [category_known(name) for name in categories if name]
+            texts += (typed or {}).values()
             if matches(wanted, title) or matches(wanted, title_en):
                 in_title.append(product_id)
                 found.append(product_id)

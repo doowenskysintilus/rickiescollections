@@ -72,13 +72,16 @@ def terms(shop, category: int, **changes):
 
 def test_terms_set_on_a_family_apply_to_its_categories(shop, categories):  # noqa: F811
     product = dress(shop, categories)
-    assert terms(shop, categories["mode-femme"], conditions="Non porté").status_code == 204
+    assert terms(shop, categories["mode-femme"], conditions="Non porté").status_code == 422
+    both = {"conditions": "Non porté", "conditions_en": "Unworn"}
+    assert terms(shop, categories["mode-femme"], **both).status_code == 204
     shown = shop.client.get("/api/v1/products/robe-retour").json["return_policy"]
     assert shown == {
         "return_days": 30,
         "exchange_allowed": True,
         "final_sale": False,
         "conditions": "Non porté",
+        "conditions_en": "Unworn",
     }
     # The category's own terms win; removing them brings back the family's.
     assert terms(shop, categories[DRESSES], return_days=14).status_code == 204

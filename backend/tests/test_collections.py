@@ -40,6 +40,7 @@ def look(items: list[int], **changes) -> dict:
     return {
         "kind": "LOOK",
         "title": "Soirée d'été",
+        "title_en": "Summer Evening",
         "slug": "soiree-d-ete",
         "items": [{"product_id": p, "label": f"Pièce {i}"} for i, p in enumerate(items)],
     } | changes
