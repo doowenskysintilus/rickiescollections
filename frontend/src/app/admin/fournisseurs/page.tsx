@@ -12,6 +12,7 @@ import { createSupplier } from "@/features/admin/supplier-actions";
 import { readParams, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requirePermission } from "@/services/session";
+import { CAPABILITIES } from "@/types/bundles";
 import type { SupplierCard } from "@/types/suppliers";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
@@ -21,6 +22,25 @@ const STATES: [string, string][] = [
   ["true", "Activés"],
   ["false", "Désactivés"],
 ];
+// What the shop sells, by product type.
+const FAMILIES: Record<string, [string, string[]]> = {
+  cheveux: ["Cheveux", ["HUMAN_HAIR", "SYNTHETIC_HAIR", "HAIRCARE", "ACCESSORY", "STYLING_TOOL"]],
+  bijoux: ["Bijoux", ["JEWELRY"]],
+  maquillage: ["Maquillage", ["MAKEUP"]],
+  parfums: ["Parfums", ["FRAGRANCE"]],
+  mode: ["Mode", ["APPAREL", "FOOTWEAR", "BAG", "FASHION_ACCESSORY"]],
+};
+const ARTICLES: [string, string][] = [
+  ["", "Tous les articles"],
+  ...Object.entries(FAMILIES).map(([key, [label]]): [string, string] => [key, label]),
+];
+const BRANDING: [string, string][] = [
+  ["", "Avec ou sans personnalisation"],
+  ["oui", "Personnalisables à ma marque"],
+];
+const families = (s: SupplierCard) =>
+  Object.entries(FAMILIES).filter(([, [, types]]) => s.product_types.some((t) => types.includes(t)));
+
 const COLUMNS = [
   ["products_imported", "Importés"],
   ["products_active", "En vente"],
@@ -36,7 +56,12 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
   const result = await api<{ items: SupplierCard[] }>("/admin/supplier-dashboard");
   if (!result.ok) return <Notice code={result.code} />;
   const { items } = result.data;
-  const kept = params.etat ? items.filter((s) => String(s.is_active) === params.etat) : items;
+  const kept = items.filter(
+    (s) =>
+      (!params.etat || String(s.is_active) === params.etat) &&
+      (!params.articles || families(s).some(([key]) => key === params.articles)) &&
+      (!params.perso || s.branding.length > 0),
+  );
   const { rows, total } = pageOf(kept, params, (s) => `${s.name} ${s.code}`);
 
   return (
@@ -64,7 +89,11 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
             params={params}
             total={total}
             placeholder="Nom ou code"
-            filter={{ name: "etat", options: STATES }}
+            filter={[
+              { name: "etat", label: "État", options: STATES },
+              { name: "articles", label: "Articles vendus", options: ARTICLES },
+              { name: "perso", label: "Personnalisation", options: BRANDING },
+            ]}
           />
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[44rem] text-sm">
@@ -104,6 +133,22 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
                           <span className="badge badge-neutre">Désactivé</span>
                         )}
                       </div>
+                      <p className="mt-1.5 text-xs">
+                        <span className="text-muted">Articles : </span>
+                        {families(s).map(([, [label]]) => label).join(", ") || "non précisé"}
+                      </p>
+                      {s.branding.length > 0 && (
+                        <p className="mt-0.5 max-w-md text-xs">
+                          <span className="text-muted">À ma marque : </span>
+                          {s.branding
+                            .map(
+                              (b) =>
+                                CAPABILITIES[b.capability] +
+                                (b.status === "CONFIRMED" ? " (confirmé)" : " (annoncé)"),
+                            )
+                            .join(", ")}
+                        </p>
+                      )}
                       {s.last_sync_error && (
                         <p className="mt-1 break-words text-xs text-danger">{s.last_sync_error}</p>
                       )}

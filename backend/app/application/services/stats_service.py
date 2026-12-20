@@ -41,12 +41,12 @@ FAILED = (SupplierOrderStatus.FAILED, SupplierOrderStatus.UNKNOWN, SupplierOrder
 class _Party:
     """A customer or a seller: orders paid and money brought in."""
 
-    __slots__ = ("label", "email", "orders", "revenue", "commission", "last_order")
+    __slots__ = ("label", "email", "orders", "revenue", "commission", "gifts", "last_order")
 
     def __init__(self, label: str, email: str) -> None:
         self.label, self.email = label, email
         self.orders = 0
-        self.revenue = self.commission = ZERO
+        self.revenue = self.commission = self.gifts = ZERO
         self.last_order = ""
 
     def view(self) -> dict[str, object]:
@@ -56,6 +56,7 @@ class _Party:
             "orders": self.orders,
             "revenue": f"{self.revenue:.2f}",
             "commission": f"{self.commission:.2f}",
+            "gifts": f"{self.gifts:.2f}",
             "last_order": self.last_order,
         }
 
@@ -104,7 +105,7 @@ class StatsService:
                     uow, money, self._fees, previous, start - length, start - timedelta(1)
                 ),
                 "series": _series(money, current, start, end),
-                **_tables(uow, money, current),
+                **_tables(uow, money, current, gifts=_gifts(uow, start, end)),
             }
             # Currencies without a recorded rate were added unconverted: the page says so.
             return report | {"missing_rates": sorted(money.missing)}
@@ -296,6 +297,13 @@ def left_to_shop(
     return kept - _spent(uow, money, schedule, orders).total
 
 
+def _gifts(uow: UnitOfWork, start: date, end: date) -> list[SellerReward]:
+    """Gifts offered in the period: they count when offered, like a cost."""
+
+    first, last = datetime.combine(start, time.min), datetime.combine(end, time.max)
+    return [r for r in uow.list_all(SellerReward) if first <= r.created_at <= last]
+
+
 def _summary(
     uow: UnitOfWork,
     money: Converter,
@@ -310,14 +318,7 @@ def _summary(
     spent = _spent(uow, money, schedule, orders)
     first, last = datetime.combine(start, time.min), datetime.combine(end, time.max)
     refunds = sum((money(amount, code) for amount, code in uow.stats.refunds(first, last)), ZERO)
-    gifts = sum(
-        (
-            money(reward_cost(reward), CURRENCY)
-            for reward in uow.list_all(SellerReward)
-            if first <= reward.created_at <= last
-        ),
-        ZERO,
-    )
+    gifts = sum((money(reward_cost(r), CURRENCY) for r in _gifts(uow, start, end)), ZERO)
     gross = goods - spent.cost - spent.shipping
     customers = uow.stats.new_customers(first, last)
     return {
@@ -439,6 +440,7 @@ def _tables(
     money: Converter,
     orders: list[Order],
     keep: Callable[[ProductVariant], bool] | None = None,
+    gifts: Iterable[SellerReward] = (),
 ) -> dict[str, object]:
     rows: dict[str, dict[object, _Row]] = {name: {} for name in DIMENSIONS}
     parties: dict[str, dict[int, _Party]] = {"customers": {}, "sellers": {}}
@@ -488,6 +490,13 @@ def _tables(
             if offer is not None:
                 supplier = supplier_of(uow, offer)
                 add("suppliers", supplier.id, supplier.name, *figures)
+
+    sellers = parties["sellers"]
+    for reward in gifts:  # a gift for an earlier quarter: the seller may have no sale now
+        seller = sellers.get(reward.seller_id) or sellers.setdefault(
+            reward.seller_id, _seller(uow, reward.seller_id)
+        )
+        seller.gifts += money(reward_cost(reward), CURRENCY)
 
     def ranked(lines: Iterable[_Row | _Party]) -> list[dict[str, object]]:
         return [line.view() for line in sorted(lines, key=lambda r: r.revenue, reverse=True)]

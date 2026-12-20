@@ -1,6 +1,6 @@
 """Supplier records and verification, brand types and resale authorizations."""
 
-from app.cli import seed_fragrance
+from app.cli import seed_fragrance, seed_jewelry, seed_makeup, seed_packaging
 from app.infrastructure.persistence.models.catalog import Brand
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierProfile
 
@@ -155,3 +155,32 @@ def test_perfume_suppliers_start_disabled_unverified_and_are_not_overwritten(app
         assert all(p.delivery_countries == [] for p in profiles)  # none of them states it
         assert not any(s.is_active for s in session.query(Supplier))
         assert session.query(Brand).count() == 0
+
+
+def test_seeds_say_what_each_supplier_sells_whatever_their_order(app):
+    database = app.extensions["container"].database
+    with database.session() as session:
+        seed_makeup(session)
+        seed_jewelry(session)
+    with database.session() as session:
+        seed_fragrance(session)  # also describes Jubilee, already made by the makeup seed
+    with database.session() as session:
+        sells = {
+            supplier.code: types
+            for supplier, types in session.query(Supplier, SupplierProfile.product_types).join(
+                SupplierProfile, SupplierProfile.supplier_id == Supplier.id
+            )
+        }
+        jubilee = (
+            session.query(SupplierProfile).join(Supplier).filter(Supplier.code == "jubilee").one()
+        )
+    assert sells["mynsu"] == sells["branvas"] == ["JEWELRY"]
+    assert sells["jubilee"] == sells["cosmeticwholesale"] == ["MAKEUP"]
+    assert sells["dropfragrance"] == ["FRAGRANCE"] and sells["cjdropshipping"] == []
+    assert jubilee.notes.startswith("Aucune API publique")  # its perfume facts were added too
+    with database.session() as session:
+        seed_packaging(session)
+    cards = {c["code"]: c for c in app.extensions["container"].supplier_sync_service.overview()}
+    assert {"capability": "BRANDED_GIFT_BOX", "status": "ADVERTISED"} in cards["mynsu"]["branding"]
+    assert cards["cosmeticwholesale"]["branding"] == []
+    assert cards["mynsu"]["website"] == "https://mynsujewelry.com/"

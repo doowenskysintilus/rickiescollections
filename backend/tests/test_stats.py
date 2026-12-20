@@ -1,11 +1,10 @@
 """Dashboard statistics: only paid orders count, split by product, supplier and customer."""
 
-from datetime import date
-
 import pytest
 
 from app.application.dto.commerce import SellerRegistration
 from app.core.exceptions.errors import NotFoundError
+from app.infrastructure.persistence.columns import utcnow
 from tests.test_checkout import checkout, ready_cart, stripe, webhook  # noqa: F401
 from tests.test_shop import register
 
@@ -63,7 +62,7 @@ def test_a_seller_sees_only_their_own_sales_and_earnings(shop, stripe, app):  # 
     services.seller_service.register(
         identity.user_id, SellerRegistration(slug="nadia", display_name="Nadia")
     )
-    today = date.today()
+    today = utcnow().date()  # the date of paid_at, not of this computer
 
     def report() -> dict:
         return services.stats_service.seller_report(identity.user_id, today, today, "CAD")

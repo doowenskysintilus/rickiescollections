@@ -501,6 +501,8 @@ def test_gifts_are_a_cost_in_the_statistics(race):
     after = race.call("GET", url).json["summary"]
     assert (before["gifts"], after["gifts"]) == ("0.00", "56.70")
     assert D(before["margin_after_costs"]) - D(after["margin_after_costs"]) == D("56.70")
+    (row,) = race.call("GET", url).json["sellers"]  # offered now, for last quarter's sales
+    assert (row["orders"], row["commission"], row["gifts"]) == (0, "0.00", "56.70")
 
 
 def test_administrators_are_told_each_morning_what_waits(race):

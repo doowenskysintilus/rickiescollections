@@ -37,6 +37,7 @@ from app.domain.value_objects.statuses import (
     FASHION_TYPES,
     AuthorizationStatus,
     IntegrationState,
+    PackagingStatus,
     ProductStatus,
     ProductType,
     QualityStatus,
@@ -44,6 +45,7 @@ from app.domain.value_objects.statuses import (
     SupplierStatus,
 )
 from app.infrastructure.persistence.columns import utcnow
+from app.infrastructure.persistence.models.bundles import SupplierPackagingOption
 from app.infrastructure.persistence.models.catalog import (
     BrandAuthorization,
     Category,
@@ -582,6 +584,7 @@ class SupplierSyncService:
         kinds |= {ProductType(kind) for kind in (profile.product_types if profile else [])}
         cosmetics = supplier.adapter_key in COSMETIC_ADAPTERS or bool(kinds & COSMETIC_TYPES)
         orders = uow.find(SupplierOrder, supplier_id=supplier.id)
+        options = uow.find(SupplierPackagingOption, supplier_id=supplier.id)
         return {
             "id": supplier.id,
             "name": supplier.name,
@@ -595,6 +598,12 @@ class SupplierSyncService:
             "jewelry": not cosmetics or ProductType.JEWELRY in kinds,
             "verification": (profile.status if profile else SupplierStatus.NOT_VERIFIED).value,
             "product_types": sorted(kinds),
+            # What it can make to our brand: read on its site, or confirmed in writing.
+            "branding": [
+                {"capability": o.capability.value, "status": o.status.value}
+                for o in sorted(options, key=lambda o: o.capability.value)
+                if o.status is not PackagingStatus.NOT_OFFERED
+            ],
             "website": profile.website if profile else "",
             "mode": "AUTOMATIC" if "create_order" in capabilities else "MANUAL_MODE",
             "capabilities": capabilities,

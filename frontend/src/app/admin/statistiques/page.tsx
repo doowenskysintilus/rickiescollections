@@ -41,6 +41,7 @@ interface Line {
   margin?: string;
   email?: string;
   commission?: string;
+  gifts?: string;
   last_order?: string;
 }
 
@@ -357,9 +358,17 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
                 </th>
                 {people ? (
                   view === "sellers" ? (
-                    <th scope="col" className="px-4 py-3 text-right font-semibold">
-                      Commission
-                    </th>
+                    <>
+                      <th scope="col" className="px-4 py-3 text-right font-semibold">
+                        Commission
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right font-semibold">
+                        Cadeaux
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right font-semibold">
+                        Coût total
+                      </th>
+                    </>
                   ) : (
                     <th scope="col" className="px-4 py-3 text-right font-semibold">
                       Dernier achat
@@ -404,13 +413,23 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
                         {share.toFixed(0)} %
                       </span>
                     </td>
-                    {people ? (
+                    {view === "sellers" ? (
+                      <>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          {money(line.commission ?? "0")}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          {money(line.gifts ?? "0")}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                          {money(String(Number(line.commission ?? 0) + Number(line.gifts ?? 0)))}
+                        </td>
+                      </>
+                    ) : people ? (
                       <td className="px-4 py-3 text-right tabular-nums">
-                        {view === "sellers"
-                          ? money(line.commission ?? "0")
-                          : line.last_order
-                            ? new Date(line.last_order).toLocaleDateString("fr-CA")
-                            : "—"}
+                        {line.last_order
+                          ? new Date(line.last_order).toLocaleDateString("fr-CA")
+                          : "—"}
                       </td>
                     ) : (
                       <>

@@ -1,6 +1,6 @@
 """Operator commands: seed roles and create the first administrator."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -97,6 +97,13 @@ _PIECES = {
     "pendentifs": "Pendentifs",
 }
 JEWELRY_SUPPLIERS = ("branvas", "merryshine", "mynsu")
+# Official sites, from docs/suppliers/. Beauty Dropshipping and Jubilee: none known.
+WEBSITES = {
+    "branvas": "https://branvas.com/",
+    "merryshine": "https://www.merryshinewholesale.com/",
+    "mynsu": "https://mynsujewelry.com/",
+    "cosmeticwholesale": "https://cosmeticwholesale.eu/",
+}
 
 
 MAKEUP_CATEGORIES = {
@@ -250,6 +257,26 @@ def _suppliers(session: Session, names: dict[str, str]) -> dict[str, Supplier]:
     return suppliers
 
 
+def _profiles(
+    session: Session,
+    suppliers: dict[str, Supplier],
+    facts: Mapping[str, Mapping[str, object]],
+    read_on: date | None = None,
+) -> None:
+    """Fills only what is still empty: what the team typed is never replaced."""
+
+    known = {p.supplier_id: p for p in session.scalars(select(SupplierProfile))}
+    for code, values in facts.items():
+        profile = known.get(suppliers[code].id)
+        if profile is None:
+            session.add(SupplierProfile(supplier_id=suppliers[code].id, read_on=read_on, **values))
+            continue
+        for field, value in values.items():
+            if not getattr(profile, field):
+                setattr(profile, field, value)
+        profile.read_on = profile.read_on or read_on
+
+
 def seed_makeup(session: Session) -> None:
     """Idempotent. No return policy is seeded: none of these suppliers publishes one."""
 
@@ -259,7 +286,13 @@ def seed_makeup(session: Session) -> None:
         family = category(slug, name, root)
         for child, label in children.items():
             category(f"{slug}-{child}", label, family)
-    _suppliers(session, MAKEUP_SUPPLIERS)
+    suppliers = _suppliers(session, MAKEUP_SUPPLIERS)
+    facts = {
+        code: {"product_types": ["MAKEUP"]}
+        | ({"website": WEBSITES[code]} if code in WEBSITES else {})
+        for code in MAKEUP_SUPPLIERS
+    }
+    _profiles(session, suppliers, facts)
 
 
 # What each supplier's own site says, unless noted: see docs/suppliers/PARFUMS.md.
@@ -339,12 +372,8 @@ def seed_fragrance(session: Session) -> None:
             category(f"{slug}-{child}", label, family)
 
     suppliers = _suppliers(session, {code: name for code, (name, _) in FRAGRANCE_SUPPLIERS.items()})
-    known = set(session.scalars(select(SupplierProfile.supplier_id)))
-    for code, (_, facts) in FRAGRANCE_SUPPLIERS.items():
-        if suppliers[code].id not in known:  # never overwrites what the team typed
-            session.add(
-                SupplierProfile(supplier_id=suppliers[code].id, read_on=FRAGRANCE_READ_ON, **facts)
-            )
+    facts = {code: values for code, (_, values) in FRAGRANCE_SUPPLIERS.items()}
+    _profiles(session, suppliers, facts, FRAGRANCE_READ_ON)
 
 
 FASHION_CATEGORIES = {
@@ -627,12 +656,8 @@ def seed_fashion(session: Session) -> None:
             category(f"{slug}-{child}", label, family)
 
     suppliers = _suppliers(session, {code: name for code, (name, _) in FASHION_SUPPLIERS.items()})
-    known = set(session.scalars(select(SupplierProfile.supplier_id)))
-    for code, (_, facts) in FASHION_SUPPLIERS.items():
-        if suppliers[code].id not in known:  # never overwrites what the team typed
-            session.add(
-                SupplierProfile(supplier_id=suppliers[code].id, read_on=FASHION_READ_ON, **facts)
-            )
+    facts = {code: values for code, (_, values) in FASHION_SUPPLIERS.items()}
+    _profiles(session, suppliers, facts, FASHION_READ_ON)
 
     # Empty drafts: invisible in the shop until a published product is added and they are published.
     slugs = set(session.scalars(select(Collection.slug)))
@@ -653,6 +678,8 @@ def seed_jewelry(session: Session) -> None:
 
     names = {code: code.capitalize() for code in JEWELRY_SUPPLIERS} | {"mynsu": "MYNSU"}
     suppliers = _suppliers(session, names)
+    facts = {code: {"product_types": ["JEWELRY"], "website": WEBSITES[code]} for code in names}
+    _profiles(session, suppliers, facts)
 
     mynsu = suppliers["mynsu"].id
     if not session.scalar(

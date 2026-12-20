@@ -21,6 +21,8 @@ export function pageOf<T>(
   return { rows: found.slice((page - 1) * size, page * size), total: found.length };
 }
 
+type Filter = { name: string; label?: string; options: [string, string][] };
+
 /**
  * A GET search over a list, with optional filter tabs: the URL holds the state, so the
  * page stays server-rendered and can be shared.
@@ -36,8 +38,9 @@ export function ListTools({
   params: Record<string, string>;
   total: number;
   placeholder: string;
-  filter?: { name: string; options: [string, string][] };
+  filter?: Filter | Filter[];
 }) {
+  const filters = filter ? [filter].flat() : [];
   const keep = (changes: Record<string, string>) => {
     const next = new URLSearchParams({ ...params, ...changes });
     next.delete("page");
@@ -68,8 +71,8 @@ export function ListTools({
           <SearchIcon />
         </button>
       </LiveForm>
-      {filter && (
-        <nav aria-label="Filtrer" className="flex flex-wrap gap-1">
+      {filters.map((filter) => (
+        <nav key={filter.name} aria-label={filter.label ?? "Filtrer"} className="flex flex-wrap gap-1">
           {filter.options.map(([value, label]) => (
             <Link
               key={value || "tous"}
@@ -81,7 +84,7 @@ export function ListTools({
             </Link>
           ))}
         </nav>
-      )}
+      ))}
       <p className="w-full text-sm text-muted tabular-nums sm:w-auto">
         {total} {total > 1 ? "résultats" : "résultat"}
       </p>

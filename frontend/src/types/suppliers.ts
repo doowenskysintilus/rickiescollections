@@ -1,3 +1,4 @@
+import type { Capability } from "@/types/bundles";
 import type { PRODUCT_TYPES } from "@/types/catalog";
 
 // The team's decision. Label, then badge tone.
@@ -34,6 +35,7 @@ export interface SupplierProfile {
 }
 
 export interface SupplierCard {
+  branding: { capability: Capability; status: "ADVERTISED" | "CONFIRMED" }[];
   id: number;
   name: string;
   code: string;

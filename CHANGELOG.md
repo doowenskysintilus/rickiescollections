@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.41.1
+
+- *Fournisseurs* : chaque fournisseur montre les articles qu'il vend (cheveux, bijoux, maquillage,
+  parfums, mode) et ce qu'il peut faire à votre marque (emballage avec logo, boîte cadeau, gravure,
+  étiquettes…), annoncé sur son site ou confirmé par écrit. Filtres par articles et
+  « Personnalisables à ma marque ».
+- Lien du site officiel ajouté pour Branvas, Merryshine, MYNSU et Cosmetic Wholesale. Beauty
+  Dropshipping et Jubilee n'ont pas d'adresse officielle connue : à saisir dans leur fiche.
+- Les commandes `seed-jewelry`, `seed-makeup`, `seed-fragrance` et `seed-fashion` complètent les
+  fiches des fournisseurs sans remplacer ce que vous avez saisi. Relancez-les après la mise à jour.
+- *Statistiques › Vendeurs* : cadeaux de chaque vendeur et coût total (commission et cadeaux).
+
 ## 0.41.0
 
 - **Commander sans compte** : un courriel suffit. Le lien « Recevoir le lien », après l'achat ou dans
