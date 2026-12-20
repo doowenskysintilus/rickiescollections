@@ -109,20 +109,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   const params = await readParams(searchParams);
   const currency = toCurrency(params.currency);
   const sort = SORTS.includes(params.sort) ? params.sort : "";
-  const active = FILTERS.filter((key) => params[key]);
   const perfume = params.type === "FRAGRANCE";
-  // The other filters describe single products: bundles only answer a search by words.
-  const wordsOnly = active.length === 1 && active[0] === "q" && (Number(params.page) || 1) === 1;
-  const [{ items, total }, bundles, brands, categories] = await Promise.all([
-    searchProducts({ ...params, sort, currency }),
-    wordsOnly ? getBundles(currency, params.q) : [],
-    getBrands(),
-    getCategories(),
-  ]);
-
-  const options = categories
-    .map((category) => ({ ...category, path: categoryPath(category, categories) }))
-    .sort((a, b) => a.path.localeCompare(b.path, t.locale));
+  const categories = await getCategories();
   let root = categories.find((c) => c.slug === params.category);
   while (root?.parent_id) root = categories.find((c) => c.id === root?.parent_id);
   // Clothes, shoes, bags: sizes and materials instead of hair textures and lengths.
@@ -130,8 +118,25 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     isFashion(params.type) ||
     Boolean(params.gender || params.size || params.material) ||
     root?.slug === "mode";
-  // Texture and length describe hair only.
-  const hair = !["bijoux", "maquillage", "parfums"].includes(root?.slug ?? "");
+  // Texture and length describe hair only: left over from another category, they are dropped.
+  const hair =
+    !perfume && !fashion && !["bijoux", "maquillage", "parfums"].includes(root?.slug ?? "");
+  if (!hair) {
+    delete params.texture;
+    delete params.length;
+  }
+  const active = FILTERS.filter((key) => params[key]);
+  // The other filters describe single products: bundles only answer a search by words.
+  const wordsOnly = active.length === 1 && active[0] === "q" && (Number(params.page) || 1) === 1;
+  const [{ items, total }, bundles, brands] = await Promise.all([
+    searchProducts({ ...params, sort, currency }),
+    wordsOnly ? getBundles(currency, params.q) : [],
+    getBrands(),
+  ]);
+
+  const options = categories
+    .map((category) => ({ ...category, path: categoryPath(category, categories) }))
+    .sort((a, b) => a.path.localeCompare(b.path, t.locale));
   const kept = perfume || isFashion(params.type) ? params.type : "";
 
   const labelFor = (key: (typeof FILTERS)[number]) => {

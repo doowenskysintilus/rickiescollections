@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.38.3
+
+- Boutique : la texture et la longueur choisies sont retirées quand on passe à une catégorie sans
+  cheveux (bijoux, maquillage, parfums, mode).
+
 ## 0.38.2
 
 - Boutique : les filtres *Texture* et *Longueur* ne s'affichent plus pour les bijoux, le maquillage et
