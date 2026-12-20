@@ -170,18 +170,20 @@ export default async function RewardsPage({ searchParams }: { searchParams: Sear
                       <span className="break-words">{reward.display_name}</span>
                       <span
                         className={`badge ${
-                          reward.delivered
+                          reward.delivered || (reward.chosen && reward.picks.length === 0)
                             ? "badge-succes"
                             : reward.chosen
                               ? "badge-alerte"
                               : "badge-neutre"
                         }`}
                       >
-                        {reward.delivered
-                          ? "Remis"
-                          : reward.chosen
-                            ? "À remettre"
-                            : "Choix en attente"}
+                        {!reward.chosen
+                          ? "Choix en attente"
+                          : reward.picks.length === 0
+                            ? "Ajouté à ses gains"
+                            : reward.delivered
+                              ? "Remis"
+                              : "À remettre"}
                       </span>
                     </p>
                     <p className="truncate text-sm text-muted">{reward.email}</p>
@@ -199,7 +201,10 @@ export default async function RewardsPage({ searchParams }: { searchParams: Sear
                         ))}
                         {Number(reward.cash_due) > 0 && (
                           <li className="font-semibold">
-                            {money(reward.cash_due ?? "0")} à verser avec sa commission
+                            {money(reward.cash_due ?? "0")} dans son solde, voir{" "}
+                            <Link href="/admin/versements" className="lien">
+                              Versements
+                            </Link>
                           </li>
                         )}
                       </ul>
@@ -214,7 +219,7 @@ export default async function RewardsPage({ searchParams }: { searchParams: Sear
                     <input type="hidden" name="reward_id" value={reward.id} />
                     <input type="hidden" name="period" value={page.start} />
                     <input type="hidden" name="delivered" value={String(!reward.delivered)} />
-                    {reward.chosen && (
+                    {reward.picks.length > 0 && (
                       <SubmitButton className="btn btn-secondary btn-sm">
                         {reward.delivered ? "Pas encore remis" : "Marquer comme remis"}
                       </SubmitButton>

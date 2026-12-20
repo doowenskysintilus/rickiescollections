@@ -9,6 +9,7 @@ import urllib.parse
 import pytest
 
 from app.application.dto.commerce import SellerRegistration
+from app.infrastructure.persistence.models.identity import User
 
 SECRET = "whsec_test"
 ADDRESS = {
@@ -206,7 +207,7 @@ def test_the_seller_of_the_link_earns_once_the_order_is_paid(shop, stripe, app):
     )
 
     def earnings():
-        return services.seller_service.mine(identity.user_id)["earnings"]
+        return services.payout_service.mine(identity.user_id)["earnings"]
 
     ready_cart(shop)
     assert checkout(shop, seller_slug="nadia").status_code == 201
@@ -214,3 +215,117 @@ def test_the_seller_of_the_link_earns_once_the_order_is_paid(shop, stripe, app):
     webhook(shop, stripe.pay())
     (row,) = earnings()
     assert row["orders"] == 1 and float(row["commission"]) > 0
+
+
+def outbox(app) -> list[tuple[str, str, str]]:
+    """Sends what waits in the notifications table to a list."""
+
+    service, sent = app.extensions["container"].notification_service, []
+    service._send = lambda *mail: sent.append(mail)
+    service.send_pending()
+    return sent
+
+
+def guest(client, email: str):
+    return client.post("/api/v1/auth/guest", json={"email": email})
+
+
+def test_a_paid_order_is_confirmed_by_one_email(shop, stripe, app):
+    ready_cart(shop)
+    number = checkout(shop).json["number"]
+    assert outbox(app) == []  # nothing is paid yet
+    session = stripe.pay()
+    webhook(shop, session)
+    webhook(shop, session)
+    ((to, subject, text),) = outbox(app)
+    assert to == "admin@example.com" and number in subject
+    assert "2 x Silk Wig (16 inch) : 398,00 CAD" in text and "Total payé : 398,00 CAD" in text
+    assert "2 x Silk Wig (16 inch): 398.00 CAD" in text and "1 rue Exemple" in text
+    assert f"/compte/commandes/{number}" in text and "mot-de-passe" not in text
+    assert outbox(app) == []
+
+
+def test_a_guest_buys_then_claims_the_order_with_the_emailed_link(shop, stripe, app):
+    ready_cart(shop)
+    team = dict(shop.headers)
+    opened = guest(shop.client, "Lou@Example.com")
+    assert opened.status_code == 201
+    shop.headers = {"Authorization": f"Bearer {opened.json['access_token']}"}
+    assert shop.client.get("/api/v1/auth/me", headers=shop.headers).json["guest"] is True
+    added = shop.client.post(
+        "/api/v1/cart/items",
+        json={"variant_id": shop.client.get("/api/v1/products/silk-wig").json["variants"][0]["id"]},
+        headers=shop.headers,
+    )
+    shop.headers["X-Cart-Token"] = added.json["token"]
+    number = checkout(shop).json["number"]
+    webhook(shop, stripe.pay())
+    assert order(shop, number)["status"] in ("PAID", "PROCESSING")
+    ((to, _, text),) = outbox(app)
+    assert to == "lou@example.com" and "Bonjour Client," in text
+    assert "/mot-de-passe/oublie" in text and "/compte/commandes" not in text
+
+    # The address alone opens nothing any more, with or without a password.
+    assert guest(shop.client, "lou@example.com").json["code"] == "guest_known"
+    for password in ("", "not-a-real-password"):
+        body = {"email": "lou@example.com", "password": password}
+        assert shop.client.post("/api/v1/auth/login", json=body).status_code == 401
+
+    links: list[tuple[str, str, str]] = []
+    app.extensions["container"].notification_service._send = lambda *mail: links.append(mail)
+    shop.client.post("/api/v1/auth/password/forgot", json={"email": "lou@example.com"})
+    ((_, _, link),) = links
+    token = link.split("jeton=")[1].split()[0]
+    chosen = {"token": token, "new_password": "a-long-new-password"}
+    assert shop.client.post("/api/v1/auth/password/reset", json=chosen).status_code == 204
+    body = {"email": "lou@example.com", "password": "a-long-new-password"}
+    signed = shop.client.post("/api/v1/auth/login", json=body)
+    shop.headers = {"Authorization": f"Bearer {signed.json['access_token']}"}
+    assert order(shop, number)["number"] == number
+    assert shop.client.get("/api/v1/auth/me", headers=shop.headers).json["guest"] is False
+    shop.headers = team
+
+
+def test_a_guest_session_is_closed_when_the_address_is_typed_again(client):
+    first = {"Authorization": f"Bearer {guest(client, 'lou@example.com').json['access_token']}"}
+    assert client.get("/api/v1/auth/me", headers=first).status_code == 200
+    assert guest(client, "lou@example.com").status_code == 201
+    assert client.get("/api/v1/auth/me", headers=first).status_code == 401
+
+
+def test_a_guest_corrects_the_address_and_keeps_the_cart(shop, stripe):
+    product = ready_cart(shop)
+    variant = shop.variant_id(product)
+    team = dict(shop.headers)
+    opened = guest(shop.client, "lou@exmaple.com")
+    shop.headers = {"Authorization": f"Bearer {opened.json['access_token']}"}
+    added = shop.client.post(
+        "/api/v1/cart/items", json={"variant_id": variant}, headers=shop.headers
+    )
+    shop.headers["X-Cart-Token"] = added.json["token"]
+    assert checkout(shop).status_code == 201  # seen on the payment page, then back
+
+    def retype(email: str):
+        return shop.client.post("/api/v1/auth/guest", json={"email": email}, headers=shop.headers)
+
+    assert retype("admin@example.com").json["code"] == "guest_known"
+    fixed = retype("lou@example.com")
+    assert fixed.status_code == 201
+    shop.headers["Authorization"] = f"Bearer {fixed.json['access_token']}"
+    assert (
+        shop.client.get("/api/v1/auth/me", headers=shop.headers).json["email"] == "lou@example.com"
+    )
+    assert len(shop.client.get("/api/v1/cart", headers=shop.headers).json["items"]) == 1
+    checkout(shop, key="key-00000002")
+    webhook(shop, stripe.pay("cs_2"))
+    retype("other@example.com")  # an order was paid: the address no longer moves
+    assert (
+        shop.client.get("/api/v1/auth/me", headers=shop.headers).json["email"] == "lou@example.com"
+    )
+    shop.headers = team
+
+
+def test_an_address_with_an_account_never_opens_as_a_guest(app, client, admin):
+    assert guest(client, "admin@example.com").json["code"] == "guest_known"
+    with app.extensions["container"].database.session() as session:
+        assert session.query(User).count() == 1

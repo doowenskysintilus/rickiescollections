@@ -14,6 +14,7 @@ tokens 30 days and work once.
 | --- | --- |
 | GET `/health/live`, `/health/ready` | Health |
 | POST `/auth/register` | `email, password (12+), first_name, last_name` |
+| POST `/auth/guest` | `email`; a session to buy without an account. 409 `guest_known` when the address already has a password, an order or saved data; sent with a guest's token, corrects the address |
 | POST `/auth/login` | `email, password`, `code` when two-step sign-in is on (else `mfa_code_required`) |
 | POST `/auth/password/forgot` | `email`; always 202 |
 | POST `/auth/password/reset` | `token, new_password (12+)`; ends every session |
@@ -24,7 +25,7 @@ tokens 30 days and work once.
 | POST `/auth/mfa/disable` | Signed in; `password, code`; refused to staff when mandatory |
 | POST `/auth/refresh` | Send the refresh token; returns a new pair |
 | POST `/auth/logout` | Revokes the token sent; call for access and refresh |
-| GET `/auth/me` | Current user, roles, permissions, `email_verified`, `mfa_enabled`, `mfa_missing` |
+| GET `/auth/me` | Current user, roles, permissions, `email_verified`, `mfa_enabled`, `mfa_missing`, `guest` |
 | GET `/products` | `q, brand, category, type, texture, length, color, on_sale, currency, min_price, max_price, sort (recent, price_asc, price_desc, popular), page, page_size`; perfumes: `audience, family, concentration, intensity, occasion, season, note, volume`; fashion: `gender` (stated, else filed under the gender's categories), `size` (variant size or shoe size, case-insensitive), `material` (stated composition) |
 | GET `/products/{slug}/similar` | `currency`; up to 4 products |
 | GET `/products/{slug}/reviews` | Visible reviews, average; `can_review` and `mine` when signed in |
@@ -87,17 +88,11 @@ bundle (`/admin/bundles`).
 Catalog variants carry `price` (what is paid now) and `compare_at_price` (set during a sale).
 `GET /products?on_sale=true` lists sale items.
 
-## Not implemented
-
-Checkout, orders, payments, refunds, tracking, promo codes, customer
-addresses, analytics, audit-log reading, supplier connectivity tests, product
-import, and editing existing products, brands and categories.
-
 ## Sellers
 
 | Method and path | Access |
 |---|---|
-| `GET`, `POST /api/v1/account/seller` | signed-in user |
+| `GET`, `POST /api/v1/account/seller` (`earnings` per currency: `commission, gifts, paid, left`; `payouts`) | signed-in user |
 | `GET /api/v1/sellers/{slug}` | public (name only, active sellers) |
 | `GET /api/v1/admin/sellers` | `sellers.manage` |
 | `PATCH /api/v1/admin/sellers/{id}` | `sellers.manage` |
@@ -107,7 +102,10 @@ import, and editing existing products, brands and categories.
 | `GET /api/v1/admin/rewards?period=2026-07-01` | `sellers.manage` |
 | `POST /api/v1/admin/rewards` (`seller_id`, `period`; the amount is computed) | `sellers.manage` |
 | `GET`, `POST /api/v1/account/seller/rewards/{id}` (`variant_ids`; empty means cash) | the seller |
-| `PATCH` (`delivered`), `DELETE /api/v1/admin/rewards/{id}` | `sellers.manage` |
+| `PATCH` (`delivered`), `DELETE /api/v1/admin/rewards/{id}` (409 `reward_paid` once paid out) | `sellers.manage` |
+| `GET /api/v1/admin/payouts` (what each seller is owed) | `sellers.manage` |
+| `POST /api/v1/admin/sellers/{id}/payouts` (`amount, currency, paid_on, reference`; at most what is left) | `sellers.manage` |
+| `DELETE /api/v1/admin/payouts/{id}` (typing mistake) | `sellers.manage` |
 
 ## Jewelry suppliers and fulfillment
 

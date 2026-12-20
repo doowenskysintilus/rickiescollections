@@ -23,7 +23,14 @@ export default async function PrivacyPage() {
                 Account: first name, last name, email and password (stored in encrypted form, never in
                 clear text).
               </li>
-              <li>Orders: shipping address, phone number if given, items and amounts.</li>
+              <li>
+                Orders, with or without an account: email, shipping address, phone number if given,
+                items and amounts.
+              </li>
+              <li>
+                Backups: an encrypted copy of all this is kept for 30 days, to repair the shop after a
+                failure.
+              </li>
               <li>Saved addresses: only those you choose to keep. You can delete them at any time.</li>
               <li>Return requests: the reason and your details.</li>
               <li>
@@ -105,7 +112,12 @@ export default async function PrivacyPage() {
               en clair).
             </li>
             <li>
-              Commandes : adresse de livraison, téléphone s’il est donné, articles et montants.
+              Commandes, avec ou sans compte : courriel, adresse de livraison, téléphone s’il est
+              donné, articles et montants.
+            </li>
+            <li>
+              Sauvegardes : une copie chiffrée de ces données est gardée 30 jours, pour réparer la
+              boutique après une panne.
             </li>
             <li>
               Adresses enregistrées : seulement celles que vous choisissez de garder. Vous pouvez les

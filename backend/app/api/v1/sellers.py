@@ -6,6 +6,7 @@ from flask_jwt_extended import jwt_required
 
 from app.api.v1.support import body, container, current_user_id, require_permission
 from app.application.dto.commerce import (
+    PayoutInput,
     RewardChoice,
     RewardInput,
     RewardQuery,
@@ -24,10 +25,14 @@ sellers_blueprint = Blueprint("sellers", __name__)
 @jwt_required()
 def my_seller_profile() -> ResponseReturnValue:
     user_id = current_user_id()
-    return container().seller_service.mine(user_id) | {
-        "standing": container().class_service.standing(user_id),
-        "rewards": container().reward_service.mine(user_id),
-    }
+    return (
+        container().seller_service.mine(user_id)
+        | container().payout_service.mine(user_id)
+        | {
+            "standing": container().class_service.standing(user_id),
+            "rewards": container().reward_service.mine(user_id),
+        }
+    )
 
 
 @sellers_blueprint.post("/account/seller")
@@ -160,4 +165,24 @@ def update_reward(reward_id: int) -> ResponseReturnValue:
 @require_permission("sellers.manage")
 def cancel_reward(reward_id: int) -> ResponseReturnValue:
     container().reward_service.cancel(reward_id, current_user_id())
+    return "", 204
+
+
+@sellers_blueprint.get("/admin/payouts")
+@require_permission("sellers.manage")
+def list_payouts() -> ResponseReturnValue:
+    return container().payout_service.overview()
+
+
+@sellers_blueprint.post("/admin/sellers/<int:seller_id>/payouts")
+@require_permission("sellers.manage")
+def record_payout(seller_id: int) -> ResponseReturnValue:
+    payout_id = container().payout_service.record(seller_id, body(PayoutInput), current_user_id())
+    return {"id": payout_id}, 201
+
+
+@sellers_blueprint.delete("/admin/payouts/<int:payout_id>")
+@require_permission("sellers.manage")
+def remove_payout(payout_id: int) -> ResponseReturnValue:
+    container().payout_service.remove(payout_id, current_user_id())
     return "", 204

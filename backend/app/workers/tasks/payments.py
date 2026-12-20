@@ -22,3 +22,21 @@ def review_sellers() -> int:
         return container.class_service.review()
     finally:
         container.database.dispose()
+
+
+@celery_app.task(name="app.workers.tasks.payments.remind_admins")
+def remind_admins() -> int:
+    container = build_container(get_settings())
+    try:
+        return container.todo_service.remind()
+    finally:
+        container.database.dispose()
+
+
+@celery_app.task(name="app.workers.tasks.payments.back_up_database")
+def back_up_database() -> int:
+    container = build_container(get_settings())
+    try:
+        return container.back_up()
+    finally:
+        container.database.dispose()

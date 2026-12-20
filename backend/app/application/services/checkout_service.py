@@ -33,6 +33,7 @@ from app.application.services.bundle_rules import (
 from app.application.services.cart_service import CartService
 from app.application.services.currency_service import convert, find_rate, require_rate
 from app.application.services.english_texts import english
+from app.application.services.notification_service import ORDER
 from app.application.services.price_view import price_in
 from app.application.services.pricing_service import FeeSchedule
 from app.application.services.seller_program import class_of, line_commission, program_at
@@ -61,6 +62,7 @@ from app.infrastructure.persistence.models.commerce import (
 from app.infrastructure.persistence.models.identity import Customer
 from app.infrastructure.persistence.models.payments import Payment
 from app.infrastructure.persistence.models.suppliers import SupplierOffer
+from app.infrastructure.persistence.models.system import Notification
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +150,9 @@ class CheckoutService:
         with self._uow() as uow:
             customer = self._customer(uow, user_id)
             order = self._create_order(uow, user_id, customer, token, data)
+            if not customer.first_name:  # bought without an account
+                first, _, last = data.name.partition(" ")
+                customer.first_name, customer.last_name = first[:100], last[:100]
             if data.save_address:
                 remember_address(customer, data)
             lines = [
@@ -512,6 +517,8 @@ class CheckoutService:
                 order.status = OrderStatus.REQUIRES_ATTENTION if late else OrderStatus.PAID
                 self._empty_cart(uow, order)
                 audit.record(uow, None, "payment.succeeded", "order", order.id)
+                if not late:
+                    self._thank(uow, order)
                 return None if late else order.id
             if session.status == "expired":
                 self._cancel(uow, order)
@@ -570,6 +577,36 @@ class CheckoutService:
             payment.status = PaymentStatus.FAILED
         order.status = OrderStatus.CANCELLED
         audit.record(uow, None, "order.cancelled", "order", order.id)
+
+    @staticmethod
+    def _thank(uow: UnitOfWork, order: Order) -> None:
+        """Queues the confirmation e-mail with the payment: one cannot exist without the other."""
+
+        customer = uow.get(Customer, order.customer_id)
+        if customer is None:
+            return
+        lines = [
+            (i.quantity, i.title, i.unit_price * i.quantity)
+            for i in order.items
+            if i.bundle_plan_id is None
+        ] + [(p.quantity, p.title, p.unit_price * p.quantity) for p in order.bundle_plans]
+        uow.add(
+            Notification(
+                user_id=customer.user_id,
+                kind=ORDER,
+                payload={
+                    "number": order.number,
+                    "currency": order.currency,
+                    "lines": [[quantity, title, str(amount)] for quantity, title, amount in lines],
+                    "packaging": str(order.packaging_total),
+                    "shipping": str(order.shipping_total),
+                    "tax": str(order.tax_total),
+                    "paid": str(order.total + order.tax_total),
+                    "address": order.shipping_address,
+                },
+                dedupe_key=f"{ORDER}:{order.id}",
+            )
+        )
 
     @staticmethod
     def _empty_cart(uow: UnitOfWork, order: Order) -> None:

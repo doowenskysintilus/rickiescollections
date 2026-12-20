@@ -11,6 +11,7 @@ from app.application.services.availability import sellable_variant
 from app.application.services.currency_service import find_rate
 from app.application.services.english_texts import english
 from app.application.services.notification_service import REWARD
+from app.application.services.payout_service import balances
 from app.application.services.price_view import fixed_prices, landed_cost, price_in
 from app.application.services.seller_program import (
     CENT,
@@ -219,6 +220,8 @@ class RewardService:
             reward = _reward(uow, reward_id)
             if reward.delivered_at is not None:
                 raise _refused("reward_delivered", "This gift was already handed over.")
+            if reward.cash_due and balances(uow, reward.seller_id)[CURRENCY].left < reward.cash_due:
+                raise _refused("reward_paid", "Its money was already paid to the seller.")
             for mail in uow.find(Notification, dedupe_key=_mail_key(reward)):
                 uow.delete(mail)
             audit.record(
@@ -252,19 +255,6 @@ def reward_view(reward: SellerReward) -> dict[str, object]:
         "picks": [{k: v for k, v in pick.items() if k != "cost"} for pick in reward.picks],
         "delivered": reward.delivered_at is not None,
     }
-
-
-def reward_cost(reward: SellerReward) -> Decimal:
-    """What the gift costs the shop. Until the seller chooses, the cash: the most it can cost."""
-
-    if reward.cash_due is None:
-        return reward.cash
-    cost = reward.cash_due
-    for pick in reward.picks:
-        # Chosen before the cost was kept: no article offered costs more than this share.
-        ceiling = Decimal(str(pick.get("price") or 0)) * reward.article_share / 100
-        cost += Decimal(str(pick["cost"])) if "cost" in pick else ceiling
-    return cost
 
 
 def _earned(uow: UnitOfWork, money: Converter, start: date) -> list[tuple[Seller, Results, Gift]]:

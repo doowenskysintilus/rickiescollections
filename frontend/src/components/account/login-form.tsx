@@ -36,7 +36,8 @@ async function signIn(last: State, form: FormData): Promise<State> {
   };
 }
 
-export function LoginForm({ notice }: { notice?: string }) {
+/** `checkout`: the currency of the order to go back to, instead of the account. */
+export function LoginForm({ notice, checkout }: { notice?: string; checkout?: string }) {
   const t = useT();
   const [state, action] = useActionState(signIn, {
     code: notice ?? "",
@@ -48,6 +49,7 @@ export function LoginForm({ notice }: { notice?: string }) {
   if (state.second) {
     return (
       <form action={action} className="space-y-4">
+        {checkout && <input type="hidden" name="checkout" value={checkout} />}
         <Notice code={state.code} />
         <p>
           {t("Ouvrez votre application d’authentification et saisissez le code de Rickie Collection pour")}{" "}
@@ -62,6 +64,7 @@ export function LoginForm({ notice }: { notice?: string }) {
     <>
       <Notice code={state.code} />
       <form action={action} className="space-y-4">
+        {checkout && <input type="hidden" name="checkout" value={checkout} />}
         <Field
           label={t("Courriel")}
           name="email"

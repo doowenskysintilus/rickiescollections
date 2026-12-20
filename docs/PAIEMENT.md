@@ -25,14 +25,21 @@ Stripe > Développeurs > Webhooks, adresse `https://<votre-domaine>/webhooks/str
 - Une commande n'est payée que sur la parole de Stripe ; montant et devise sont comparés.
 - `REQUIRES_ATTENTION` : montant différent, ou paiement reçu pour une commande annulée. À traiter
   à la main.
-- Les remboursements se font dans le tableau de bord Stripe ; le site ne les suit pas encore.
+- Accepter un retour en remboursement rend l'argent par Stripe et réduit la commission du vendeur.
+- Le client reçoit la confirmation par courriel dans les 5 minutes qui suivent le paiement (il faut
+  un service SMTP et le minuteur).
 - La tâche Celery `release_abandoned` libère les paniers abandonnés.
 
 ## Réglages
 
 `SITE_URL` (retour après paiement, HTTPS en production), `SHIPPING_FLAT_CAD`, `SHIPPING_FLAT_USD`.
 
-## Non fait avant ouverture
+## Taxes
 
-Les taxes (TPS, TVQ, taxes de vente) ne sont pas calculées. Aucun courriel de confirmation n'est
-envoyé. Les commissions des vendeurs sont calculées mais versées à la main.
+Stripe calcule les taxes quand *Administration › Paramètres* l'active, et seulement là où vous êtes
+inscrit (Stripe > Taxes). Sans cela, aucune taxe n'est ajoutée.
+
+## Vendeurs
+
+Le site calcule ce que vous devez à chaque vendeur ; vous faites le virement, puis vous le notez dans
+*Administration › Versements*.

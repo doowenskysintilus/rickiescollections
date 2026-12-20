@@ -83,8 +83,7 @@ Order, payment and supplier records use `RESTRICT` so history cannot be deleted.
 
 Migration `0002` adds per-variant sale prices and `users.auth_version`.
 
-Tables for orders, payments, fulfillment, promo codes, reviews, wishlist and
-notifications exist but **no code writes to them yet**.
+Promo code tables exist but **no code writes to them yet**.
 
 ## Sellers (migration 0003)
 
@@ -95,6 +94,8 @@ notifications exist but **no code writes to them yet**.
   means the first class.
 - `seller_rewards` (0024, rebuilt by 0025): the gift of a seller for a quarter, one at most, with
   the figures that earned it and the seller's choice (cash or articles).
+- `seller_payouts` (0026): money sent to a seller, noted by an administrator. The balance is not
+  stored: commissions and cash gifts minus these rows, per currency.
 - `order_items.commission_amount` (0025): commission of the article, frozen when the order is made.
 
 ## Jewelry suppliers (migration 0004)

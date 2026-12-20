@@ -44,6 +44,7 @@ def dispatch_paid_orders() -> list[int]:
     try:
         return container.fulfillment_service.dispatch_paid()
     finally:
+        container.notification_service.send_pending()  # order confirmations
         container.database.dispose()
 
 

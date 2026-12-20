@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import click
 from flask import Flask
@@ -27,6 +28,7 @@ from app.infrastructure.persistence.models.suppliers import (
 )
 from app.infrastructure.persistence.models.system import AuditLog
 from app.infrastructure.security.credential_cipher import CredentialCipher
+from app.infrastructure.storage.backup import dump, restore
 
 PERMISSIONS = {
     "catalog.write": "Create and edit brands, categories and products",
@@ -848,3 +850,24 @@ def register_commands(app: Flask) -> None:
     def purge_tokens_command() -> None:
         count = app.extensions["container"].auth_service.purge_expired()
         click.echo(f"{count} expired tokens and links deleted.")
+
+    @app.cli.command("backup")
+    @click.argument("path", type=click.Path(dir_okay=False, path_type=Path))
+    def backup_command(path: Path) -> None:
+        """Writes an encrypted copy of the database to PATH."""
+
+        services = app.extensions["container"]
+        path.write_bytes(dump(services.database.engine, services.cipher))
+        click.echo(f"Copy written to {path}. It opens only with CREDENTIAL_ENCRYPTION_KEY.")
+
+    @app.cli.command("restore")
+    @click.argument("path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+    def restore_command(path: Path) -> None:
+        """Puts a copy back into an empty database where the migrations were applied."""
+
+        services = app.extensions["container"]
+        try:
+            count = restore(services.database.engine, services.cipher, path.read_bytes())
+        except ValueError as exc:
+            raise click.ClickException(f"Nothing was restored: {exc}.") from exc
+        click.echo(f"{count} rows restored.")

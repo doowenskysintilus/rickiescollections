@@ -14,7 +14,11 @@ from app.application.dto.commerce import SellerClass, SellerProgram
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.persistence.models.commerce import Order
-from app.infrastructure.persistence.models.sellers import SellerClassChange, SellerProgramVersion
+from app.infrastructure.persistence.models.sellers import (
+    SellerClassChange,
+    SellerProgramVersion,
+    SellerReward,
+)
 
 CURRENCY = "CAD"
 CENT = Decimal("0.01")
@@ -54,6 +58,19 @@ DEFAULT = SellerProgram(
         _class(6, "Élite/Elite", 350, 30000, 10, (360, 600)),
     ]
 )
+
+
+def reward_cost(reward: SellerReward) -> Decimal:
+    """What the gift costs the shop. Until the seller chooses, the cash: the most it can cost."""
+
+    if reward.cash_due is None:
+        return reward.cash
+    cost = reward.cash_due
+    for pick in reward.picks:
+        # Chosen before the cost was kept: no article offered costs more than this share.
+        ceiling = Decimal(str(pick.get("price") or 0)) * reward.article_share / 100
+        cost += Decimal(str(pick["cost"])) if "cost" in pick else ceiling
+    return cost
 
 
 def quarter_start(day: date) -> date:

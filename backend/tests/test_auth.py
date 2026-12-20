@@ -72,29 +72,7 @@ def test_customers_and_anonymous_users_cannot_reach_admin(client):
 def test_every_admin_route_requires_authentication(app, client):
     for rule in app.url_map.iter_rules():
         if rule.rule.startswith("/api/v1/admin/"):
-            url = rule.rule
-            for placeholder in (
-                "<int:brand_id>",
-                "<int:authorization_id>",
-                "<int:product_id>",
-                "<int:supplier_id>",
-                "<int:variant_id>",
-                "<int:user_id>",
-                "<int:seller_id>",
-                "<int:supplier_product_id>",
-                "<int:supplier_order_id>",
-                "<int:order_id>",
-                "<int:return_id>",
-                "<int:media_id>",
-                "<int:offer_id>",
-                "<int:bundle_id>",
-                "<int:category_id>",
-                "<int:review_id>",
-                "<int:guide_id>",
-                "<int:collection_id>",
-                "<int:reward_id>",
-            ):
-                url = url.replace(placeholder, "1")
+            url = re.sub(r"<int:\w+>", "1", rule.rule)
             for method in rule.methods - {"HEAD", "OPTIONS"}:
                 assert client.open(url, method=method).status_code == 401, (method, url)
 

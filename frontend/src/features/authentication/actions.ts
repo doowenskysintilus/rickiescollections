@@ -12,8 +12,10 @@ import {
   type Tokens,
 } from "@/lib/cookies";
 import { go } from "@/lib/i18n/server";
+import { toCurrency } from "@/lib/params";
 import { visitorHeaders } from "@/lib/visitor";
 import { api } from "@/services/api";
+import { getMe } from "@/services/session";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 // The page to return to with the result: only known pages, never a URL taken from the form.
@@ -53,7 +55,22 @@ export async function login(form: FormData): Promise<string> {
   });
   if (!result.ok) return result.code || "error";
   await openSession(result.data);
-  return go("/compte");
+  const currency = text(form, "checkout");
+  return go(currency ? `/commande?currency=${toCurrency(currency)}` : "/compte");
+}
+
+/** An e-mail instead of an account, to buy. Also corrects the one typed before. */
+export async function continueAsGuest(form: FormData) {
+  // A session that ended must not be sent: the API would refuse the whole request.
+  if (!(await getMe())) await closeSession();
+  const result = await api<Tokens>("/auth/guest", {
+    method: "POST",
+    body: { email: text(form, "email") },
+  });
+  const query = new URLSearchParams({ currency: toCurrency(text(form, "currency")) });
+  if (result.ok) await openSession(result.data);
+  else query.set("m", result.code === "validation_error" ? "invalid_email" : result.code);
+  return go(`/commande?${query}`);
 }
 
 export async function register(form: FormData) {

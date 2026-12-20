@@ -241,6 +241,21 @@ class RewardUpdate(Input):
     delivered: bool
 
 
+class PayoutInput(Input):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    currency: Currency
+    paid_on: date
+    reference: str = Field(default="", max_length=100)
+
+    @field_validator("paid_on")
+    @classmethod
+    def already_paid(cls, value: date) -> date:
+        # One day ahead: it may already be tomorrow, or still yesterday, where the shop is.
+        if value > datetime.now(UTC).date() + timedelta(days=1):
+            raise ValueError("a payment is recorded once it is made")
+        return value
+
+
 PaymentMethod = Literal["card", "klarna", "afterpay_clearpay", "affirm"]
 
 

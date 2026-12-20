@@ -21,6 +21,7 @@ type Summary = Record<
   | "goods_revenue"
   | "supplier_cost"
   | "commissions"
+  | "gifts"
   | "refunds"
   | "gross_margin"
   | "supplier_shipping"
@@ -188,7 +189,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
       value: money(summary.margin_after_costs),
       now: +summary.margin_after_costs,
       before: +previous.margin_after_costs,
-      hint: "Après emballage, frais de paiement, commissions et remboursements",
+      hint: "Après emballage, frais de paiement, commissions, cadeaux et remboursements",
     },
     {
       label: "Coût fournisseurs",
@@ -209,6 +210,13 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
       value: money(summary.commissions),
       now: +summary.commissions,
       before: +previous.commissions,
+    },
+    {
+      label: "Cadeaux aux vendeurs",
+      value: money(summary.gifts),
+      now: +summary.gifts,
+      before: +previous.gifts,
+      hint: "Offerts sur la période",
     },
     {
       label: "Remboursements",

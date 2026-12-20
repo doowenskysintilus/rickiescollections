@@ -12,7 +12,6 @@ from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactor
 from app.application.services import audit
 from app.application.services.notification_service import RISK
 from app.application.services.pricing_service import FeeSchedule
-from app.application.services.reward_service import reward_cost
 from app.application.services.seller_program import (
     CURRENCY,
     DROP,
@@ -29,6 +28,7 @@ from app.application.services.seller_program import (
     quarter_end,
     quarter_start,
     results,
+    reward_cost,
     upcoming,
 )
 from app.application.services.seller_service import EARNED

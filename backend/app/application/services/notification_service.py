@@ -1,4 +1,5 @@
-"""E-mails about parcels, accounts and seller gifts, sent from the notifications table (an outbox).
+"""E-mails about orders, parcels, accounts and seller gifts, sent from the notifications
+table (an outbox).
 
 Fulfillment writes a row in the same transaction as the parcel change, so no e-mail is lost when
 the mail server is down; this service sends the waiting rows and marks them sent.
@@ -21,6 +22,7 @@ Send = Callable[[str, str, str], None]  # (to, subject, plain-text body)
 SHIPPED, DELIVERED = "parcel.shipped", "parcel.delivered"
 RESET, VERIFY = "account.reset", "account.verify"
 REWARD, RISK = "seller.reward", "seller.risk"
+ORDER, TODO = "order.paid", "admin.todo"
 # How long each e-mail is worth sending: a week-old "your parcel left" is noise (e.g. when SMTP
 # is configured long after launch), and an account link is useless once it has expired.
 LINK_LIFETIME = {RESET: timedelta(hours=1), VERIFY: timedelta(days=2)}
@@ -29,6 +31,8 @@ STALE_AFTER = {
     DELIVERED: timedelta(days=7),
     REWARD: timedelta(days=30),
     RISK: timedelta(days=14),
+    ORDER: timedelta(days=7),
+    TODO: timedelta(days=2),
     **LINK_LIFETIME,
 }
 
@@ -98,7 +102,101 @@ class NotificationService:
             return self._reward(user, notification)
         if notification.kind == RISK:
             return self._risk(user, notification)
+        if notification.kind == ORDER:
+            return self._order(user, notification)
+        if notification.kind == TODO:
+            return self._todo(notification)
         return self._parcel(user, notification)
+
+    def _order(self, user: User, notification: Notification) -> tuple[str, str]:
+        order = notification.payload
+        number, currency = str(order["number"]), str(order["currency"])
+        lines, address = order["lines"], order["address"]
+        assert isinstance(lines, list) and isinstance(address, dict)
+        name = user.customer.first_name if user.customer else ""
+
+        def details(french: bool) -> list[str]:
+            def amount(value: object) -> str:
+                return f"{str(value).replace('.', ',') if french else value} {currency}"
+
+            labels = (
+                ("Emballage", "Livraison", "Taxes", "Total payé", "Livré à")
+                if french
+                else ("Packaging", "Shipping", "Taxes", "Total paid", "Shipping to")
+            )
+            colon = " :" if french else ":"
+            extras = zip(
+                labels, (order["packaging"], order["shipping"], order["tax"]), strict=False
+            )
+            return [
+                *(
+                    f"{quantity} x {title}{colon} {amount(price)}"
+                    for quantity, title, price in lines
+                ),
+                *(f"{label}{colon} {amount(cost)}" for label, cost in extras if float(str(cost))),
+                f"{labels[3]}{colon} {amount(order['paid'])}",
+                "",
+                f"{labels[4]}{colon}",
+                str(address.get("name", "")),
+                ", ".join(str(address[k]) for k in ("line1", "line2") if address.get(k)),
+                " ".join(
+                    str(address.get(k, "")) for k in ("city", "region", "postal_code", "country")
+                ),
+            ]
+
+        page = f"{self._site_url}/compte/commandes/{quote(number)}"
+        page_en = f"{self._site_url}/en/compte/commandes/{quote(number)}"
+        follow, follow_en = ["Suivre votre commande :", page], ["Follow your order:", page_en]
+        if not user.password_hash:
+            follow = [
+                "Pour suivre cette commande ou demander un retour, choisissez d'abord un mot de",
+                f"passe avec cette adresse : {self._site_url}/mot-de-passe/oublie",
+            ]
+            follow_en = [
+                "To follow this order or ask for a return, first choose a password with this",
+                f"address: {self._site_url}/en/mot-de-passe/oublie",
+            ]
+        body = [
+            f"Bonjour {name},".replace(" ,", ","),
+            "",
+            f"Merci ! Votre paiement est reçu et nous préparons votre commande {number}.",
+            "",
+            *details(french=True),
+            "",
+            *follow,
+            "Vous recevrez un courriel au départ de chaque colis.",
+            "",
+            "-----",
+            "",
+            f"Hello {name},".replace(" ,", ","),
+            "",
+            f"Thank you! We received your payment and are preparing your order {number}.",
+            "",
+            *details(french=False),
+            "",
+            *follow_en,
+            "You will get an e-mail when each parcel leaves.",
+            "",
+            "Rickie Collection",
+        ]
+        return f"Commande confirmée / Order confirmed ({number})", "\n".join(body)
+
+    def _todo(self, notification: Notification) -> tuple[str, str]:
+        """For the team: French only, like the back office."""
+
+        items = notification.payload["items"]
+        assert isinstance(items, list)
+        total = sum(int(item["count"]) for item in items)
+        lines = [
+            "Bonjour,",
+            "",
+            "Voici ce qui vous attend dans l'administration :",
+            "",
+            *(f"- {i['count']} {i['label']} : {self._site_url}{i['page']}" for i in items),
+            "",
+            "Ce message revient chaque matin tant qu'il reste quelque chose à traiter.",
+        ]
+        return f"À traiter : {total} point{'s' if total > 1 else ''}", "\n".join(lines)
 
     def _reward(self, user: User, notification: Notification) -> tuple[str, str]:
         reward = notification.payload

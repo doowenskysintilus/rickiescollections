@@ -52,6 +52,25 @@ export async function setSellerActive(form: FormData) {
   return go(`/admin/vendeurs?m=${result.ok ? "ok" : result.code}`);
 }
 
+export async function recordPayout(form: FormData) {
+  const result = await api(`/admin/sellers/${Number(form.get("seller_id"))}/payouts`, {
+    method: "POST",
+    body: {
+      amount: String(form.get("amount") ?? ""),
+      currency: String(form.get("currency") ?? ""),
+      paid_on: String(form.get("paid_on") ?? ""),
+      reference: String(form.get("reference") ?? ""),
+    },
+  });
+  const code = result.code === "validation_error" ? "invalid_payout" : result.code;
+  return go(`/admin/versements?m=${result.ok ? "ok" : code}`);
+}
+
+export async function removePayout(form: FormData) {
+  const result = await api(`/admin/payouts/${Number(form.get("payout_id"))}`, { method: "DELETE" });
+  return go(`/admin/versements?m=${result.ok ? "ok" : result.code}`);
+}
+
 /** Back to the same quarter. */
 function backToRewards(form: FormData, result: { ok: boolean; code: string }) {
   const query = new URLSearchParams({

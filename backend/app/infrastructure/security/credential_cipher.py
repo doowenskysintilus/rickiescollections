@@ -27,6 +27,15 @@ class CredentialCipher:
         except (InvalidToken, UnicodeDecodeError) as exc:
             raise ValueError("Stored credential could not be decrypted") from exc
 
+    def encrypt_bytes(self, content: bytes) -> bytes:
+        return self._fernet.encrypt(content)
+
+    def decrypt_bytes(self, content: bytes) -> bytes:
+        try:
+            return self._fernet.decrypt(content)
+        except InvalidToken as exc:
+            raise ValueError("Encrypted with another key, or damaged") from exc
+
     def rotate(self, ciphertext: bytes) -> bytes:
         """The same value, encrypted again with the current key."""
 

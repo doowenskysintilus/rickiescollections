@@ -45,13 +45,19 @@ The API accepts tokens only in the `Authorization` header, so it is not exposed 
   (`ADMIN_MFA_REQUIRED`): every admin route refuses a session opened without a code. A code works
   once; the secret is encrypted like supplier credentials. A staff account without it can only
   reach the page that turns it on: turn it on as soon as the account is created.
+- Purchase without an account: a guest is a user without a password, reachable only from the browser
+  that typed the address. An address with a password, an order or saved data never opens a session;
+  the e-mailed password link does.
+- Daily database copy encrypted with `CREDENTIAL_ENCRYPTION_KEY`, in a private bucket; the API refuses
+  to start when it is the public bucket of the photos. After a key rotation, opening an older copy
+  needs the previous key.
 - Encryption key rotation (`flask rotate-credentials`, see DEPLOYMENT.md) and daily purge of
   expired revoked tokens and links.
 
 ## Missing before production
 
 - An SMTP service: without it, no reset or confirmation link leaves.
-- Sign-up says when an address is already registered, and an unconfirmed address can still order:
+- Sign-up and purchase without an account say when an address is already known, and an unconfirmed address can still order:
   both are choices to review.
 - Penetration test and privacy/legal review. No compliance claim is made.
 

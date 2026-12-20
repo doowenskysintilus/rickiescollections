@@ -48,6 +48,11 @@ Sur Render, le disque est effacé à chaque déploiement : les fichiers envoyés
 
 Les adresses `/media/…` du site continuent de fonctionner : l'API redirige vers R2.
 
+**Sauvegardes** : créez un second bucket, par exemple `rickie-sauvegardes`, **sans accès public**, et
+donnez au même jeton le droit d'y écrire. Mettez son nom dans `R2_BACKUP_BUCKET`. Chaque nuit, une
+copie chiffrée de la base y est rangée (`database/AAAA-MM-JJ.bak`) et gardée 30 jours. Les photos n'en
+font pas partie. Voir « Restaurer une sauvegarde » plus bas.
+
 ## 3. Render (API)
 
 1. Dans Render : New → Blueprint, choisissez le dépôt GitHub. Le fichier [render.yaml](../render.yaml)
@@ -55,19 +60,20 @@ Les adresses `/media/…` du site continuent de fonctionner : l'API redirige ver
 2. Renseignez les variables « à saisir » :
    - `CREDENTIAL_ENCRYPTION_KEY` : générez-la avec
      `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
-     **Conservez-la** : sans elle, les identifiants fournisseurs enregistrés sont illisibles.
+     **Conservez-la** : sans elle, les identifiants fournisseurs
+     et **toutes les sauvegardes** sont illisibles. Gardez-en une copie hors de Render.
    - `DATABASE_URL` : étape 1. Variables R2 : étape 2.
    - `SITE_URL` : adresse publique du site, en `https://`.
    - `CORS_ORIGINS` : la même adresse (sans `/` final).
    - `TRUSTED_HOSTS` : le nom d'hôte de l'API, par exemple `rickie-api.onrender.com`.
    - `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET` : plus tard, voir [PAIEMENT.md](PAIEMENT.md).
-   - Courriels aux clients (mot de passe, confirmation d'adresse, colis) : `SMTP_HOST`, `SMTP_USERNAME`,
+   - Courriels (confirmation de commande, mot de passe, colis, liste du matin) : `SMTP_HOST`, `SMTP_USERNAME`,
      `SMTP_PASSWORD` et `MAIL_FROM` (l'adresse d'envoi, sur un domaine vérifié chez le service).
      Tout service SMTP convient (Resend, Brevo, SendGrid, Mailgun…). Le plan gratuit de Render peut
      bloquer les ports 25, 465 et 587 : gardez `SMTP_PORT=2587` (Resend) ou mettez `2525`
      (SendGrid, Mailgun), selon ce que le service accepte. Sans `SMTP_HOST`, aucun courriel ne part
-     et les messages attendent dans la base. Une fois le service configuré, ils partent à la
-     prochaine synchronisation du suivi (toutes les 30 minutes), sauf ceux de plus de 7 jours.
+     et les messages attendent dans la base. Une fois le service configuré, ils partent en
+     5 minutes environ, sauf ceux de plus de 7 jours.
 3. `SECRET_KEY`, `JWT_SECRET_KEY` et `CRON_TOKEN` sont générés par Render. Lisez `CRON_TOKEN` dans le
    tableau de bord, il sert à l'étape 5.
 4. Vérifiez : `https://VOTRE-API.onrender.com/api/v1/health/live` répond.
@@ -97,10 +103,13 @@ appelle l'API à intervalles réguliers :
 
 | Fréquence | Tâche |
 | --- | --- |
-| 5 min | commandes payées envoyées aux fournisseurs ; paiements abandonnés libérés |
+| 5 min | commandes payées envoyées aux fournisseurs ; courriels en attente ; paiements abandonnés libérés |
 | 30 min | suivi des colis |
-| 1 h | revalidation des publications (autorisations de marque expirées) |
-| 1 j | synchronisation des catalogues fournisseurs ; taux de change (si `EXCHANGE_RATE_SOURCE=bank_of_canada`) |
+| 1 h | revalidation des publications (autorisations de marque expirées) ; photos préparées pour la recherche |
+| 1 j, 6 h UTC | catalogues fournisseurs ; taux de change (si `EXCHANGE_RATE_SOURCE=bank_of_canada`) ; ménage ; classes des vendeurs ; sauvegarde de la base |
+| 1 j, 11 h UTC | courriel « à traiter » aux administrateurs, s'il y a quelque chose |
+
+Cinq horaires : c'est le maximum du plan gratuit de Cloudflare.
 
 ```
 cd deploy/cloudflare-cron
@@ -129,5 +138,23 @@ dans Git.
 
 - Compléter [company.ts](../frontend/src/lib/company.ts) et faire valider les textes juridiques.
 - Remplacer les articles fictifs : ne pas importer `backend/data/` en ligne.
+- Surveiller le site : un service gratuit (UptimeRobot, Better Stack…) qui appelle toutes les 5 minutes
+  `https://VOTRE-API.onrender.com/api/v1/health/ready` et vous écrit en cas de panne. Cette adresse
+  vérifie aussi la base, et les appels empêchent l'API gratuite de s'endormir.
+- Restaurer une sauvegarde une fois, dans une base d'essai : une copie jamais relue n'est pas sûre.
 - Essayer un achat avec une clé Stripe **de test** avant la clé réelle.
 - Changer les mots de passe de démonstration : ils n'existent que sur votre poste.
+
+## Restaurer une sauvegarde
+
+Depuis votre poste, dans `backend/`, avec les variables de l'API (dont la **même**
+`CREDENTIAL_ENCRYPTION_KEY`) et `DATABASE_URL` vers une base **neuve et vide** :
+
+1. Téléchargez le fichier `.bak` voulu depuis le bucket.
+2. `python -m alembic upgrade head`, avec la version du code qui a fait la copie.
+3. `python -m flask --app app.main:create_app restore CHEMIN_DU_FICHIER.bak`
+4. Mettez l'adresse de cette base dans `DATABASE_URL` sur Render.
+
+La commande refuse une base qui contient déjà des lignes ou qui n'est pas à la même migration : elle
+n'écrase rien. Pour une copie à la main, avant une mise à jour par exemple :
+`python -m flask --app app.main:create_app backup copie.bak`.

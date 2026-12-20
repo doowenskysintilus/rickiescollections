@@ -1,7 +1,8 @@
 // API error codes -> text shown to the visitor. Never echo raw URL parameters.
 const MESSAGES: Record<string, string> = {
   invalid_credentials: "Courriel ou mot de passe incorrect.",
-  email_taken: "Ce courriel est déjà utilisé.",
+  email_taken:
+    "Ce courriel est déjà utilisé. Si vous avez commandé sans compte, choisissez un mot de passe avec « Mot de passe oublié ».",
   validation_error: "Vérifiez les champs (mot de passe : 12 caractères minimum).",
   invalid_period:
     "Période invalide : la date de début doit précéder la date de fin, sur trois ans au plus.",
@@ -142,6 +143,12 @@ const MESSAGES: Record<string, string> = {
   invalid_quote:
     "Vérifiez les montants (nombres positifs) et les pourcentages (marge et taxes sous 100 %).",
   nothing_picked: "Cochez au moins un article.",
+  guest_known:
+    "Cette adresse a déjà servi ici. Connectez-vous ; si vous n’avez pas encore de mot de passe, choisissez-en un avec « Mot de passe oublié ».",
+  invalid_email: "Vérifiez votre courriel : il doit ressembler à nom@exemple.com.",
+  payout_too_large: "Ce montant dépasse ce qui reste à verser à ce vendeur.",
+  invalid_payout: "Vérifiez le versement : un montant positif et une date déjà passée.",
+  reward_paid: "L’argent de ce cadeau est déjà versé : il ne peut plus être retiré.",
   account_locked:
     "Trop d’essais manqués : ce compte est bloqué 15 minutes. Attendez, ou réinitialisez votre mot de passe.",
   invalid_code:

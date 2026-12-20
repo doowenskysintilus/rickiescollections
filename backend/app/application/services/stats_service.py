@@ -10,6 +10,7 @@ from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactor
 from app.application.services.currency_service import convert, find_rate
 from app.application.services.media_service import supplier_of
 from app.application.services.pricing_service import FeeSchedule
+from app.application.services.seller_program import CURRENCY, reward_cost
 from app.application.services.seller_service import EARNED
 from app.core.exceptions.errors import NotFoundError
 from app.domain.value_objects.statuses import (
@@ -21,7 +22,7 @@ from app.domain.value_objects.statuses import (
 from app.infrastructure.persistence.models.catalog import Category, ProductVariant
 from app.infrastructure.persistence.models.commerce import Order, OrderItem
 from app.infrastructure.persistence.models.identity import Customer
-from app.infrastructure.persistence.models.sellers import Seller
+from app.infrastructure.persistence.models.sellers import Seller, SellerReward
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierOffer
 
 ZERO = Decimal("0.00")
@@ -309,6 +310,14 @@ def _summary(
     spent = _spent(uow, money, schedule, orders)
     first, last = datetime.combine(start, time.min), datetime.combine(end, time.max)
     refunds = sum((money(amount, code) for amount, code in uow.stats.refunds(first, last)), ZERO)
+    gifts = sum(
+        (
+            money(reward_cost(reward), CURRENCY)
+            for reward in uow.list_all(SellerReward)
+            if first <= reward.created_at <= last
+        ),
+        ZERO,
+    )
     gross = goods - spent.cost - spent.shipping
     customers = uow.stats.new_customers(first, last)
     return {
@@ -319,6 +328,7 @@ def _summary(
         "goods_revenue": f"{goods:.2f}",
         "supplier_cost": f"{spent.cost:.2f}",
         "commissions": f"{spent.commissions:.2f}",
+        "gifts": f"{gifts:.2f}",
         "refunds": f"{refunds:.2f}",
         "supplier_shipping": f"{spent.shipping:.2f}",
         "packaging_cost": f"{spent.packaging:.2f}",
@@ -327,7 +337,7 @@ def _summary(
         # What the articles leave once the supplier is paid. Not a profit.
         "gross_margin": f"{gross:.2f}",
         # Before advertising, subscriptions, wages and taxes: not a net profit either.
-        "margin_after_costs": f"{revenue - spent.total - refunds:.2f}",
+        "margin_after_costs": f"{revenue - spent.total - gifts - refunds:.2f}",
         "new_customers": customers,
     }
 

@@ -27,8 +27,8 @@ export default async function TermsPage() {
           [
             "Account",
             <p key="c">
-              An account is required to order. Keep your password secret and provide accurate
-              information.
+              You can order with or without an account. Provide accurate information and, if you
+              have an account, keep your password secret.
             </p>,
           ],
           [
@@ -104,8 +104,8 @@ export default async function TermsPage() {
         [
           "Compte",
           <p key="c">
-            Un compte est nécessaire pour commander. Gardez votre mot de passe secret et indiquez
-            des renseignements exacts.
+            Vous pouvez commander avec ou sans compte. Indiquez des renseignements exacts et, si
+            vous avez un compte, gardez votre mot de passe secret.
           </p>,
         ],
         [

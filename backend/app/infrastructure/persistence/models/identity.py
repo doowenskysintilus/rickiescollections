@@ -61,6 +61,7 @@ class User(IdMixin, TimestampMixin, SoftDeleteMixin, Base):
     __tablename__ = "users"
 
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    # Empty: bought without an account. A password chosen by the e-mailed link makes it one.
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Incremented to invalidate every token issued before (password change).

@@ -107,6 +107,8 @@ class Settings(BaseSettings):
     r2_access_key_id: str = ""
     r2_secret_access_key: SecretStr = SecretStr("")
     r2_public_url: str = ""
+    # Private bucket of the daily database copies (same account and key). Empty: none is made.
+    r2_backup_bucket: str = ""
 
     # Customer e-mails (parcel shipped, delivered) through any SMTP service: Brevo, SendGrid,
     # Resend, Mailgun... Without SMTP_HOST nothing is sent and the e-mails wait in the database.
@@ -171,6 +173,15 @@ class Settings(BaseSettings):
                 raise ValueError(f"MEDIA_STORAGE=r2 needs {', '.join(missing)}")
             if not self.r2_public_url.startswith("https://"):
                 raise ValueError("R2_PUBLIC_URL must start with https://")
+        if self.r2_backup_bucket:
+            if self.r2_backup_bucket == self.r2_bucket:
+                raise ValueError("R2_BACKUP_BUCKET must not be the public bucket of the photos")
+            if not (
+                self.r2_account_id
+                and self.r2_access_key_id
+                and self.r2_secret_access_key.get_secret_value()
+            ):
+                raise ValueError("R2_BACKUP_BUCKET needs the R2 account and keys")
         if self.cron_token.get_secret_value() and len(self.cron_token.get_secret_value()) < 32:
             raise ValueError("CRON_TOKEN must contain at least 32 characters")
         if self.smtp_host and "@" not in self.mail_from:

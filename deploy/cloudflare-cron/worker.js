@@ -4,7 +4,9 @@ const JOBS = {
   "*/5 * * * *": ["dispatch-paid-orders", "release-abandoned"],
   "*/30 * * * *": ["sync-tracking"],
   "0 * * * *": ["revalidate-publications", "index-photos"],
-  "0 6 * * *": ["sync-catalogs", "refresh-rates", "purge-tokens", "review-sellers"],
+  "0 6 * * *": ["sync-catalogs", "refresh-rates", "purge-tokens", "review-sellers", "back-up-database"],
+  // After the nightly checks: the administrators' list of what waits for them.
+  "0 11 * * *": ["remind-admins"],
 };
 
 async function run(env, job) {

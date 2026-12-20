@@ -15,6 +15,7 @@ from werkzeug.exceptions import Unauthorized
 
 from app.api.v1.schemas.auth import (
     ForgotPasswordRequest,
+    GuestRequest,
     LoginRequest,
     MfaCodeRequest,
     MfaDisableRequest,
@@ -66,6 +67,21 @@ def register() -> ResponseReturnValue:
     return _tokens(identity), 201
 
 
+@auth_blueprint.post("/guest")
+@jwt_required(optional=True)
+@limiter.limit("5 per minute", key_func=_account_key)
+@limiter.limit("20 per hour")
+def guest() -> ResponseReturnValue:
+    """A session to buy without an account."""
+
+    current = get_jwt_identity()
+    return _tokens(
+        container().auth_service.open_guest(
+            body(GuestRequest).email, int(current) if current else None
+        )
+    ), 201
+
+
 @auth_blueprint.post("/login")
 @limiter.limit("10 per minute", key_func=_account_key)
 @limiter.limit("30 per minute")  # per visitor: one address trying many accounts
@@ -111,6 +127,7 @@ def me() -> ResponseReturnValue:
         "permissions": sorted(identity.permissions),
         "email_verified": identity.email_verified,
         "mfa_enabled": identity.mfa_enabled,
+        "guest": identity.guest,
         # Staff account without a code in this session: the back office asks to turn it on.
         "mfa_missing": identity.mfa_required and not get_jwt().get("mfa"),
     }

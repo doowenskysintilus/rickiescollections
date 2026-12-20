@@ -15,6 +15,24 @@ export interface Reward {
   delivered: boolean;
 }
 
+/** What a seller earned, received and is still owed, in one currency. */
+export interface Earnings {
+  currency: string;
+  orders: number;
+  commission: string;
+  gifts: string;
+  paid: string;
+  left: string;
+}
+
+export interface Payout {
+  id: number;
+  amount: string;
+  currency: string;
+  paid_on: string;
+  reference: string;
+}
+
 export interface SellerRules {
   classes: {
     class_name: string;

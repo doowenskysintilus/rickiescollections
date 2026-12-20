@@ -22,6 +22,7 @@ from app.application.services.link_import_service import LinkImportService
 from app.application.services.media_service import MediaService
 from app.application.services.notification_service import NotificationService
 from app.application.services.order_service import OrderService
+from app.application.services.payout_service import PayoutService
 from app.application.services.photo_search_service import PhotoSearchService
 from app.application.services.pricing_service import FeeSchedule, PricingService
 from app.application.services.quality_service import QualityService
@@ -42,6 +43,7 @@ from app.application.services.supplier_profile_service import SupplierProfileSer
 from app.application.services.supplier_service import SupplierService
 from app.application.services.supplier_sync_service import SupplierSyncService
 from app.application.services.syncee_webhook_service import SynceeWebhookService
+from app.application.services.todo_service import TodoService
 from app.application.services.user_admin_service import UserAdminService
 from app.application.services.visit_service import VisitService
 from app.core.config.settings import Settings
@@ -50,10 +52,17 @@ from app.domain.value_objects.statuses import QualityDocumentKind
 from app.infrastructure.health.probes import DatabaseReadinessProbe, RedisReadinessProbe
 from app.infrastructure.mail.smtp import smtp_sender
 from app.infrastructure.payments.stripe_gateway import StripeGateway
+from app.infrastructure.persistence.columns import utcnow
 from app.infrastructure.rates.bank_of_canada import read_rates
 from app.infrastructure.repositories.sqlalchemy_repositories import unit_of_work_factory
 from app.infrastructure.security.credential_cipher import CredentialCipher
-from app.infrastructure.storage.media_store import LocalMediaStore, MediaStore, R2MediaStore
+from app.infrastructure.storage.backup import R2Backups, dump
+from app.infrastructure.storage.media_store import (
+    LocalMediaStore,
+    MediaStore,
+    R2MediaStore,
+    r2_client,
+)
 from app.infrastructure.suppliers.registry import AdapterRegistry
 from app.infrastructure.vision.encoder import ImageEncoder
 from app.infrastructure.web.product_page import read_product_page
@@ -79,6 +88,8 @@ class Container:
     seller_service: SellerService
     class_service: ClassService
     reward_service: RewardService
+    payout_service: PayoutService
+    todo_service: TodoService
     supplier_sync_service: SupplierSyncService
     syncee_webhook_service: SynceeWebhookService
     quality_service: QualityService
@@ -97,6 +108,17 @@ class Container:
     rate_service: RateService
     notification_service: NotificationService
     store_settings_service: StoreSettingsService
+    cipher: CredentialCipher
+    backups: R2Backups | None
+
+    def back_up(self) -> int:
+        """Returns the size of today's copy, 0 when no private bucket is configured."""
+
+        if self.backups is None:
+            return 0
+        content = dump(self.database.engine, self.cipher)
+        self.backups.keep(content, utcnow().date())
+        return len(content)
 
 
 def build_media_store(settings: Settings) -> MediaStore:
@@ -168,6 +190,15 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
     sync_service = SupplierSyncService(uow, access, fees)
     fulfillment_service = FulfillmentService(uow, access)
     notifications = NotificationService(uow, smtp_sender(settings), settings.site_url)
+    order_service = OrderService(uow, checkout_service.gateway)
+    class_service, reward_service = ClassService(uow, fees), RewardService(uow)
+    backups = None
+    if settings.r2_backup_bucket:
+        secret = settings.r2_secret_access_key.get_secret_value()
+        backups = R2Backups(
+            r2_client(settings.r2_account_id, settings.r2_access_key_id, secret),
+            settings.r2_backup_bucket,
+        )
     return Container(
         database=database,
         health_service=HealthService(probes=probes),
@@ -179,8 +210,10 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         checkout_service=checkout_service,
         account_service=AccountService(uow),
         seller_service=SellerService(uow),
-        class_service=ClassService(uow, fees),
-        reward_service=RewardService(uow),
+        class_service=class_service,
+        reward_service=reward_service,
+        payout_service=PayoutService(uow),
+        todo_service=TodoService(uow, order_service, class_service, reward_service),
         catalog_service=CatalogService(uow),
         brand_service=BrandService(uow),
         supplier_service=SupplierService(uow, access),
@@ -198,7 +231,7 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         ),
         cosmetic_service=CosmeticService(uow),
         fulfillment_service=fulfillment_service,
-        order_service=OrderService(uow, checkout_service.gateway),
+        order_service=order_service,
         adapters=adapters,
         media_service=MediaService(uow, media_store, encoder),
         photo_search_service=PhotoSearchService(uow, media_store, encoder),
@@ -217,4 +250,6 @@ def build_container(settings: Settings, database: Database | None = None) -> Con
         ),
         store_settings_service=store,
         notification_service=notifications,
+        cipher=cipher,
+        backups=backups,
     )

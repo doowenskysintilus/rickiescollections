@@ -453,3 +453,69 @@ def test_the_rules_change_from_the_next_quarter(race):
         from app.application.services.seller_program import class_of
 
         assert class_of(uow, race.sellers["ana"], later).name == "Bronze"
+
+
+def test_payouts_lower_what_a_seller_is_owed(race):
+    karim(race)
+    race.sell("bea", 1, "100")
+    with race.database.session() as session:
+        for order in session.query(Order).filter_by(seller_id=race.sellers["karim"]):
+            order.commission_amount = D("2.00")
+    reward_id = race.award("karim").json["id"]
+    race.call("POST", f"/account/seller/rewards/{reward_id}", {"variant_ids": []}, name="karim")
+
+    (row,) = [
+        r for r in race.call("GET", "/admin/payouts").json["items"] if r["email"][:5] == "karim"
+    ]
+    (owed,) = row["earnings"]
+    assert (owed["commission"], owed["gifts"], owed["left"]) == ("110.00", "56.70", "166.70")
+
+    path = f"/admin/sellers/{race.sellers['karim']}/payouts"
+    today = utcnow().date().isoformat()
+    body = {"amount": "150.00", "currency": "CAD", "paid_on": today, "reference": "Virement 12"}
+    assert race.call("POST", path, body, name="karim").status_code == 403
+    assert race.call("POST", path, body | {"amount": "0"}).status_code == 422
+    assert race.call("POST", path, body | {"paid_on": "2999-01-01"}).status_code == 422
+    assert race.call("POST", path, body | {"currency": "USD"}).json["code"] == "payout_too_large"
+    made = race.call("POST", path, body)
+    assert made.status_code == 201
+    assert race.call("POST", path, body).json["code"] == "payout_too_large"  # sent twice
+
+    mine = race.mine("karim")
+    assert (mine["earnings"][0]["paid"], mine["earnings"][0]["left"]) == ("150.00", "16.70")
+    assert mine["payouts"][0]["reference"] == "Virement 12"
+    assert race.mine("bea")["payouts"] == []
+    # Its money left with the payment.
+    assert race.call("DELETE", f"/admin/rewards/{reward_id}").json["code"] == "reward_paid"
+
+    assert race.call("DELETE", f"/admin/payouts/{made.json['id']}").status_code == 204
+    assert race.mine("karim")["earnings"][0]["left"] == "166.70"
+    assert race.call("DELETE", f"/admin/rewards/{reward_id}").status_code == 204
+
+
+def test_gifts_are_a_cost_in_the_statistics(race):
+    karim(race)
+    url = f"/admin/stats?start={utcnow().date()}"
+    before = race.call("GET", url).json["summary"]
+    assert race.award("karim").status_code == 201
+    after = race.call("GET", url).json["summary"]
+    assert (before["gifts"], after["gifts"]) == ("0.00", "56.70")
+    assert D(before["margin_after_costs"]) - D(after["margin_after_costs"]) == D("56.70")
+
+
+def test_administrators_are_told_each_morning_what_waits(race):
+    service, mails = race.services.todo_service, []
+    assert service.remind() == 0  # nothing waits
+    race.services.notification_service._send = lambda *mail: mails.append(mail)
+    for order_id in race.sell("ana", 20, "100", on=THIS)[:5]:
+        race.refund(order_id, "10")
+    with race.database.session() as session:
+        session.query(Order).first().status = OrderStatus.REQUIRES_ATTENTION
+    today = utcnow().date()
+    assert service.remind(today) == 1
+    assert service.remind(today) == 0  # once a day
+    race.services.notification_service.send_pending()
+    ((to, subject, text),) = [m for m in mails if m[1].startswith("À traiter")]
+    assert to == "admin@example.com" and "2 points" in subject
+    assert "1 commande payée à vérifier" in text and "/admin/vendeurs" in text
+    assert service.remind(today + timedelta(1)) == 1

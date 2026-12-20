@@ -147,6 +147,17 @@ class SqlUserRepository:
     def roles(self) -> list[Role]:
         return list(self._session.scalars(select(Role).order_by(Role.name)))
 
+    def with_role(self, name: str) -> list[User]:
+        return list(
+            self._session.scalars(
+                select(User).where(
+                    User.roles.any(Role.name == name),
+                    User.is_active.is_(True),
+                    User.deleted_at.is_(None),
+                )
+            )
+        )
+
     def search(self, term: str | None, page: int, size: int) -> tuple[list[User], int]:
         query = select(User).where(User.deleted_at.is_(None))
         if term:

@@ -1007,7 +1007,31 @@ export const EN = {
 
   // Messages (lib/messages.ts): those a shopper can meet
   "Courriel ou mot de passe incorrect.": "Incorrect email or password.",
-  "Ce courriel est déjà utilisé.": "This email is already in use.",
+  "Ce courriel est déjà utilisé. Si vous avez commandé sans compte, choisissez un mot de passe avec « Mot de passe oublié ».":
+    "This email is already in use. If you ordered without an account, choose a password with “Forgot password?”.",
+  "Cette adresse a déjà servi ici. Connectez-vous ; si vous n’avez pas encore de mot de passe, choisissez-en un avec « Mot de passe oublié ».":
+    "This address was already used here. Sign in; if you do not have a password yet, choose one with “Forgot password?”.",
+  "Vérifiez votre courriel : il doit ressembler à nom@exemple.com.":
+    "Check your email: it should look like name@example.com.",
+  "Commander sans compte": "Check out without an account",
+  "Votre courriel suffit. Il sert à vous envoyer la confirmation et le suivi du colis.":
+    "Your email is enough. We use it to send your confirmation and parcel tracking.",
+  "Continuer": "Continue",
+  "J’ai déjà un compte": "I already have an account",
+  "La confirmation sera envoyée à": "We will send your confirmation to",
+  "Modifier le courriel": "Change email",
+  "Nous la préparons. Une confirmation part à {0}.":
+    "We are preparing it. A confirmation is on its way to {0}.",
+  "Gardez l’accès à votre commande": "Keep access to your order",
+  "Choisissez un mot de passe pour suivre vos colis et demander un retour. Nous envoyons un lien à {0}.":
+    "Choose a password to track your parcels and request a return. We will send a link to {0}.",
+  "Cadeaux en argent : {0}": "Cash gifts: {0}",
+  "Déjà versé : {0}": "Already paid: {0}",
+  "Versé en trop : {0}, retiré de vos prochains gains":
+    "Overpaid: {0}, taken off your next earnings",
+  "Reste à recevoir : {0}": "Still to receive: {0}",
+  "Versements reçus ({0})": "Payments received ({0})",
+  "Ajouté à vos gains": "Added to your earnings",
   "Vérifiez les champs (mot de passe : 12 caractères minimum).":
     "Check the fields (password: 12 characters minimum).",
   "Période invalide : la date de début doit précéder la date de fin, sur trois ans au plus.":

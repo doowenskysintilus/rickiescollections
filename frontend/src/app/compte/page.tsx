@@ -1,5 +1,6 @@
 import Link from "@/components/ui/link";
 
+import { ChoosePassword } from "@/components/account/choose-password";
 import { CodeField } from "@/components/account/code-field";
 import { PageHeader } from "@/components/layout/page-header";
 import { Field, Notice } from "@/components/ui/form";
@@ -35,7 +36,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         </form>
       </PageHeader>
       <Notice code={m} />
-      {!me.email_verified && (
+      {me.guest && (
+        <div className="mb-5">
+          <ChoosePassword email={me.email} />
+        </div>
+      )}
+      {!me.email_verified && !me.guest && (
         <form
           action={resendVerification}
           className="card mb-5 flex flex-wrap items-center justify-between gap-3 p-6"
@@ -74,13 +80,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           <span className="titre-section">{t("Espace vendeur")}</span>
           <span className="lien">{t("Gagnez sur chaque vente avec votre lien")}</span>
         </Link>
-        <Link
-          href="/compte/securite"
-          className="card flex flex-wrap items-center justify-between gap-3 p-6"
-        >
-          <span className="titre-section">{t("Connexion en deux étapes")}</span>
-          <span className="lien">{me.mfa_enabled ? t("Activée") : t("Protéger mon compte")}</span>
-        </Link>
+        {!me.guest && (
+          <Link
+            href="/compte/securite"
+            className="card flex flex-wrap items-center justify-between gap-3 p-6"
+          >
+            <span className="titre-section">{t("Connexion en deux étapes")}</span>
+            <span className="lien">{me.mfa_enabled ? t("Activée") : t("Protéger mon compte")}</span>
+          </Link>
+        )}
         {profile.ok ? (
           <form action={updateProfile} className="card p-6 sm:p-8">
             <h2 className="titre-section">{t("Profil")}</h2>
@@ -131,6 +139,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           <Notice code={profile.code} />
         )}
 
+        {!me.guest && (
         <form action={changePassword} className="card p-6 sm:p-8">
           <h2 className="titre-section">{t("Mot de passe")}</h2>
           <p className="mt-1 text-sm text-muted">
@@ -154,9 +163,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           </div>
           <SubmitButton className="btn btn-secondary mt-6">{t("Changer le mot de passe")}</SubmitButton>
         </form>
+        )}
 
         {/* A team account cannot delete itself: an administrator removes its access first. */}
-        {me.permissions.length === 0 && (
+        {me.permissions.length === 0 && !me.guest && (
           <details className="card p-6 sm:p-8">
             <summary className="titre-section cursor-pointer">{t("Supprimer mon compte")}</summary>
             <ul className="mt-4 max-w-prose list-disc space-y-2 pl-5 text-sm text-muted">

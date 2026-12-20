@@ -5,6 +5,8 @@ export interface Me {
   permissions: string[];
   email_verified: boolean;
   mfa_enabled: boolean;
+  /** Bought without an account: no password yet. */
+  guest: boolean;
   /** Staff account that must turn on two-step sign-in before using the back office. */
   mfa_missing: boolean;
 }

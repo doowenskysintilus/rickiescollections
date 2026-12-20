@@ -2,6 +2,7 @@ import Link from "@/components/ui/link";
 import { cookies } from "next/headers";
 
 import { AddressFields } from "@/components/account/address-fields";
+import { GuestCheckout } from "@/components/account/guest-checkout";
 import { PageHeader } from "@/components/layout/page-header";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -10,7 +11,7 @@ import { getT, go, titled } from "@/lib/i18n/server";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { REFERRAL } from "@/lib/seller";
 import { api } from "@/services/api";
-import { getCart, requireUser } from "@/services/session";
+import { getCart, getMe } from "@/services/session";
 import type { Profile, SavedAddress } from "@/types/shop";
 
 export const generateMetadata = titled("Passer la commande");
@@ -37,9 +38,20 @@ async function referrerName(): Promise<string | null> {
 
 export default async function CheckoutPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
-  await requireUser();
+  const me = await getMe();
   const params = await readParams(searchParams);
   const currency = toCurrency(params.currency);
+  if (!me || (me.guest && params.courriel === "modifier")) {
+    const waiting = await getCart(currency);
+    if (!waiting || waiting.items.length + waiting.bundles.length === 0) return go("/panier");
+    return (
+      <div className="mx-auto max-w-4xl">
+        <PageHeader title={t("Passer la commande")} />
+        <Notice code={params.m} />
+        <GuestCheckout currency={currency} email={me?.email} />
+      </div>
+    );
+  }
   const [cart, config, profile, book] = await Promise.all([
     getCart(currency),
     api<Config>("/checkout/config"),
@@ -74,6 +86,14 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <form action={startCheckout} className="card p-5 sm:p-6">
+          {me.guest && (
+            <p className="mb-5 break-words rounded-control bg-canvas px-4 py-3 text-sm">
+              {t("La confirmation sera envoyée à")}{" "}<strong>{me.email}</strong>.{" "}
+              <Link href={`/commande?currency=${currency}&courriel=modifier`} className="lien">
+                {t("Modifier le courriel")}
+              </Link>
+            </p>
+          )}
           <h2 className="titre-section">{t("Adresse de livraison")}</h2>
           <input type="hidden" name="currency" value={currency} />
           <input type="hidden" name="request_key" value={crypto.randomUUID()} />
@@ -114,16 +134,18 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
           <div key={saved?.id ?? "nouvelle"}>
             <input type="hidden" name="adresse" value={saved?.id ?? "nouvelle"} />
             <AddressFields address={saved ?? { name }} />
-            <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-semibold">
-              <input
-                type="checkbox"
-                name="save_address"
-                value="true"
-                defaultChecked={Boolean(saved)}
-                className="size-5 shrink-0"
-              />
-              {t("Enregistrer cette adresse pour mes prochaines commandes")}
-            </label>
+            {!me.guest && (
+              <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  name="save_address"
+                  value="true"
+                  defaultChecked={Boolean(saved)}
+                  className="size-5 shrink-0"
+                />
+                {t("Enregistrer cette adresse pour mes prochaines commandes")}
+              </label>
+            )}
           </div>
           <SubmitButton className="btn btn-primary mt-6 w-full" disabled={!ready}>
             {t("Payer {0}", t.money(total, currency))}

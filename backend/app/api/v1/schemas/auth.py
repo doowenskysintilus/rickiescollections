@@ -29,6 +29,12 @@ Token = Annotated[str, Field(min_length=20, max_length=100)]
 Code = Annotated[str, Field(min_length=6, max_length=10)]
 
 
+class GuestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    email: Email
+
+
 class ForgotPasswordRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

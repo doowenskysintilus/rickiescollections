@@ -1,5 +1,6 @@
 import Link from "@/components/ui/link";
 
+import { ChoosePassword } from "@/components/account/choose-password";
 import { PageHeader } from "@/components/layout/page-header";
 import { getT, go, titled } from "@/lib/i18n/server";
 import { api } from "@/services/api";
@@ -11,7 +12,7 @@ export const generateMetadata = titled("Votre paiement");
 /** Shows where the order stands; /commande/retour has already checked with Stripe. */
 export default async function PaymentResultPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
-  await requireUser();
+  const me = await requireUser();
   const { order } = await readParams(searchParams);
   if (!order) return go("/compte/commandes");
   const number = encodeURIComponent(order);
@@ -30,7 +31,10 @@ export default async function PaymentResultPage({ searchParams }: { searchParams
               t("Paiement reçu, vérification en cours"),
               t("Nous contrôlons votre commande avant de la préparer."),
             ]
-          : [t("Merci, votre commande est payée"), t("Nous la préparons.")];
+          : [
+              t("Merci, votre commande est payée"),
+              t("Nous la préparons. Une confirmation part à {0}.", me.email),
+            ];
 
   return (
     <>
@@ -52,6 +56,11 @@ export default async function PaymentResultPage({ searchParams }: { searchParams
         </Link>
       </div>
       </div>
+      {me.guest && status !== "CANCELLED" && (
+        <div className="mx-auto mt-5 max-w-xl">
+          <ChoosePassword email={me.email} />
+        </div>
+      )}
     </>
   );
 }

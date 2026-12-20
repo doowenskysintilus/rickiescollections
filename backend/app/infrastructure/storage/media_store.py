@@ -44,6 +44,18 @@ class LocalMediaStore:
         return None
 
 
+def r2_client(account_id: str, access_key_id: str, secret_access_key: str) -> Any:
+    import boto3  # noqa: PLC0415  (only needed when R2 is configured)
+
+    return boto3.client(
+        "s3",
+        endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
+        aws_access_key_id=access_key_id,
+        aws_secret_access_key=secret_access_key,
+        region_name="auto",
+    )
+
+
 class R2MediaStore:
     """Cloudflare R2 through its S3-compatible API. Files are read from `public_url`."""
 
@@ -56,16 +68,7 @@ class R2MediaStore:
     def connect(
         cls, account_id: str, bucket: str, access_key_id: str, secret_access_key: str, base_url: str
     ) -> "R2MediaStore":
-        import boto3  # noqa: PLC0415  (only needed when R2 is configured)
-
-        client = boto3.client(
-            "s3",
-            endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
-            aws_access_key_id=access_key_id,
-            aws_secret_access_key=secret_access_key,
-            region_name="auto",
-        )
-        return cls(client, bucket, base_url)
+        return cls(r2_client(account_id, access_key_id, secret_access_key), bucket, base_url)
 
     def save(self, name: str, content: bytes) -> None:
         self._client.put_object(

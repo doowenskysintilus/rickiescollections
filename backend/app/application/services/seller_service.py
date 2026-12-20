@@ -1,13 +1,10 @@
 """Seller sign-up, personal links and earnings."""
 
-from decimal import Decimal
-
 from app.application.dto.commerce import SellerRegistration, SellerUpdate
-from app.application.interfaces.unit_of_work import UnitOfWork, UnitOfWorkFactory
+from app.application.interfaces.unit_of_work import UnitOfWorkFactory
 from app.application.services import audit
 from app.core.exceptions.errors import ApplicationError, NotFoundError
 from app.domain.value_objects.statuses import OrderStatus
-from app.infrastructure.persistence.models.commerce import Order
 from app.infrastructure.persistence.models.sellers import Seller
 
 EARNED = (
@@ -52,7 +49,6 @@ class SellerService:
             seller = uow.sellers.by_user(user_id)
             return {
                 "seller": self._view(seller) if seller else None,
-                "earnings": self._earnings(uow, seller) if seller else [],
             }
 
     def public(self, slug: str) -> dict[str, object]:
@@ -73,20 +69,6 @@ class SellerService:
             audit.record(
                 uow, actor_id, "seller.updated", "seller", seller_id, is_active=data.is_active
             )
-
-    @staticmethod
-    def _earnings(uow: UnitOfWork, seller: Seller) -> list[dict[str, object]]:
-        """Paid sales only, one total per currency."""
-
-        totals: dict[str, tuple[int, Decimal]] = {}
-        for order in uow.find(Order, seller_id=seller.id):
-            if order.status in EARNED:
-                count, amount = totals.get(order.currency, (0, Decimal("0.00")))
-                totals[order.currency] = (count + 1, amount + (order.commission_amount or 0))
-        return [
-            {"currency": currency, "orders": count, "commission": f"{amount:.2f}"}
-            for currency, (count, amount) in sorted(totals.items())
-        ]
 
     @staticmethod
     def _view(seller: Seller) -> dict[str, object]:

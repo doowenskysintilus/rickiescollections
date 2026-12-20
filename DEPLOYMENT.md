@@ -1,14 +1,15 @@
 # Deployment
 
-**Not ready for production.** Nginx, HTTPS, backups, monitoring and CI/CD belong to Phase 8.
+Hosted setup (Render, Vercel, TiDB, Cloudflare), backups, restore and monitoring:
+[docs/DEPLOIEMENT-RENDER.md](docs/DEPLOIEMENT-RENDER.md). Never tried on the real services yet.
 
-Available now: `backend/Dockerfile` has a `production` target (Gunicorn, non-root), and
+For your own server: `backend/Dockerfile` has a `production` target (Gunicorn, non-root), and
 `docker-compose.yml` is for local development only.
 
 Production settings enforced at startup: `APP_DEBUG=false`, `COOKIE_SECURE=true`, HTTPS-only
 `CORS_ORIGINS`, `PROXY_FIX_ENABLED=true`.
 
-Release order: back up the database, run `alembic upgrade head`, run `flask seed-rbac`, start
+Release order: back up the database (`flask backup FILE`), run `alembic upgrade head`, run `flask seed-rbac`, start
 API, worker and a **single** Celery beat instance.
 
 ## Seller links
@@ -19,6 +20,13 @@ certificate, and keep the original `Host` header through the reverse proxy.
 
 On an existing installation run `alembic upgrade head`, then `flask seed-rbac` so that
 administrators get the `sellers.manage` permission.
+
+### Versements, achat sans compte, sauvegardes (0.41.0)
+
+Sauvegardez la base, lancez `alembic upgrade head` (0026), publiez l'API et le site ensemble et
+redéployez le minuteur Cloudflare (tâches `remind-admins` et `back-up-database`). Au premier passage
+dans *Administration › Versements*, notez ce que vous avez déjà versé aux vendeurs : sinon le solde
+compte toutes leurs commissions depuis le début.
 
 ### Classes des vendeurs (0.40.0)
 

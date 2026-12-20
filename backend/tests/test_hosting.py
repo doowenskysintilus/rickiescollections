@@ -1,11 +1,18 @@
-"""Hosting pieces: R2 media storage, TLS database arguments, scheduled jobs over HTTPS."""
+"""Hosting pieces: R2 media storage, backups, TLS database arguments, scheduled jobs over HTTPS."""
+
+from datetime import date, timedelta
 
 import pytest
+from cryptography.fernet import Fernet
 from pydantic import ValidationError
+from sqlalchemy import select
 
 from app.core.config.settings import Settings
 from app.core.container import build_media_store
 from app.core.database.database import mysql_connect_args
+from app.infrastructure.persistence.base import Base
+from app.infrastructure.security.credential_cipher import CredentialCipher
+from app.infrastructure.storage.backup import R2Backups, dump, restore
 from app.infrastructure.storage.media_store import LocalMediaStore, R2MediaStore
 
 TOKEN = "t" * 40
@@ -21,6 +28,9 @@ class FakeS3:
 
     def delete_object(self, **kwargs) -> None:
         self.objects.pop(kwargs["Key"], None)
+
+    def list_objects_v2(self, **kwargs) -> dict:
+        return {"Contents": [{"Key": key} for key in self.objects]}
 
 
 def test_tls_arguments_only_when_a_ca_is_given():
@@ -74,3 +84,53 @@ def test_jobs_need_the_right_token(app, client):
     assert ok.json["job"] == "release-abandoned"
     unknown = client.post("/api/v1/internal/jobs/nope", headers={"X-Cron-Token": TOKEN})
     assert unknown.status_code == 404
+
+
+def everything(engine) -> dict[str, list]:
+    with engine.connect() as connection:
+        return {
+            table.name: [tuple(row) for row in connection.execute(select(table))]
+            for table in Base.metadata.sorted_tables
+        }
+
+
+def test_a_backup_is_encrypted_and_puts_everything_back(app, settings, shop):
+    product = shop.product(shop.brand())
+    shop.offer(product, shop.supplier())
+    services = app.extensions["container"]
+    engine, before = services.database.engine, everything(services.database.engine)
+    assert len(before["products"]) == 1
+    copy = dump(engine, services.cipher)
+    assert b"admin@example.com" not in copy
+
+    with pytest.raises(ValueError, match="not empty"):
+        restore(engine, services.cipher, copy)
+    assert everything(engine) == before
+    key = {"credential_encryption_key": Fernet.generate_key().decode()}
+    other = CredentialCipher(Settings(**settings.model_dump() | key))
+    with pytest.raises(ValueError, match="another key"):
+        restore(engine, other, copy)
+
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    assert restore(engine, services.cipher, copy) == sum(map(len, before.values()))
+    assert everything(engine) == before
+
+
+def test_a_month_of_backups_is_kept_in_a_private_bucket(app, settings):
+    s3, today = FakeS3(), date(2026, 12, 20)
+    backups = R2Backups(s3, "private")
+    for days in (31, 30, 1, 0):
+        backups.keep(b"copy", today - timedelta(days))
+    assert sorted(s3.objects) == [
+        f"database/{day}.bak" for day in ("2026-11-20", "2026-12-19", "2026-12-20")
+    ]
+    with pytest.raises(ValidationError, match="public bucket"):
+        Settings(**settings.model_dump() | {"r2_bucket": "a", "r2_backup_bucket": "a"})
+    with pytest.raises(ValidationError, match="R2 account"):
+        Settings(**settings.model_dump() | {"r2_backup_bucket": "b"})
+
+    services = app.extensions["container"]
+    assert services.back_up() == 0  # none configured
+    services.backups = R2Backups(s3, "private")
+    assert services.back_up() > 0

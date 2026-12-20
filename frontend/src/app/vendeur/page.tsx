@@ -14,13 +14,14 @@ import { readParams, type SearchParams } from "@/lib/params";
 import { STORE_DOMAIN, sellerLink } from "@/lib/seller";
 import { api } from "@/services/api";
 import { getMe } from "@/services/session";
-import { type CurrentRules, type Reward, type Standing, quarterOf } from "@/types/rewards";
+import { type Earnings, type Payout, type CurrentRules, type Reward, type Standing, quarterOf } from "@/types/rewards";
 
 export const generateMetadata = titled("Devenir vendeur");
 
 interface SellerProfile {
   seller: { slug: string; display_name: string; is_active: boolean } | null;
-  earnings: { currency: string; orders: number; commission: string }[];
+  earnings: Earnings[];
+  payouts: Payout[];
   standing: Standing | null;
   rewards: Reward[];
 }
@@ -234,12 +235,48 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
                   <dt className="text-sm text-muted">
                     {t("{0} vente{1} en {2}", row.orders, row.orders > 1 ? "s" : "", row.currency)}
                   </dt>
-                  <dd className="text-2xl font-bold tabular-nums">
-                    {row.commission} {row.currency}
+                  <dd>
+                    <span className="block text-2xl font-bold tabular-nums">
+                      {t.money(row.commission, row.currency)}
+                    </span>
+                    <span className="mt-2 block text-sm text-muted">
+                      {Number(row.gifts) > 0 && (
+                        <span className="block">
+                          {t("Cadeaux en argent : {0}", t.money(row.gifts, row.currency))}
+                        </span>
+                      )}
+                      <span className="block">
+                        {t("Déjà versé : {0}", t.money(row.paid, row.currency))}
+                      </span>
+                    </span>
+                    <span className="mt-2 block font-semibold tabular-nums">
+                      {Number(row.left) < 0
+                        ? t(
+                            "Versé en trop : {0}, retiré de vos prochains gains",
+                            t.money(row.left.replace("-", ""), row.currency),
+                          )
+                        : t("Reste à recevoir : {0}", t.money(row.left, row.currency))}
+                    </span>
                   </dd>
                 </div>
               ))}
             </dl>
+          )}
+          {profile.payouts.length > 0 && (
+            <details className="mt-4 text-sm">
+              <summary className="font-semibold">
+                {t("Versements reçus ({0})", profile.payouts.length)}
+              </summary>
+              <ul className="mt-2 space-y-1.5 tabular-nums">
+                {profile.payouts.map((payout) => (
+                  <li key={payout.id} className="break-words">
+                    {t.day(payout.paid_on)}, {t.money(payout.amount, payout.currency)}{" "}
+                    {payout.currency}
+                    {payout.reference && <span className="text-muted">, {payout.reference}</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           <Link href="/vendeur/ventes" className="btn btn-primary mt-5">
             {t("Voir mes ventes et mes gains")}
@@ -281,8 +318,14 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
                       )}
                     </div>
                     {reward.chosen ? (
-                      <span className={`badge ${reward.delivered ? "badge-succes" : "badge-alerte"}`}>
-                        {reward.delivered ? t("Remis") : t("À recevoir")}
+                      <span
+                        className={`badge ${reward.delivered || reward.picks.length === 0 ? "badge-succes" : "badge-alerte"}`}
+                      >
+                        {reward.picks.length === 0
+                          ? t("Ajouté à vos gains")
+                          : reward.delivered
+                            ? t("Remis")
+                            : t("À recevoir")}
                       </span>
                     ) : (
                       <Link href={`/vendeur/cadeau/${reward.id}`} className="btn btn-primary btn-sm">

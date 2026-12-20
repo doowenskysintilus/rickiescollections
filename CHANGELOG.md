@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.41.0
+
+- **Commander sans compte** : un courriel suffit. Le lien « Recevoir le lien », après l'achat ou dans
+  *Mon compte*, permet ensuite de choisir un mot de passe et de garder l'accès à la commande. Une
+  adresse qui a déjà servi demande de se connecter. La connexion depuis la commande y revient, avec
+  le panier.
+- **Confirmation de commande** par courriel, en français ou en anglais : articles, total, adresse.
+- **Versements aux vendeurs** (*Administration › Partenaires › Versements*) : commissions et cadeaux
+  en argent, déjà versé, reste à verser. L'administrateur note chaque virement ; le vendeur voit son
+  solde et ses versements dans son espace. Le site n'envoie pas d'argent.
+- Un cadeau pris en argent s'ajoute tout de suite aux gains du vendeur. Il n'y a plus rien à marquer
+  comme remis, et il ne peut plus être annulé une fois versé.
+- *Statistiques* : le coût des cadeaux aux vendeurs est affiché et retiré du bénéfice.
+- **Courriel du matin aux administrateurs**, seulement s'il y a quelque chose à traiter : commandes à
+  vérifier, envois en échec, retours, remboursements, vendeurs à surveiller, cadeaux à offrir.
+- **Sauvegarde chiffrée de la base** chaque nuit dans un espace R2 privé (`R2_BACKUP_BUCKET`), gardée
+  30 jours. Commandes `flask backup` et `flask restore`.
+- Migration 0026. L'API et le site doivent être publiés ensemble, et le minuteur Cloudflare redéployé.
+
 ## 0.40.1
 
 - *Vendeurs* : « Ce que ses ventes vous laissent » retire aussi les cadeaux offerts dans les 12 derniers

@@ -2,11 +2,12 @@
 
 Multi-brand dropshipping e-commerce for hair products and jewelry (Canada and USA).
 
-**Status: in progress.** Working: accounts and roles, catalog, brand authorization, pricing, carts,
-sales, sellers, jewelry quality review, supplier dashboard, splitting a paid order between
-suppliers, tracking and return requests. **No checkout or payment yet: a customer cannot place an
-order, and no supplier is connected.** See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) and
-[the suppliers](SUPPLIER_INTEGRATIONS.md).
+**Status: ready for a trial deployment, not open to the public.** Working: accounts, purchase with or
+without an account, Stripe Checkout, refunds and returns, orders split between suppliers, tracking,
+e-mails, sellers (classes, gifts, payouts), statistics, French and English. **Never run on the real
+services** (Stripe live, TiDB, R2, Render, Vercel), and no supplier account is connected. What is
+left before opening: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Suppliers:
+[SUPPLIER_INTEGRATIONS.md](SUPPLIER_INTEGRATIONS.md).
 
 ## Preview locally (no Docker)
 

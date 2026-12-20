@@ -94,3 +94,18 @@ class SellerReward(IdMixin, TimestampMixin, Base):
     picks: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
     seller: Mapped[Seller] = relationship()
+
+
+class SellerPayout(IdMixin, Base):
+    """Money sent to a seller outside the site, typed in by an administrator."""
+
+    __tablename__ = "seller_payouts"
+
+    # RESTRICT: accounting keeps what was paid.
+    seller_id: Mapped[int] = fk("sellers.id")
+    amount: Mapped[Decimal] = money()
+    currency: Mapped[str] = mapped_column(String(3))
+    paid_on: Mapped[date] = mapped_column(Date)
+    reference: Mapped[str] = mapped_column(String(100), default="")
+    recorded_by_user_id: Mapped[int | None] = fk("users.id", ondelete="SET NULL", nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -43,6 +43,15 @@ def _sync_tracking(services: Container) -> int:
     return updated
 
 
+def _dispatch_paid(services: Container) -> list[int]:
+    """The customers' e-mails leave even when a supplier makes the orders fail."""
+
+    try:
+        return services.fulfillment_service.dispatch_paid()
+    finally:
+        services.notification_service.send_pending()
+
+
 def _review_sellers(services: Container) -> int:
     services.reward_service.settle_expired()
     return services.class_service.review()
@@ -50,7 +59,7 @@ def _review_sellers(services: Container) -> int:
 
 JOBS: dict[str, Callable[[Container], object]] = {
     "release-abandoned": lambda c: c.checkout_service.sweep(),
-    "dispatch-paid-orders": lambda c: c.fulfillment_service.dispatch_paid(),
+    "dispatch-paid-orders": _dispatch_paid,
     "sync-tracking": _sync_tracking,
     "revalidate-publications": lambda c: c.catalog_service.revalidate_published(),
     "sync-catalogs": _sync_catalogs,
@@ -58,6 +67,8 @@ JOBS: dict[str, Callable[[Container], object]] = {
     "index-photos": lambda c: c.photo_search_service.index_missing(),
     "purge-tokens": lambda c: c.auth_service.purge_expired(),
     "review-sellers": _review_sellers,
+    "remind-admins": lambda c: c.todo_service.remind(),
+    "back-up-database": lambda c: c.back_up(),
 }
 
 

@@ -56,6 +56,7 @@ class Identity:
     mfa_enabled: bool = False
     # A staff account (any permission) while authenticator codes are mandatory for staff.
     mfa_required: bool = False
+    guest: bool = False  # no password yet
 
 
 def _hash(token: str) -> str:
@@ -93,6 +94,7 @@ class AuthService:
             email_verified=user.email_verified_at is not None,
             mfa_enabled=user.totp_enabled_at is not None,
             mfa_required=self._mfa_enforced and bool(permissions),
+            guest=not user.password_hash,
         )
 
     def register_customer(
@@ -111,6 +113,53 @@ class AuthService:
         self._mailer.send_now(mail)
         return identity
 
+    def open_guest(self, email: str, current_id: int | None = None) -> Identity:
+        """To buy without choosing a password. An address is not proof of who types it: once it
+        has a password, an order or anything saved, only the e-mailed link opens it.
+        `current_id`: a guest who mistyped the address corrects it and keeps the cart."""
+
+        email = email.lower()
+        with self._uow() as uow:
+            user = uow.users.by_email(email)
+            current = uow.users.get(current_id) if current_id is not None else None
+            if current and current.is_active and not current.password_hash:
+                if current is user:
+                    return self._identity(user)
+                if user is None and not self._has_bought(uow, current):
+                    current.email = email
+                    return self._identity(current)
+            if user is None:
+                user = User(email=email, password_hash="")
+                user.customer = Customer(first_name="", last_name="")
+                uow.add(user)
+                uow.flush()
+            elif not self._untouched(uow, user):
+                raise _error("guest_known", "This address was already used here.", 409)
+            else:
+                user.auth_version += 1  # whoever typed this address before is out
+            return self._identity(user)
+
+    @staticmethod
+    def _has_bought(uow: UnitOfWork, user: User) -> bool:
+        unpaid = (OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED)
+        orders = uow.find(Order, customer_id=user.customer.id) if user.customer else []
+        return any(order.status not in unpaid for order in orders)
+
+    @staticmethod
+    def _untouched(uow: UnitOfWork, user: User) -> bool:
+        customer = user.customer
+        return (
+            user.is_active
+            and not user.password_hash
+            and user.totp_secret is None
+            and customer is not None
+            and not customer.first_name
+            and not customer.phone
+            and not customer.addresses
+            and not uow.find(Order, customer_id=customer.id)
+            and uow.sellers.by_user(user.id) is None
+        )
+
     def authenticate(self, email: str, password: str, code: str | None = None) -> Identity:
         """With an authenticator enabled, the code is asked for once the password is right."""
 
@@ -125,8 +174,9 @@ class AuthService:
                     429,
                 )
             elif not (
-                check_password_hash(user.password_hash if user else _DUMMY_HASH, password)
+                check_password_hash((user.password_hash if user else "") or _DUMMY_HASH, password)
                 and user
+                and user.password_hash
                 and user.is_active
             ):
                 if user and user.is_active:
