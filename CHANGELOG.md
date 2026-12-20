@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.38.2
+
+- Boutique : les filtres *Texture* et *Longueur* ne s'affichent plus pour les bijoux, le maquillage et
+  les parfums, sous-catégories comprises.
+
 ## 0.38.1
 
 - Recherche et filtres : couleur, taille, notes de parfum et catégories se trouvent en français comme

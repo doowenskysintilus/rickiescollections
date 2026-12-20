@@ -130,6 +130,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     isFashion(params.type) ||
     Boolean(params.gender || params.size || params.material) ||
     root?.slug === "mode";
+  // Texture and length describe hair only.
+  const hair = !["bijoux", "maquillage", "parfums"].includes(root?.slug ?? "");
   const kept = perfume || isFashion(params.type) ? params.type : "";
 
   const labelFor = (key: (typeof FILTERS)[number]) => {
@@ -322,22 +324,26 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                 </>
               ) : (
                 <>
-                  <Select label={t("Texture")} name="texture" value={params.texture}>
-                    <option value="">{t("Toutes les textures")}</option>
-                    {TEXTURES.map((texture) => (
-                      <option key={texture.value} value={texture.value}>
-                        {t(texture.label)}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select label={t("Longueur")} name="length" value={params.length}>
-                    <option value="">{t("Toutes les longueurs")}</option>
-                    {[14, 18, 20, 22, 24, 26].map((length) => (
-                      <option key={length} value={length}>
-                        {t("{0} pouces", length)}
-                      </option>
-                    ))}
-                  </Select>
+                  {hair && (
+                    <>
+                      <Select label={t("Texture")} name="texture" value={params.texture}>
+                        <option value="">{t("Toutes les textures")}</option>
+                        {TEXTURES.map((texture) => (
+                          <option key={texture.value} value={texture.value}>
+                            {t(texture.label)}
+                          </option>
+                        ))}
+                      </Select>
+                      <Select label={t("Longueur")} name="length" value={params.length}>
+                        <option value="">{t("Toutes les longueurs")}</option>
+                        {[14, 18, 20, 22, 24, 26].map((length) => (
+                          <option key={length} value={length}>
+                            {t("{0} pouces", length)}
+                          </option>
+                        ))}
+                      </Select>
+                    </>
+                  )}
                   <div>
                     <label htmlFor="filtre-teinte" className="label">
                       {t("Teinte ou couleur")}
