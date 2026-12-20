@@ -3,6 +3,8 @@ import type { Brand, Category, Product, ProductPage } from "@/types/catalog";
 import type { CollectionPage, PublicCollection } from "@/types/collections";
 
 import { API_URL } from "@/lib/env";
+import { localize } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
 import { visitorHeaders } from "@/lib/visitor";
 // Server-side only: the browser never calls the API directly from these pages.
 
@@ -13,7 +15,7 @@ async function get<T>(path: string): Promise<T | null> {
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`API ${response.status} sur ${path}`);
-  return (await response.json()) as T;
+  return localize(await getLocale(), (await response.json()) as T);
 }
 
 export async function searchProducts(params: Record<string, string>): Promise<ProductPage> {

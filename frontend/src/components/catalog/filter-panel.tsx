@@ -2,10 +2,12 @@
 
 import { useRef, useState } from "react";
 
+import { useT } from "#i18n";
 import { SlidersIcon } from "@/components/ui/icons";
 
 /** Filters stay open beside the results on large screens, and fold away below. */
 export function FilterPanel({ count, children }: { count: number; children: React.ReactNode }) {
+  const t = useT();
   // Stays open while the filters apply themselves: the submit button closes it.
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -26,7 +28,7 @@ export function FilterPanel({ count, children }: { count: number; children: Reac
         onClick={() => setOpen(!open)}
       >
         <SlidersIcon />
-        {open ? "Masquer les filtres" : "Filtrer"}
+        {open ? t("Masquer les filtres") : t("Filtrer")}
         {count > 0 && <span className="badge badge-promo">{count}</span>}
       </button>
       <div

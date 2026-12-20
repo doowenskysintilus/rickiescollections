@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { useT } from "#i18n";
 import {
   NONE,
   exactly,
@@ -10,8 +11,6 @@ import {
   type Choosable,
   type Dimension,
 } from "@/lib/variant-options";
-
-const label = (value: string) => value || "Standard";
 
 type State = "ok" | "sold_out" | "elsewhere";
 
@@ -30,6 +29,8 @@ export function OptionPicker<T extends Choosable>({
   current: T;
   onChange: (next: T) => void;
 }) {
+  const t = useT();
+  const label = (value: string) => (value ? t.variant(value) : t("Standard"));
   const id = useId();
   const answers = optionsOf(current);
   const states = new Set<State>();
@@ -49,8 +50,8 @@ export function OptionPicker<T extends Choosable>({
       {rows.map(({ dim, answer, chips }) => (
         <fieldset key={dim.key}>
           <legend className="text-sm">
-            <span className="font-semibold">{dim.label}</span>
-            <span className="text-muted"> : {label(answer)}</span>
+            <span className="font-semibold">{t.text(dim.label)}</span>
+            <span className="text-muted">{t(" : ")}{label(answer)}</span>
           </legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {chips.map(({ value, state }) => {
@@ -77,9 +78,9 @@ export function OptionPicker<T extends Choosable>({
                     className="sr-only"
                   />
                   {label(value)}
-                  {state === "sold_out" && <span className="sr-only"> (épuisé)</span>}
+                  {state === "sold_out" && <span className="sr-only">{" "}{t("(épuisé)")}</span>}
                   {state === "elsewhere" && (
-                    <span className="sr-only"> (change aussi un autre choix)</span>
+                    <span className="sr-only">{" "}{t("(change aussi un autre choix)")}</span>
                   )}
                 </label>
               );
@@ -90,9 +91,9 @@ export function OptionPicker<T extends Choosable>({
       {(states.has("sold_out") || states.has("elsewhere")) && (
         <p className="text-xs text-muted">
           {[
-            states.has("sold_out") && "Barré : épuisé.",
+            states.has("sold_out") && t("Barré : épuisé."),
             states.has("elsewhere") &&
-              "En pointillés : n’existe pas avec vos autres choix, qui changeront.",
+              t("En pointillés : n’existe pas avec vos autres choix, qui changeront."),
           ]
             .filter(Boolean)
             .join(" ")}

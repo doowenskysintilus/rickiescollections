@@ -4,6 +4,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { useT } from "#i18n";
 import { COLOR_PARAM, sameColor } from "@/lib/variant-options";
 
 type File = { url: string; alt_text: string; color?: string | null };
@@ -27,6 +28,7 @@ export function Gallery({
   images: File[];
   videos: File[];
 }) {
+  const t = useT();
   const color = useSearchParams().get(COLOR_PARAM);
   const files = [
     ...forColor(images, color).map((file) => ({ ...file, video: false })),
@@ -49,7 +51,7 @@ export function Gallery({
           controls
           playsInline
           preload="metadata"
-          aria-label={current.alt_text || `Vidéo : ${title}`}
+          aria-label={current.alt_text || t("Vidéo : {0}", title)}
           className={`${frame} bg-ebene object-contain`}
         />
       ) : (
@@ -71,7 +73,7 @@ export function Gallery({
                 type="button"
                 onClick={() => setIndex(i)}
                 aria-current={i === index}
-                aria-label={`${file.video ? "Vidéo" : "Photo"} ${i + 1} sur ${files.length}`}
+                aria-label={t("{0} {1} sur {2}", file.video ? t("Vidéo") : t("Photo"), i + 1, files.length)}
                 className="relative block w-full overflow-hidden rounded-control border-2 border-transparent transition-transform active:scale-95 aria-[current=true]:border-prune"
               >
                 {file.video ? (

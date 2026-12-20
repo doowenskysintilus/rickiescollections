@@ -62,6 +62,8 @@ export async function createProduct(form: FormData) {
       title,
       slug,
       description: text(form, "description"),
+      title_en: text(form, "title_en") || null,
+      description_en: text(form, "description_en") || null,
       product_type: text(form, "product_type"),
       // Photos read from a product page and kept by the operator.
       images: form.getAll("image_urls").map((url) => ({ url: String(url), alt_text: title })),
@@ -82,7 +84,12 @@ export async function createProduct(form: FormData) {
 export async function editProduct(form: FormData) {
   const result = await api(`/admin/products/${id(form, "product_id")}`, {
     method: "PATCH",
-    body: { title: text(form, "title"), description: text(form, "description") },
+    body: {
+      title: text(form, "title"),
+      description: text(form, "description"),
+      title_en: text(form, "title_en"),
+      description_en: text(form, "description_en"),
+    },
   });
   back(productPage(form), result);
 }

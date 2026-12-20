@@ -210,6 +210,28 @@ export default async function EditProductPage({ params, searchParams }: Props) {
                 className="input"
               />
             </div>
+            <Field
+              label="Nom en anglais (facultatif)"
+              name="title_en"
+              lang="en"
+              maxLength={200}
+              defaultValue={product.title_en ?? ""}
+              hint="Sans lui, le site anglais montre le nom français."
+            />
+            <div>
+              <label htmlFor="champ-description-en" className="label">
+                Description en anglais (facultatif)
+              </label>
+              <textarea
+                id="champ-description-en"
+                name="description_en"
+                lang="en"
+                rows={6}
+                maxLength={20000}
+                defaultValue={product.description_en ?? ""}
+                className="input"
+              />
+            </div>
             <SubmitButton>Enregistrer</SubmitButton>
           </form>
         </section>

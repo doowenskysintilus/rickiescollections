@@ -66,6 +66,56 @@ type Report = {
   series: { period: string; revenue: string }[];
 } & Record<View, Line[]>;
 
+interface Visits {
+  views: number;
+  visitors: number;
+  pages: VisitLine[];
+  referrers: VisitLine[];
+  languages: VisitLine[];
+}
+interface VisitLine {
+  label: string;
+  views: number;
+  visitors: number;
+}
+
+const LANGUAGES: Record<string, string> = { fr: "Français", en: "Anglais" };
+
+/** Where visitors come from and what they look at, over the period of the page. */
+function VisitTable({ title, lines }: { title: string; lines: VisitLine[] }) {
+  return (
+    <div className="card min-w-0 overflow-x-auto">
+      <table className="w-full text-sm">
+        <caption className="px-4 pt-4 text-left font-semibold">{title}</caption>
+        <thead className="border-b border-line text-left text-muted">
+          <tr>
+            <th scope="col" className="px-4 py-2 font-semibold">
+              <span className="sr-only">Nom</span>
+            </th>
+            <th scope="col" className="px-4 py-2 text-right font-semibold">
+              Visiteurs
+            </th>
+            <th scope="col" className="px-4 py-2 text-right font-semibold">
+              Pages vues
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {lines.slice(0, 10).map((line) => (
+            <tr key={line.label}>
+              <th scope="row" className="max-w-56 truncate px-4 py-2 text-left font-semibold">
+                <span title={line.label}>{line.label}</span>
+              </th>
+              <td className="px-4 py-2 text-right tabular-nums">{line.visitors}</td>
+              <td className="px-4 py-2 text-right tabular-nums">{line.views}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 const ROWS = 20;
 const COUNTRIES: Record<string, string> = { CA: "Canada", US: "États-Unis" };
 
@@ -93,6 +143,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
   }
   const report = result.data;
   const { summary, previous } = report;
+  const visits = await api<Visits>(
+    `/admin/stats/visits?start=${report.start}&end=${report.end}`,
+  );
   const money = (value: string) => formatMoney(value, report.currency);
   const href = (changes: Record<string, string>) =>
     `/admin/statistiques?${new URLSearchParams({ ...params, ...changes })}`;
@@ -206,6 +259,51 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
       <div className="mb-8">
         <RevenueChart series={report.series} currency={report.currency} />
       </div>
+
+      {visits.ok && (
+        <section aria-labelledby="visites" className="mb-8">
+          <h2 id="visites" className="titre-section mb-4">
+            Visites du site
+          </h2>
+          {visits.data.visitors === 0 ? (
+            <p className="card p-4 text-sm text-muted">Aucune visite comptée sur cette période.</p>
+          ) : (
+            <>
+              <StatTiles
+                tiles={[
+                  { label: "Visiteurs", value: String(visits.data.visitors), now: 0, before: 0 },
+                  { label: "Pages vues", value: String(visits.data.views), now: 0, before: 0 },
+                  {
+                    label: "Visiteurs qui achètent",
+                    value: `${((summary.orders / visits.data.visitors) * 100).toLocaleString("fr-CA", { maximumFractionDigits: 1 })} %`,
+                    now: 0,
+                    before: 0,
+                    hint: "Commandes payées ÷ visiteurs",
+                  },
+                ]}
+              />
+              <div className="grid items-start gap-4 xl:grid-cols-2">
+                <VisitTable title="Pages les plus vues" lines={visits.data.pages} />
+                {visits.data.referrers.length > 0 && (
+                  <VisitTable title="Sites d’où ils viennent" lines={visits.data.referrers} />
+                )}
+                <VisitTable
+                  title="Langue du site"
+                  lines={visits.data.languages.map((line) => ({
+                    ...line,
+                    label: LANGUAGES[line.label] ?? line.label,
+                  }))}
+                />
+              </div>
+            </>
+          )}
+          <p className="mt-3 text-xs text-muted">
+            Sans témoin ni adresse IP conservée : une personne qui revient un autre jour compte de
+            nouveau. Les robots, l’équipe et les navigateurs qui refusent le suivi ne sont pas
+            comptés.
+          </p>
+        </section>
+      )}
 
       <nav aria-label="Détail par" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
         {(Object.keys(VIEWS) as View[]).map((key) => (

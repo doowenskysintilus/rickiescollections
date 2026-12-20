@@ -1,3 +1,4 @@
+import { useT } from "#i18n";
 import { PageHeader } from "@/components/layout/page-header";
 import { Strand, TEXTURES } from "@/components/catalog/strand";
 
@@ -11,6 +12,7 @@ export function AuthShell({
   intro: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <>
       <PageHeader title={title}>
@@ -19,7 +21,7 @@ export function AuthShell({
       <div className="card mx-auto grid max-w-4xl overflow-hidden md:grid-cols-2">
       <div className="hidden flex-col justify-between bg-ebene p-10 text-white md:flex">
         <p className="font-display text-3xl font-semibold leading-tight">
-          Votre panier vous suit, d’un appareil à l’autre.
+          {t("Votre panier vous suit, d’un appareil à l’autre.")}
         </p>
         <div className="space-y-6 text-or">
           {TEXTURES.map((texture, index) => (

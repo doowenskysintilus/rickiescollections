@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { DeliveryNote } from "@/components/bundles/delivery-note";
@@ -6,13 +5,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requestReturn } from "@/features/admin/supplier-actions";
-import { formatDay, formatMoney } from "@/lib/format";
+import { getT, titled } from "@/lib/i18n/server";
 import { ORDER_STATUS } from "@/lib/order-status";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requireUser } from "@/services/session";
 
-export const metadata: Metadata = { title: "Ma commande" };
+export const generateMetadata = titled("Ma commande");
 
 interface CustomerOrder {
   number: string;
@@ -84,6 +83,7 @@ export default async function OrderPage({
   params: Promise<{ number: string }>;
   searchParams: SearchParams;
 }) {
+  const t = await getT();
   await requireUser();
   const number = decodeURIComponent((await params).number);
   const { m } = await readParams(searchParams);
@@ -95,12 +95,12 @@ export default async function OrderPage({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={`Commande ${order.number}`}>
+      <PageHeader title={t("Commande {0}", order.number)}>
         <p className="text-muted">
-          {ORDER_STATUS[order.status] ?? order.status} ·{" "}
-          {formatMoney(order.total, toCurrency(order.currency))}
+          {t.text(ORDER_STATUS[order.status] ?? order.status)} ·{" "}
+          {t.money(order.total, toCurrency(order.currency))}
           {Number(order.tax_total) > 0 &&
-            ` + taxes ${formatMoney(order.tax_total, toCurrency(order.currency))}`}
+            t(" + taxes {0}", t.money(order.tax_total, toCurrency(order.currency)))}
         </p>
       </PageHeader>
       <Notice code={m} />
@@ -110,7 +110,7 @@ export default async function OrderPage({
           <h2 className="titre-section">
             {bundle.quantity} × {bundle.title}
           </h2>
-          <p className="mt-1 text-muted">{formatMoney(bundle.unit_price, order.currency)} chacun</p>
+          <p className="mt-1 text-muted">{t("{0} chacun", t.money(bundle.unit_price, order.currency))}</p>
           <ul className="mt-2 list-disc pl-5">
             {order.items
               .filter((item) => item.bundle_id === bundle.id)
@@ -121,29 +121,29 @@ export default async function OrderPage({
               ))}
           </ul>
           {bundle.packaging.length > 0 && (
-            <p className="mt-2">Emballage : {bundle.packaging.join(", ")}</p>
+            <p className="mt-2">{t("Emballage : {0}", bundle.packaging.join(", "))}</p>
           )}
           {bundle.gift_message && (
-            <p className="mt-1 break-words">Carte : « {bundle.gift_message} »</p>
+            <p className="mt-1 break-words">{t("Carte : « {0} »", bundle.gift_message)}</p>
           )}
           <DeliveryNote physical={bundle.physical} maxParcels={bundle.parcels} className="mt-3" />
         </section>
       ))}
 
-      <h2 className="titre-section mb-3">Colis</h2>
+      <h2 className="titre-section mb-3">{t("Colis")}</h2>
       {order.shipments.length === 0 && (
-        <p className="card p-5 text-sm text-muted">Aucun colis expédié pour le moment.</p>
+        <p className="card p-5 text-sm text-muted">{t("Aucun colis expédié pour le moment.")}</p>
       )}
       <ul className="space-y-3">
         {order.shipments.map((s) => (
           <li key={s.tracking_number} className="card p-5 text-sm">
             <p className="font-semibold">
-              {PARCEL[s.status] ?? s.status} · {s.carrier}
+              {t.text(PARCEL[s.status] ?? s.status)} · {s.carrier}
             </p>
             <p className="mt-1 break-all">
               {s.tracking_url ? (
                 <a href={s.tracking_url} className="lien" target="_blank" rel="noreferrer">
-                  Suivre le colis {s.tracking_number}
+                  {t("Suivre le colis {0}", s.tracking_number)}
                 </a>
               ) : (
                 s.tracking_number
@@ -153,12 +153,12 @@ export default async function OrderPage({
             {s.events.length > 1 && (
               <ol
                 className="mt-3 space-y-1 border-l-2 border-line pl-4"
-                aria-label="Historique du colis"
+                aria-label={t("Historique du colis")}
               >
                 {s.events.map((e) => (
                   <li key={`${e.status}-${e.at}`}>
-                    <span className="text-muted">{formatDay(e.at)}</span> ·{" "}
-                    {PARCEL[e.status] ?? e.status}
+                    <span className="text-muted">{t.day(e.at)}</span> ·{" "}
+                    {t.text(PARCEL[e.status] ?? e.status)}
                   </li>
                 ))}
               </ol>
@@ -167,7 +167,7 @@ export default async function OrderPage({
         ))}
       </ul>
 
-      <h2 className="titre-section mb-3 mt-8">Articles</h2>
+      <h2 className="titre-section mb-3 mt-8">{t("Articles")}</h2>
       <ul className="space-y-3">
         {order.items.map((item) => (
           <li key={item.id} className="card p-5 text-sm">
@@ -175,90 +175,88 @@ export default async function OrderPage({
               {item.quantity} × {item.title}
             </p>
             <p className="text-muted">
-              {formatMoney(item.unit_price, order.currency)} l’unité
-              {item.bundle_id && " (part du prix de l’ensemble)"}
+              {t("{0} l’unité{1}", t.money(item.unit_price, order.currency), item.bundle_id ? t(" (part du prix de l’ensemble)") : "")}
             </p>
             {item.return_status ? (
               <div className="mt-2 space-y-1">
                 <p className="badge">
-                  {RETURN[item.return_status]}
-                  {item.return?.resolution && ` : ${RESOLUTION[item.return.resolution]}`}
+                  {t.text(RETURN[item.return_status])}
+                  {item.return?.resolution && `${t(" : ")}${t.text(RESOLUTION[item.return.resolution])}`}
                 </p>
                 {item.return?.exchange_for && (
-                  <p>Taille ou couleur demandée en échange : {item.return.exchange_for}</p>
+                  <p>{t("Taille ou couleur demandée en échange : {0}", item.return.exchange_for)}</p>
                 )}
                 {item.return?.label_url && (
                   <p>
                     <a href={item.return.label_url} className="lien" target="_blank" rel="noreferrer">
-                      Étiquette de retour
+                      {t("Étiquette de retour")}
                     </a>
                   </p>
                 )}
                 {item.return?.tracking_number && (
                   <p className="break-all text-muted">
-                    Colis retour : {item.return.carrier} {item.return.tracking_number}
+                    {t("Colis retour : {0} {1}", item.return.carrier, item.return.tracking_number)}
                   </p>
                 )}
                 {item.return?.received_at && (
-                  <p className="text-muted">Reçu le {formatDay(item.return.received_at)}</p>
+                  <p className="text-muted">{t("Reçu le {0}", t.day(item.return.received_at))}</p>
                 )}
               </div>
             ) : (
               <details className="mt-2">
-                <summary className="lien cursor-pointer">Signaler un problème</summary>
+                <summary className="lien cursor-pointer">{t("Signaler un problème")}</summary>
                 <form action={requestReturn} className="mt-3 space-y-3">
                   <input type="hidden" name="number" value={order.number} />
                   <input type="hidden" name="order_item_id" value={item.id} />
                   <label className="block font-semibold">
-                    Motif
+                    {t("Motif")}
                     <select name="reason" className="input mt-1">
-                      <option value="DEFECT">Article défectueux</option>
-                      <option value="DAMAGED">Abîmé au transport</option>
-                      <option value="WRONG_ITEM">Mauvais article</option>
-                      <option value="LOST">Colis jamais reçu</option>
-                      <option value="CHANGE_OF_MIND">J’ai changé d’avis</option>
-                      <option value="WRONG_SIZE">La taille ne me va pas</option>
-                      <option value="WRONG_COLOR">La couleur ne me convient pas</option>
-                      <option value="NOT_AS_DESCRIBED">Ne correspond pas à la description</option>
-                      <option value="WRONG_SHADE">Mauvaise teinte (maquillage)</option>
+                      <option value="DEFECT">{t("Article défectueux")}</option>
+                      <option value="DAMAGED">{t("Abîmé au transport")}</option>
+                      <option value="WRONG_ITEM">{t("Mauvais article")}</option>
+                      <option value="LOST">{t("Colis jamais reçu")}</option>
+                      <option value="CHANGE_OF_MIND">{t("J’ai changé d’avis")}</option>
+                      <option value="WRONG_SIZE">{t("La taille ne me va pas")}</option>
+                      <option value="WRONG_COLOR">{t("La couleur ne me convient pas")}</option>
+                      <option value="NOT_AS_DESCRIBED">{t("Ne correspond pas à la description")}</option>
+                      <option value="WRONG_SHADE">{t("Mauvaise teinte (maquillage)")}</option>
                       <option value="ADVERSE_REACTION">
-                        Réaction cutanée (maquillage, parfum)
+                        {t("Réaction cutanée (maquillage, parfum)")}
                       </option>
-                      <option value="EXPIRED">Produit périmé</option>
-                      <option value="DEFECTIVE_PACKAGING">Emballage défectueux</option>
+                      <option value="EXPIRED">{t("Produit périmé")}</option>
+                      <option value="DEFECTIVE_PACKAGING">{t("Emballage défectueux")}</option>
                     </select>
                   </label>
                   {item.exchange_options.length > 0 && (
                     <label className="block font-semibold">
-                      Échanger contre (taille ou couleur)
+                      {t("Échanger contre (taille ou couleur)")}
                       <select name="exchange_variant_id" className="input mt-1">
-                        <option value="">Pas d’échange</option>
+                        <option value="">{t("Pas d’échange")}</option>
                         {item.exchange_options.map((option) => (
                           <option key={option.id} value={option.id}>
-                            {option.name}
+                            {t.variant(option.name)}
                           </option>
                         ))}
                       </select>
                       <span className="mt-1 block text-xs font-normal text-muted">
-                        L’échange dépend du stock du fournisseur ; à défaut, nous vous
-                        proposerons un remboursement.
+                        {t("L’échange dépend du stock du fournisseur ; à défaut, nous vous proposerons un remboursement.")}
                       </span>
                     </label>
                   )}
                   <label className="block font-semibold">
-                    État de l’emballage (maquillage, parfum)
+                    {t("État de l’emballage (maquillage, parfum)")}
                     <select name="package_state" className="input mt-1">
-                      <option value="">Non concerné</option>
-                      <option value="UNOPENED">Jamais ouvert</option>
-                      <option value="SEAL_BROKEN">Opercule retiré</option>
-                      <option value="OPENED">Ouvert ou utilisé</option>
+                      <option value="">{t("Non concerné")}</option>
+                      <option value="UNOPENED">{t("Jamais ouvert")}</option>
+                      <option value="SEAL_BROKEN">{t("Opercule retiré")}</option>
+                      <option value="OPENED">{t("Ouvert ou utilisé")}</option>
                     </select>
                   </label>
                   <label className="block font-semibold">
-                    Précisions
+                    {t("Précisions")}
                     <textarea name="description" maxLength={1000} rows={3} className="input mt-1" />
                   </label>
-                  <SubmitButton className="btn btn-secondary btn-sm">Envoyer</SubmitButton>
+                  <SubmitButton className="btn btn-secondary btn-sm">{t("Envoyer")}</SubmitButton>
                 </form>
               </details>
             )}

@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 
+import { useT } from "#i18n";
+
 /** Photos sliding sideways behind a banner. Decorative: the banner text carries the meaning. */
 export function SlideBackdrop({ images, every = 5000 }: { images: string[]; every?: number }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
 
@@ -32,7 +35,7 @@ export function SlideBackdrop({ images, every = 5000 }: { images: string[]; ever
         <button
           type="button"
           className="diapo-bouton"
-          aria-label={playing ? "Mettre le diaporama en pause" : "Lancer le diaporama"}
+          aria-label={playing ? t("Mettre le diaporama en pause") : t("Lancer le diaporama")}
           onClick={() => setPlaying((value) => !value)}
         >
           <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
@@ -44,7 +47,7 @@ export function SlideBackdrop({ images, every = 5000 }: { images: string[]; ever
             key={src}
             type="button"
             className="diapo-point"
-            aria-label={`Image ${n + 1} sur ${images.length}`}
+            aria-label={t("Image {0} sur {1}", n + 1, images.length)}
             aria-current={n === index ? "true" : undefined}
             onClick={() => setIndex(n)}
           />

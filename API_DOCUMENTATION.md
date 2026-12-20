@@ -169,3 +169,15 @@ Permission `catalog.write`.
   synchronisé (MYNSU).
 
 Les réponses publiques d'un produit séparent `images` et `videos`.
+
+## Adresses, suppression du compte et visites
+
+- `GET /api/v1/account/addresses`, `POST /api/v1/account/addresses`,
+  `DELETE /api/v1/account/addresses/{id}` : les adresses du client connecté, la dernière utilisée
+  en premier.
+- `POST /api/v1/account/delete` : `password`, et `code` avec la connexion en deux étapes. 403
+  `wrong_password` ; 409 `account_staff`, `account_in_use` ou `account_seller`.
+- `POST /api/v1/visits` : public, `path`, `referrer`, `language`. Les robots ne sont pas comptés.
+- `GET /api/v1/admin/stats/visits` : visiteurs, pages vues, pages, sites d'origine et langues.
+
+Les textes anglais accompagnent le français sous le même nom suivi de `_en`.

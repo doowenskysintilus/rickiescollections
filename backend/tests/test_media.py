@@ -123,3 +123,10 @@ def test_generated_combinations_and_a_photo_per_colour(shop):
     tag = f"{base}/media/{media}/color"
     assert shop.client.put(tag, json={"color": " noir "}, headers=shop.headers).status_code == 204
     assert shop.client.get(base, headers=shop.headers).json["media"][0]["color"] == "noir"
+
+
+def test_a_webp_photo_has_its_type_on_every_system(shop):
+    root = shop.client.application.extensions["container"].media_service.store.root
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "a.webp").write_bytes(b"x")
+    assert shop.client.get("/api/v1/media/a.webp").mimetype == "image/webp"

@@ -3,6 +3,9 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { useT } from "#i18n";
+import { withoutLocale } from "@/lib/i18n/core";
+
 // First match wins. Photos and video in public/fonds, credited in CREDITS.txt there.
 const IMAGES: [prefix: string, name: string][] = [
   ["/marques", "bijoux"],
@@ -21,7 +24,7 @@ const IMAGES: [prefix: string, name: string][] = [
 
 /** Decorative photo or video behind a page header. */
 export function HeaderBackdrop() {
-  const path = usePathname();
+  const path = withoutLocale(usePathname());
   const video = path === "/" || path === "/vendeur";
   const image = IMAGES.find(([prefix]) => path.startsWith(prefix))?.[1] ?? "extensions";
 
@@ -38,6 +41,7 @@ export function HeaderBackdrop() {
 }
 
 function Video() {
+  const t = useT();
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -72,7 +76,7 @@ function Video() {
       <button
         type="button"
         className="fond-pause"
-        aria-label={playing ? "Mettre la vidéo en pause" : "Lire la vidéo"}
+        aria-label={playing ? t("Mettre la vidéo en pause") : t("Lire la vidéo")}
         onClick={() => (playing ? ref.current?.pause() : ref.current?.play())}
       >
         <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">

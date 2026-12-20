@@ -1,6 +1,8 @@
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 
+import { LanguageSwitch } from "@/components/layout/language-switch";
 import { DesktopNav, MobileNav, type NavLink } from "@/components/layout/main-nav";
 import { ScrollFlag } from "@/components/layout/scroll-flag";
 import { SearchDialog } from "@/components/layout/search-dialog";
@@ -24,20 +26,21 @@ export function SiteHeader({
   cartCount: number;
   adminHome: string | null;
 }) {
+  const t = useT();
   // The team's account page sits in the dashboard, next to the rest of their work.
   const account = signedIn
-    ? { href: adminHome ? "/admin/compte" : "/compte", label: "Mon compte" }
-    : { href: "/connexion", label: "Connexion" };
-  const staff = adminHome ? [{ href: adminHome, label: "Tableau de bord" }] : [];
+    ? { href: adminHome ? "/admin/compte" : "/compte", label: t("Mon compte") }
+    : { href: "/connexion", label: t("Connexion") };
+  const staff = adminHome ? [{ href: adminHome, label: t("Tableau de bord") }] : [];
 
   return (
     <header className="entete sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
       <ScrollFlag />
-      <div className="container-page flex h-16 items-center gap-2 md:h-[4.5rem] md:gap-2 lg:gap-6">
+      <div className="container-page flex h-16 items-center gap-2 md:h-[4.5rem] xl:gap-6">
         <Link
           href="/"
           translate="no"
-          className="mr-auto whitespace-nowrap font-display text-lg font-bold sm:text-xl tracking-tight text-ebene md:mr-0 lg:mr-4"
+          className="mr-auto whitespace-nowrap font-display text-lg font-bold max-[22rem]:text-base sm:text-xl tracking-tight text-ebene lg:mr-0 xl:mr-4"
         >
           Rickie <span className="font-medium text-or-fonce">Collection</span>
         </Link>
@@ -45,12 +48,15 @@ export function SiteHeader({
           <DesktopNav links={SHOP_LINKS} />
         </Suspense>
 
-        <div className="flex items-center gap-1 md:ml-auto">
+        <div className="flex items-center gap-1 lg:ml-auto">
           {staff.map((link) => (
-            <Link key={link.href} href={link.href} className="btn btn-ghost btn-sm hidden md:inline-flex">
-              Admin
+            <Link key={link.href} href={link.href} className="btn btn-ghost btn-sm hidden lg:inline-flex">
+              {t("Admin")}
             </Link>
           ))}
+          <Suspense>
+            <LanguageSwitch className="btn btn-ghost btn-sm !hidden !text-ink lg:!inline-flex lg:max-xl:!px-2" />
+          </Suspense>
           <SearchDialog />
           <Link
             href={account.href}
@@ -59,13 +65,13 @@ export function SiteHeader({
             className="btn btn-ghost btn-sm !hidden !text-ink sm:!inline-flex"
           >
             <UserIcon />
-            <span className="hidden whitespace-nowrap lg:inline">{account.label}</span>
+            <span className="hidden whitespace-nowrap xl:inline">{account.label}</span>
           </Link>
-          <Link href="/panier" className="btn btn-ghost btn-sm !text-ink md:max-lg:!px-2">
+          <Link href="/panier" className="btn btn-ghost btn-sm !text-ink max-sm:!px-2 lg:max-xl:!px-2">
             <BagIcon />
-            <span className="sr-only">Panier ({cartCount})</span>
-            <span aria-hidden="true" className="hidden sm:inline md:hidden lg:inline">
-              Panier
+            <span className="sr-only">{t("Panier ({0})", cartCount)}</span>
+            <span aria-hidden="true" className="hidden sm:inline lg:hidden xl:inline">
+              {t("Panier")}
             </span>
             <span
               aria-hidden="true"

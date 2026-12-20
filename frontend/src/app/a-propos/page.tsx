@@ -1,12 +1,50 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 import { Fact, LegalPage } from "@/components/legal/legal-page";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, COMPANY_EN } from "@/lib/company";
+import { getT, titled } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "À propos" };
+export const generateMetadata = titled("À propos");
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const t = await getT();
+  if (t.locale === "en") {
+    return (
+      <LegalPage
+        path="/a-propos"
+        title="About us"
+        intro="Rickie Collection brings together wigs, hair extensions, hair care and jewelry for Canada and the United States."
+        sections={[
+          [
+            "What we sell",
+            <>
+              <p>
+                The shop offers our own brand and items from suppliers. Some parcels ship directly
+                from the supplier.
+              </p>
+              <p>The material of a supplier’s jewelry must be verified before it goes on sale.</p>
+            </>,
+          ],
+          [
+            "Our sellers",
+            <p key="v">
+              Anyone can <Link href="/vendeur" className="lien">become a seller</Link> and share their
+              link. Each paid purchase made from this link earns them a commission, at no extra cost
+              to the buyer.
+            </p>,
+          ],
+          [
+            "The company",
+            <ul key="e">
+              <li>Legal name: <Fact value={COMPANY_EN.legalName} label="legal name" /></li>
+              <li>Business number: <Fact value={COMPANY_EN.registration} label="NEQ" /></li>
+              <li>Address: <Fact value={COMPANY_EN.address} label="address" /></li>
+            </ul>,
+          ],
+        ]}
+      />
+    );
+  }
   return (
     <LegalPage
       path="/a-propos"

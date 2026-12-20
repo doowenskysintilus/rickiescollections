@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+
+import Link from "@/components/ui/link";
 
 import { BundleCard } from "@/components/bundles/bundle-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -14,8 +15,9 @@ import { CloseIcon, SearchIcon } from "@/components/ui/icons";
 import { LiveForm } from "@/components/ui/live-form";
 import { Pagination } from "@/components/ui/pagination";
 import { categoryPath } from "@/lib/categories";
-import { formatMoney } from "@/lib/format";
+import { getT } from "@/lib/i18n/server";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
+import { alternates, sharing } from "@/lib/seo";
 import { getBrands, getBundles, getCategories, searchProducts } from "@/services/catalog";
 import {
   AUDIENCES,
@@ -27,7 +29,22 @@ import {
 } from "@/types/fragrance";
 import { FASHION_AUDIENCES, MATERIALS, SIZE_HINTS, isFashion } from "@/types/fashion";
 
-export const metadata: Metadata = { title: "Boutique" };
+/** One address per category for search engines, however the list is sorted or filtered. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}): Promise<Metadata> {
+  const t = await getT();
+  const { category: slug } = await readParams(searchParams);
+  const category = slug && (await getCategories()).find((c) => c.slug === slug);
+  const path = category ? `/produits?category=${category.slug}` : "/produits";
+  return {
+    title: category ? category.name : t("Boutique"),
+    alternates: alternates(t.locale, path),
+    openGraph: sharing(t.locale, path),
+  };
+}
 
 const PAGE_SIZE = 24;
 const FORM = "filtres-boutique";
@@ -88,6 +105,7 @@ function Select({
 }
 
 export default async function CatalogPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const params = await readParams(searchParams);
   const currency = toCurrency(params.currency);
   const sort = SORTS.includes(params.sort) ? params.sort : "";
@@ -104,7 +122,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
 
   const options = categories
     .map((category) => ({ ...category, path: categoryPath(category, categories) }))
-    .sort((a, b) => a.path.localeCompare(b.path, "fr"));
+    .sort((a, b) => a.path.localeCompare(b.path, t.locale));
   let root = categories.find((c) => c.slug === params.category);
   while (root?.parent_id) root = categories.find((c) => c.id === root?.parent_id);
   // Clothes, shoes, bags: sizes and materials instead of hair textures and lengths.
@@ -118,21 +136,21 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     const value = params[key];
     if (key === "category") return options.find((c) => c.slug === value)?.path ?? value;
     if (key === "brand") return brands.find((b) => b.slug === value)?.name ?? value;
-    if (key === "texture") return TEXTURES.find((t) => t.value === value)?.label ?? value;
-    if (key === "length") return `${value} pouces`;
-    if (key === "color") return `Teinte « ${value} »`;
-    if (key === "max_price") return `Jusqu’à ${formatMoney(value, currency)}`;
-    if (key === "on_sale") return "En promo";
-    if (key === "note") return `Note « ${value} »`;
-    if (key === "volume") return `${value} ml`;
-    if (key === "gender") return FASHION_AUDIENCES[value as keyof typeof FASHION_AUDIENCES] ?? value;
-    if (key === "material") return MATERIALS[value as keyof typeof MATERIALS] ?? value;
-    if (key === "size") return `${params.type === "FOOTWEAR" ? "Pointure" : "Taille"} ${value}`;
+    if (key === "texture") return t.text(TEXTURES.find((x) => x.value === value)?.label ?? value);
+    if (key === "length") return t("{0} pouces", value);
+    if (key === "color") return t("Teinte « {0} »", value);
+    if (key === "max_price") return t("Jusqu’à {0}", t.money(value, currency));
+    if (key === "on_sale") return t("En promo");
+    if (key === "note") return t("Note « {0} »", value);
+    if (key === "volume") return t("{0} ml", value);
+    if (key === "gender") return t.text(FASHION_AUDIENCES[value as keyof typeof FASHION_AUDIENCES] ?? value);
+    if (key === "material") return t.text(MATERIALS[value as keyof typeof MATERIALS] ?? value);
+    if (key === "size") return `${params.type === "FOOTWEAR" ? t("Pointure") : t("Taille")} ${value}`;
     if (key in SCENT) {
       const options: Record<string, string> = SCENT[key as keyof typeof SCENT][1];
-      return options[value] ?? value;
+      return t.text(options[value] ?? value);
     }
-    return `« ${value} »`;
+    return t("« {0} »", value);
   };
   const without = (key: string) => {
     const rest = { ...params };
@@ -146,12 +164,12 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
       <PageHeader
         title={
           params.on_sale === "true"
-            ? "Promotions"
+            ? t("Promotions")
             : perfume
-              ? "Parfums"
+              ? t("Parfums")
               : fashion
-                ? "Mode"
-                : "Boutique"
+                ? t("Mode")
+                : t("Boutique")
         }
         count={total}
       />
@@ -159,7 +177,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
       {/* Outside the panel, so the search stays visible on phones; same form as the filters. */}
       <div role="search" className="mb-6 flex gap-2">
         <label htmlFor="filtre-q" className="sr-only">
-          Rechercher
+          {t("Rechercher")}
         </label>
         <div className="relative min-w-0 flex-1">
           <input
@@ -171,7 +189,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
             autoComplete="off"
             enterKeyHint="search"
             defaultValue={params.q}
-            placeholder="Produit, marque, couleur…"
+            placeholder={t("Produit, marque, couleur…")}
             className="input !pr-24 text-ellipsis"
           />
           <PhotoButtons />
@@ -180,15 +198,15 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           type="submit"
           form={FORM}
           className="btn btn-primary shrink-0 !px-4"
-          aria-label="Rechercher"
+          aria-label={t("Rechercher")}
         >
           <SearchIcon />
-          <span className="hidden sm:inline">Rechercher</span>
+          <span className="hidden sm:inline">{t("Rechercher")}</span>
         </button>
       </div>
 
       <div className="group grid items-start gap-6 lg:grid-cols-[16rem_1fr] lg:gap-8">
-        <aside aria-label="Filtres" className="lg:sticky lg:top-24">
+        <aside aria-label={t("Filtres")} className="lg:sticky lg:top-24">
           <FilterPanel count={active.length}>
             {/* Applied as it changes: the URL carries the filters and can be shared. */}
             <LiveForm
@@ -198,16 +216,16 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               className="card space-y-4 p-5 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:[scrollbar-width:thin]"
             >
               {kept && <input type="hidden" name="type" value={kept} />}
-              <Select label="Catégorie" name="category" value={params.category}>
-                <option value="">Toutes les catégories</option>
+              <Select label={t("Catégorie")} name="category" value={params.category}>
+                <option value="">{t("Toutes les catégories")}</option>
                 {options.map((category) => (
                   <option key={category.id} value={category.slug}>
                     {category.path}
                   </option>
                 ))}
               </Select>
-              <Select label="Marque" name="brand" value={params.brand}>
-                <option value="">Toutes les marques</option>
+              <Select label={t("Marque")} name="brand" value={params.brand}>
+                <option value="">{t("Toutes les marques")}</option>
                 {brands.map((brand) => (
                   <option key={brand.id} value={brand.slug}>
                     {brand.name}
@@ -217,18 +235,18 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               {perfume ? (
                 <>
                   {(Object.keys(SCENT) as (keyof typeof SCENT)[]).map((name) => (
-                    <Select key={name} label={SCENT[name][0]} name={name} value={params[name]}>
-                      <option value="">Tous</option>
+                    <Select key={name} label={t(SCENT[name][0])} name={name} value={params[name]}>
+                      <option value="">{t("Tous")}</option>
                       {Object.entries(SCENT[name][1]).map(([value, text]) => (
                         <option key={value} value={value}>
-                          {text}
+                          {t.text(text)}
                         </option>
                       ))}
                     </Select>
                   ))}
                   <div>
                     <label htmlFor="filtre-note" className="label">
-                      Note
+                      {t("Note")}
                     </label>
                     <input
                       id="filtre-note"
@@ -236,32 +254,32 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       autoComplete="off"
                       maxLength={60}
                       defaultValue={params.note}
-                      placeholder="Rose, vanille, cèdre…"
+                      placeholder={t("Rose, vanille, cèdre…")}
                       className="input"
                     />
                   </div>
-                  <Select label="Contenance" name="volume" value={params.volume}>
-                    <option value="">Toutes</option>
+                  <Select label={t("Contenance")} name="volume" value={params.volume}>
+                    <option value="">{t("Toutes")}</option>
                     {VOLUMES.map((ml) => (
                       <option key={ml} value={ml}>
-                        {ml} ml
+                        {t("{0} ml", ml)}
                       </option>
                     ))}
                   </Select>
                 </>
               ) : fashion ? (
                 <>
-                  <Select label="Pour" name="gender" value={params.gender}>
-                    <option value="">Tous</option>
+                  <Select label={t("Pour")} name="gender" value={params.gender}>
+                    <option value="">{t("Tous")}</option>
                     {Object.entries(FASHION_AUDIENCES).map(([value, text]) => (
                       <option key={value} value={value}>
-                        {text}
+                        {t.text(text)}
                       </option>
                     ))}
                   </Select>
                   <div>
                     <label htmlFor="filtre-taille" className="label">
-                      {params.type === "FOOTWEAR" ? "Pointure" : "Taille ou pointure"}
+                      {params.type === "FOOTWEAR" ? t("Pointure") : t("Taille ou pointure")}
                     </label>
                     <input
                       id="filtre-taille"
@@ -270,7 +288,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       autoComplete="off"
                       maxLength={20}
                       defaultValue={params.size}
-                      placeholder={params.type === "FOOTWEAR" ? "38, 42…" : "M, 38…"}
+                      placeholder={params.type === "FOOTWEAR" ? "38, 42…" : t("M, 38…")}
                       className="input"
                     />
                     <datalist id="tailles">
@@ -279,17 +297,17 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       ))}
                     </datalist>
                   </div>
-                  <Select label="Matière" name="material" value={params.material}>
-                    <option value="">Toutes les matières</option>
+                  <Select label={t("Matière")} name="material" value={params.material}>
+                    <option value="">{t("Toutes les matières")}</option>
                     {Object.entries(MATERIALS).map(([value, text]) => (
                       <option key={value} value={value}>
-                        {text}
+                        {t.text(text)}
                       </option>
                     ))}
                   </Select>
                   <div>
                     <label htmlFor="filtre-teinte" className="label">
-                      Couleur
+                      {t("Couleur")}
                     </label>
                     <input
                       id="filtre-teinte"
@@ -297,32 +315,32 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       autoComplete="off"
                       maxLength={60}
                       defaultValue={params.color}
-                      placeholder="Noir, beige…"
+                      placeholder={t("Noir, beige…")}
                       className="input"
                     />
                   </div>
                 </>
               ) : (
                 <>
-                  <Select label="Texture" name="texture" value={params.texture}>
-                    <option value="">Toutes les textures</option>
+                  <Select label={t("Texture")} name="texture" value={params.texture}>
+                    <option value="">{t("Toutes les textures")}</option>
                     {TEXTURES.map((texture) => (
                       <option key={texture.value} value={texture.value}>
-                        {texture.label}
+                        {t(texture.label)}
                       </option>
                     ))}
                   </Select>
-                  <Select label="Longueur" name="length" value={params.length}>
-                    <option value="">Toutes les longueurs</option>
+                  <Select label={t("Longueur")} name="length" value={params.length}>
+                    <option value="">{t("Toutes les longueurs")}</option>
                     {[14, 18, 20, 22, 24, 26].map((length) => (
                       <option key={length} value={length}>
-                        {length} pouces
+                        {t("{0} pouces", length)}
                       </option>
                     ))}
                   </Select>
                   <div>
                     <label htmlFor="filtre-teinte" className="label">
-                      Teinte ou couleur
+                      {t("Teinte ou couleur")}
                     </label>
                     <input
                       id="filtre-teinte"
@@ -330,7 +348,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                       autoComplete="off"
                       maxLength={60}
                       defaultValue={params.color}
-                      placeholder="Rouge, nude…"
+                      placeholder={t("Rouge, nude…")}
                       className="input"
                     />
                   </div>
@@ -339,7 +357,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               <div className="grid grid-cols-[1fr_6.5rem] gap-3">
                 <div>
                   <label htmlFor="filtre-prix" className="label">
-                    Prix maximum
+                    {t("Prix maximum")}
                   </label>
                   <input
                     id="filtre-prix"
@@ -354,7 +372,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                     className="input"
                   />
                 </div>
-                <Select label="Devise" name="currency" value={currency}>
+                <Select label={t("Devise")} name="currency" value={currency}>
                   <option value="CAD">CAD</option>
                   <option value="USD">USD</option>
                 </Select>
@@ -367,35 +385,35 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                   defaultChecked={params.on_sale === "true"}
                   className="size-5"
                 />
-                En promo seulement
+                {t("En promo seulement")}
               </label>
               {/* On phones the open panel hides the results: this closes it. */}
               <button type="submit" className="btn btn-primary w-full lg:hidden">
-                {total > 0 ? `Voir les résultats (${total})` : "Aucun résultat"}
+                {total > 0 ? t("Voir les résultats ({0})", total) : t("Aucun résultat")}
               </button>
             </LiveForm>
           </FilterPanel>
         </aside>
 
         <section
-          aria-label="Résultats"
+          aria-label={t("Résultats")}
           className="min-w-0 transition-opacity group-has-[form[aria-busy=true]]:opacity-60"
         >
           <PhotoResults>
             <p role="status" className="sr-only">
-              {total} {total > 1 ? "résultats" : "résultat"}
+              {t("{0} résultat{1}", total, total > 1 ? "s" : "")}
             </p>
             <div className="mb-5 flex justify-end">
               <SortSelect form={FORM} value={sort} searching={Boolean(params.q)} />
             </div>
             {active.length > 0 && (
-              <ul className="mb-5 flex flex-wrap items-center gap-2" aria-label="Filtres actifs">
+              <ul className="mb-5 flex flex-wrap items-center gap-2" aria-label={t("Filtres actifs")}>
                 {active.map((key) => (
                   <li key={key}>
                     <Link href={without(key)} className="btn btn-secondary btn-sm !rounded-full">
                       <span className="max-w-48 truncate">{labelFor(key)}</span>
                       <CloseIcon className="size-4" />
-                      <span className="sr-only">Retirer ce filtre</span>
+                      <span className="sr-only">{t("Retirer ce filtre")}</span>
                     </Link>
                   </li>
                 ))}
@@ -404,7 +422,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                     href={kept ? `/produits?type=${kept}` : "/produits"}
                     className="lien px-2 py-2 text-sm"
                   >
-                    Tout effacer
+                    {t("Tout effacer")}
                   </Link>
                 </li>
               </ul>
@@ -413,7 +431,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
             {bundles.length > 0 && (
               <section aria-labelledby="ensembles-trouves" className="mb-8">
                 <h2 id="ensembles-trouves" className="titre-section mb-4">
-                  Ensembles
+                  {t("Ensembles")}
                 </h2>
                 <ul className="grid gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
                   {bundles.map((bundle) => (
@@ -422,17 +440,17 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                     </li>
                   ))}
                 </ul>
-                {items.length > 0 && <h2 className="titre-section mt-8">Articles</h2>}
+                {items.length > 0 && <h2 className="titre-section mt-8">{t("Articles")}</h2>}
               </section>
             )}
 
             {items.length === 0 && bundles.length > 0 ? null : items.length === 0 ? (
               <EmptyState
-                title="Aucun produit ne correspond à ces filtres"
-                detail="Retirez un filtre ou élargissez votre recherche."
+                title={t("Aucun produit ne correspond à ces filtres")}
+                detail={t("Retirez un filtre ou élargissez votre recherche.")}
               >
                 <Link href="/produits" className="btn btn-primary">
-                  Voir tous les produits
+                  {t("Voir tous les produits")}
                 </Link>
               </EmptyState>
             ) : (

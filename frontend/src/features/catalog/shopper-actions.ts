@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { COMPARE, COMPARE_FASHION } from "@/lib/cookies";
+import { go } from "@/lib/i18n/server";
 import { api } from "@/services/api";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -20,8 +21,8 @@ export async function toggleFavorite(form: FormData) {
   const result = await api(`/account/favorites/${product}`, {
     method: text(form, "on") === "1" ? "DELETE" : "PUT",
   });
-  if (result.status === 401) redirect("/connexion");
-  redirect(back(form));
+  if (result.status === 401) return go("/connexion");
+  return go(back(form));
 }
 
 export async function saveReview(form: FormData) {
@@ -30,8 +31,8 @@ export async function saveReview(form: FormData) {
     method: "PUT",
     body: { rating: Number(form.get("rating")), comment: text(form, "comment") },
   });
-  if (result.status === 401) redirect("/connexion");
-  redirect(`/produits/${slug}?m=${result.ok ? "ok" : result.code}#avis`);
+  if (result.status === 401) return go("/connexion");
+  return go(`/produits/${slug}?m=${result.ok ? "ok" : result.code}#avis`);
 }
 
 // Perfumes and fashion items are compared apart: each list has its own cookie and page.
@@ -59,7 +60,7 @@ export async function addToCompare(form: FormData) {
     path: "/",
     maxAge: 30 * 24 * 60 * 60,
   });
-  redirect(page);
+  return go(page);
 }
 
 export async function removeFromCompare(form: FormData) {
@@ -67,5 +68,5 @@ export async function removeFromCompare(form: FormData) {
   const slug = text(form, "slug");
   const slugs = (await compared(cookie)).filter((s) => s !== slug);
   (await cookies()).set(cookie, slugs.join(","), { httpOnly: true, sameSite: "lax", path: "/" });
-  redirect(page);
+  return go(page);
 }

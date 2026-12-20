@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { useT } from "#i18n";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 /**
@@ -22,6 +23,7 @@ export function ConfirmButton({
   /** Another action of the same form; its other fields are then not required. */
   formAction?: (form: FormData) => Promise<void>;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const confirmed = useRef(false);
   const trigger = useRef<HTMLSpanElement>(null);
@@ -62,7 +64,7 @@ export function ConfirmButton({
               className="btn btn-secondary btn-sm"
               onClick={() => setOpen(false)}
             >
-              Annuler
+              {t("Annuler")}
             </button>
             <button
               type="button"

@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Strand } from "@/components/catalog/strand";
@@ -7,12 +7,13 @@ import { CopyButton } from "@/components/seller/copy-button";
 import { Field, Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { becomeSeller } from "@/features/seller/actions";
+import { getT, titled } from "@/lib/i18n/server";
 import { readParams, type SearchParams } from "@/lib/params";
 import { STORE_DOMAIN, sellerLink } from "@/lib/seller";
 import { api } from "@/services/api";
 import { getMe } from "@/services/session";
 
-export const metadata: Metadata = { title: "Devenir vendeur" };
+export const generateMetadata = titled("Devenir vendeur");
 
 interface SellerProfile {
   seller: { slug: string; display_name: string; is_active: boolean } | null;
@@ -79,40 +80,41 @@ const SHARE = [
 ] as const;
 
 function Guide() {
+  const t = useT();
   return (
     <>
       <section aria-labelledby="regles">
         <h2 id="regles" className="titre-section">
-          Comment la commission est comptée
+          {t("Comment la commission est comptée")}
         </h2>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
           {RULES.map(([title, detail]) => (
             <li key={title} className="card p-5">
-              <h3 className="font-semibold">{title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted">{detail}</p>
+              <h3 className="font-semibold">{t(title)}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{t(detail)}</p>
             </li>
           ))}
         </ul>
       </section>
       <section aria-labelledby="partage" className="card p-6 sm:p-8">
         <h2 id="partage" className="titre-section">
-          Bien partager votre lien
+          {t("Bien partager votre lien")}
         </h2>
         <ul className="mt-4 list-disc space-y-2 pl-5 leading-relaxed">
           {SHARE.map((tip) => (
-            <li key={tip}>{tip}</li>
+            <li key={tip}>{t(tip)}</li>
           ))}
         </ul>
       </section>
       <section aria-labelledby="questions">
         <h2 id="questions" className="titre-section">
-          Questions fréquentes
+          {t("Questions fréquentes")}
         </h2>
         <div className="mt-4 space-y-3">
           {FAQ.map(([question, answer]) => (
             <details key={question} className="card px-5 py-4">
-              <summary className="font-semibold">{question}</summary>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{answer}</p>
+              <summary className="font-semibold">{t(question)}</summary>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{t(answer)}</p>
             </details>
           ))}
         </div>
@@ -122,46 +124,47 @@ function Guide() {
 }
 
 export default async function SellerPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const [me, { m }] = await Promise.all([getMe(), readParams(searchParams)]);
   const result = me ? await api<SellerProfile>("/account/seller") : null;
   const profile = result?.ok ? result.data : null;
-  const percent = profile && Number(profile.commission_percent).toLocaleString("fr-CA");
+  const percent = profile && Number(profile.commission_percent).toLocaleString(t.tag);
 
   if (profile?.seller) {
     const { seller } = profile;
     const link = sellerLink(seller.slug);
     return (
       <div className="cascade mx-auto max-w-3xl space-y-5">
-        <PageHeader title="Mon espace vendeur" />
+        <PageHeader title={t("Mon espace vendeur")} />
         <Notice code={m} />
         <section className="card p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="titre-section">{seller.display_name}</h2>
             <span className={`badge ${seller.is_active ? "badge-succes" : "badge-danger"}`}>
-              {seller.is_active ? "Actif" : "Suspendu"}
+              {seller.is_active ? t("Actif") : t("Suspendu")}
             </span>
           </div>
-          <p className="mt-4 text-sm text-muted">Votre lien personnel</p>
+          <p className="mt-4 text-sm text-muted">{t("Votre lien personnel")}</p>
           <p className="mt-1 break-all font-display text-xl font-semibold text-prune">{link}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <CopyButton value={link} />
             <a href={link} className="btn btn-secondary">
-              Voir ma boutique
+              {t("Voir ma boutique")}
             </a>
           </div>
         </section>
         <section className="card p-6 sm:p-8">
-          <h2 className="titre-section">Commission</h2>
-          <p className="mt-3 font-display text-4xl font-bold">{percent} %</p>
-          <p className="mt-2 text-muted">Calculée sur chaque commande payée par votre lien.</p>
+          <h2 className="titre-section">{t("Commission")}</h2>
+          <p className="mt-3 font-display text-4xl font-bold">{t("{0} %", percent ?? "")}</p>
+          <p className="mt-2 text-muted">{t("Calculée sur chaque commande payée par votre lien.")}</p>
           {profile.earnings.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">Aucune vente pour le moment.</p>
+            <p className="mt-4 text-sm text-muted">{t("Aucune vente pour le moment.")}</p>
           ) : (
             <dl className="mt-4 grid gap-3 sm:grid-cols-2">
               {profile.earnings.map((row) => (
                 <div key={row.currency} className="rounded-control border border-line p-4">
                   <dt className="text-sm text-muted">
-                    {row.orders} {row.orders > 1 ? "ventes" : "vente"} en {row.currency}
+                    {t("{0} vente{1} en {2}", row.orders, row.orders > 1 ? "s" : "", row.currency)}
                   </dt>
                   <dd className="text-2xl font-bold tabular-nums">
                     {row.commission} {row.currency}
@@ -171,7 +174,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
             </dl>
           )}
           <Link href="/vendeur/ventes" className="btn btn-primary mt-5">
-            Voir mes ventes et mes gains
+            {t("Voir mes ventes et mes gains")}
           </Link>
         </section>
         <Guide />
@@ -181,15 +184,14 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Vendez nos produits avec votre propre lien">
+      <PageHeader title={t("Vendez nos produits avec votre propre lien")}>
         <p className="max-w-xl text-white/75">
-          Perruques, mèches, soins et bijoux : partagez la boutique, elle s’occupe du stock, du
-          paiement et de la livraison.
-          {percent && ` Vous touchez ${percent} % sur chaque vente passée par votre lien.`}
+          {t("Perruques, mèches, soins et bijoux : partagez la boutique, elle s’occupe du stock, du paiement et de la livraison.")}
+          {percent && t(" Vous touchez {0} % sur chaque vente passée par votre lien.", percent)}
         </p>
         <p>
           <a href="#inscription" className="btn btn-or">
-            Créer ma boutique
+            {t("Créer ma boutique")}
           </a>
         </p>
         <Strand texture="bouclée" draw className="h-14 w-full text-or" />
@@ -200,8 +202,8 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
             <span className="grid size-9 place-items-center rounded-full bg-prune font-bold text-white">
               {index + 1}
             </span>
-            <h2 className="mt-4 text-lg font-semibold">{title}</h2>
-            <p className="mt-1 text-sm text-muted">{detail}</p>
+            <h2 className="mt-4 text-lg font-semibold">{t(title)}</h2>
+            <p className="mt-1 text-sm text-muted">{t(detail)}</p>
           </li>
         ))}
       </ol>
@@ -214,9 +216,9 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
         <Notice code={m} />
         {me ? (
           <form action={becomeSeller} className="space-y-4">
-            <h2 className="titre-section">Créer ma boutique</h2>
+            <h2 className="titre-section">{t("Créer ma boutique")}</h2>
             <Field
-              label="Nom affiché sur votre boutique"
+              label={t("Nom affiché sur votre boutique")}
               name="display_name"
               minLength={2}
               maxLength={100}
@@ -224,7 +226,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
               required
             />
             <Field
-              label="Nom de votre lien"
+              label={t("Nom de votre lien")}
               name="slug"
               minLength={3}
               maxLength={40}
@@ -232,19 +234,19 @@ export default async function SellerPage({ searchParams }: { searchParams: Searc
               autoComplete="off"
               spellCheck={false}
               required
-              hint={`Lettres minuscules, chiffres et tirets. Votre adresse : votre-nom.${STORE_DOMAIN}. Il ne pourra plus être changé.`}
+              hint={t("Lettres minuscules, chiffres et tirets. Votre adresse : votre-nom.{0}. Il ne pourra plus être changé.", STORE_DOMAIN)}
             />
-            <SubmitButton>Devenir vendeur</SubmitButton>
+            <SubmitButton>{t("Devenir vendeur")}</SubmitButton>
           </form>
         ) : (
           <>
-            <h2 className="titre-section">Un compte suffit pour commencer</h2>
+            <h2 className="titre-section">{t("Un compte suffit pour commencer")}</h2>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link href="/inscription" className="btn btn-primary">
-                Créer un compte
+                {t("Créer un compte")}
               </Link>
               <Link href="/connexion" className="btn btn-secondary">
-                Se connecter
+                {t("Se connecter")}
               </Link>
             </div>
           </>

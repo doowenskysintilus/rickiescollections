@@ -63,6 +63,7 @@ from app.cli import (  # noqa: E402
 )
 from app.core.application import create_app  # noqa: E402
 from app.domain.value_objects.statuses import OrderStatus, PaymentStatus  # noqa: E402
+from app.infrastructure.persistence.models.catalog import Product  # noqa: E402
 from app.infrastructure.persistence.models.commerce import Order, OrderItem  # noqa: E402
 from app.infrastructure.persistence.models.identity import User  # noqa: E402
 from app.infrastructure.persistence.models.payments import Payment  # noqa: E402
@@ -101,6 +102,131 @@ PRODUCTS = (
     ),
     ("huile-eclat", "Huile capillaire Éclat", "Soins", "HAIRCARE", None, None, "24.00", "7.00"),
 )
+
+
+# French title -> English title and description, for the English site.
+ENGLISH = {
+    "Perruque lace front Soie": (
+        "Silk Lace Front Wig",
+        "Straight lace front wig.",
+    ),
+    "Mèches ondulées naturelles": (
+        "Natural Wavy Extensions",
+        "Wavy human hair extensions.",
+    ),
+    "Perruque bouclée Nuit": (
+        "Night Curly Wig",
+        "Short curly wig.",
+    ),
+    "Huile capillaire Éclat": (
+        "Radiance Hair Oil",
+        "Hair oil for dry lengths.",
+    ),
+    "Perruque longue Flamme": (
+        "Flame Long Wig",
+        "Long, full synthetic wig in bright colors. Adjustable cap.",
+    ),
+    "Mèches bouclées Rive": (
+        "Shore Curly Extensions",
+        "Pack of curly synthetic extensions that add length and volume.",
+    ),
+    "Mèches à tresser Atelier": (
+        "Studio Braiding Hair",
+        "Straight synthetic hair, easy to separate, for braids and cornrows.",
+    ),
+    "Shampoing Douceur": (
+        "Gentle Shampoo",
+        "Shampoo for all hair types and for wigs.",
+    ),
+    "Sérum pour les pointes": (
+        "Serum for Dry Ends",
+        "Small bottle of serum to apply to dry lengths.",
+    ),
+    "Brosse démêlante": (
+        "Detangling Brush",
+        "Brush with a handle to detangle long hair and extensions without pulling.",
+    ),
+    "Collier Guirlande doré": (
+        "Golden Garland Necklace",
+        "Necklace of small golden flowers, closed with a ribbon.",
+    ),
+    "Collier Médailles": (
+        "Medallion Necklace",
+        "Necklace of colored beads with medallions.",
+    ),
+    "Jonc fin émaillé": (
+        "Slim Enamel Bangle",
+        "Slim bangle with colored patterns.",
+    ),
+    "Bracelet Maille dorée": (
+        "Golden Mesh Bracelet",
+        "Wide bracelet in textured golden mesh.",
+    ),
+    "Bague Rosace perlée": (
+        "Beaded Rosette Ring",
+        "Rosette ring of purple beads.",
+    ),
+    "Anneaux ovales duo": (
+        "Oval Hoops Duo",
+        "Oval hoops, one golden pair and one silver-colored pair.",
+    ),
+    "Pendentif Hirondelle": (
+        "Swallow Pendant",
+        "Fine chain with a small bird in flight.",
+    ),
+    "Collier Croissant": (
+        "Crescent Necklace",
+        "Necklace of metallic beads with a crescent pendant.",
+    ),
+    "Collier Torsade et goutte": (
+        "Twist and Drop Necklace",
+        "Braided necklace finished with a drop-shaped stone.",
+    ),
+    "Chevalière Cornaline": (
+        "Carnelian Signet Ring",
+        "Signet ring with an engraved orange-red stone and a chiselled setting.",
+    ),
+    "Bracelet torsadé": (
+        "Twisted Bracelet",
+        "Twisted bracelet inspired by antique jewelry.",
+    ),
+    "Jonc gravé": (
+        "Engraved Bangle",
+        "Solid bangle with an engraved pattern.",
+    ),
+    "Boucles Disques ciselés": (
+        "Chiselled Disc Earrings",
+        "Large round earrings with a chiselled pattern.",
+    ),
+    "Boucles Spirale": (
+        "Spiral Earrings",
+        "Drop earrings with openwork scrolls.",
+    ),
+    "Pendentif Médaillon": (
+        "Medallion Pendant",
+        "Openwork pendant with a figure in relief.",
+    ),
+    "Pendentif Marteau": (
+        "Hammer Pendant",
+        "Hammer-shaped pendant with a Nordic pattern.",
+    ),
+    "Coffret à bijoux Écrin": (
+        "Keepsake Jewelry Box",
+        "Small lidded box for rings and earrings.",
+    ),
+    "Bracelet Perles nacrées": (
+        "Pearly Bead Bracelet",
+        "Bracelet of pearly beads in warm tones.",
+    ),
+}
+
+
+def translate(session) -> None:
+    notice = "Fictional demonstration item: it is not for sale and will not be shipped."
+    for product in session.scalars(select(Product).where(Product.title_en.is_(None))):
+        if product.title in ENGLISH:
+            product.title_en, text = ENGLISH[product.title]
+            product.description_en = f"{text}\n\n{notice}"
 
 
 def seed(app) -> None:
@@ -304,6 +430,8 @@ def main() -> None:
         with app.extensions["container"].database.session() as session:
             seed_rbac(session)
             seed_fashion(session)
+    with app.extensions["container"].database.session() as session:
+        translate(session)
     app.extensions["container"].photo_search_service.index_missing()
     app.run(host="127.0.0.1", port=5077)
 

@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any, Protocol
 
-_TYPES = {
+MEDIA_TYPES = {
     "jpg": "image/jpeg",
     "png": "image/png",
     "webp": "image/webp",
@@ -72,7 +72,7 @@ class R2MediaStore:
             Bucket=self._bucket,
             Key=name,
             Body=content,
-            ContentType=_TYPES.get(name.rsplit(".", 1)[-1], "application/octet-stream"),
+            ContentType=MEDIA_TYPES.get(name.rsplit(".", 1)[-1], "application/octet-stream"),
             CacheControl="public, max-age=31536000, immutable",
         )
 

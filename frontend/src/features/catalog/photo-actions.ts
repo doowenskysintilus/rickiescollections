@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/i18n/server";
 import { toCurrency } from "@/lib/params";
 import { api } from "@/services/api";
 import type { Product } from "@/types/catalog";
@@ -12,6 +13,7 @@ export interface PhotoResult {
 
 /** The photo only passes through: nothing is stored. */
 export async function searchByPhoto(form: FormData): Promise<PhotoResult> {
+  const t = await getT();
   const currency = toCurrency(String(form.get("currency")));
   const body = new FormData();
   body.set("photo", form.get("photo") ?? "");
@@ -27,9 +29,9 @@ export async function searchByPhoto(form: FormData): Promise<PhotoResult> {
     items: null,
     error:
       result?.status === 415
-        ? "Cette photo n’a pas pu être lue. Essayez avec une photo JPEG, PNG ou WebP."
+        ? t("Cette photo n’a pas pu être lue. Essayez avec une photo JPEG, PNG ou WebP.")
         : result?.status === 429
-          ? "Beaucoup de recherches en ce moment. Réessayez dans une minute."
-          : "La recherche par photo n’a pas répondu. Réessayez, ou cherchez avec des mots.",
+          ? t("Beaucoup de recherches en ce moment. Réessayez dans une minute.")
+          : t("La recherche par photo n’a pas répondu. Réessayez, ou cherchez avec des mots."),
   };
 }

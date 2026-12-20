@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -7,6 +7,7 @@ import { ProductCard } from "@/components/catalog/ProductCard";
 import { Reveal } from "@/components/motion/reveal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronIcon } from "@/components/ui/icons";
+import { getT } from "@/lib/i18n/server";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { getCategories, searchProducts } from "@/services/catalog";
 import { DEPARTMENTS } from "@/types/fashion";
@@ -14,11 +15,13 @@ import { DEPARTMENTS } from "@/types/fashion";
 type Props = { params: Promise<{ rayon: string }>; searchParams: SearchParams };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await getT();
   const department = DEPARTMENTS[(await params).rayon];
-  return { title: department ? `Mode ${department.title.toLowerCase()}` : "Rayon introuvable" };
+  return { title: department ? t("Mode {0}", t.text(department.title).toLowerCase()) : t("Rayon introuvable") };
 }
 
 export default async function DepartmentPage({ params, searchParams }: Props) {
+  const t = await getT();
   const department = DEPARTMENTS[(await params).rayon];
   if (!department) notFound();
   const currency = toCurrency((await readParams(searchParams)).currency);
@@ -34,21 +37,21 @@ export default async function DepartmentPage({ params, searchParams }: Props) {
       ...family,
       children: categories
         .filter((c) => c.parent_id === family.id)
-        .sort((a, b) => a.name.localeCompare(b.name, "fr")),
+        .sort((a, b) => a.name.localeCompare(b.name, t.locale)),
     }));
 
   return (
     <>
-      <PageHeader title={department.title} count={total}>
-        <nav aria-label="Fil d’Ariane">
+      <PageHeader title={t.text(department.title)} count={total}>
+        <nav aria-label={t("Fil d’Ariane")}>
           <ol className="flex flex-wrap items-center gap-1 text-sm text-white/75">
             <li>
               <Link href="/mode" className="lien">
-                Mode
+                {t("Mode")}
               </Link>
             </li>
             <ChevronIcon className="size-4" />
-            <li aria-current="page">{department.title}</li>
+            <li aria-current="page">{t.text(department.title)}</li>
           </ol>
         </nav>
       </PageHeader>
@@ -61,7 +64,7 @@ export default async function DepartmentPage({ params, searchParams }: Props) {
           <ul className="mt-3 flex flex-wrap gap-2">
             <li>
               <Link href={`/produits?category=${family.slug}`} className="btn btn-secondary btn-sm">
-                Tout
+                {t("Tout")}
               </Link>
             </li>
             {family.children.map((child) => (
@@ -78,21 +81,21 @@ export default async function DepartmentPage({ params, searchParams }: Props) {
       <section aria-labelledby="nouveautes">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4">
           <h2 id="nouveautes" className="titre-page">
-            Nouveautés
+            {t("Nouveautés")}
           </h2>
           {total > 0 && (
             <Link href={shop} className="lien shrink-0 py-2">
-              Tout voir et filtrer par taille ou matière
+              {t("Tout voir et filtrer par taille ou matière")}
             </Link>
           )}
         </div>
         {items.length === 0 ? (
           <EmptyState
-            title="Aucun article en vente dans ce rayon pour l’instant"
-            detail="Les articles arrivent dès que leur fournisseur, leurs tailles et leur livraison au Canada ou aux États-Unis sont vérifiés."
+            title={t("Aucun article en vente dans ce rayon pour l’instant")}
+            detail={t("Les articles arrivent dès que leur fournisseur, leurs tailles et leur livraison au Canada ou aux États-Unis sont vérifiés.")}
           >
             <Link href="/mode" className="btn btn-primary">
-              Voir les autres rayons
+              {t("Voir les autres rayons")}
             </Link>
           </EmptyState>
         ) : (

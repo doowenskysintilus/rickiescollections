@@ -1,3 +1,4 @@
+import { useT } from "#i18n";
 import { AlertIcon, CheckIcon } from "@/components/ui/icons";
 import { isSuccess, message } from "@/lib/messages";
 
@@ -30,8 +31,10 @@ export function Field({
 }
 
 export function Notice({ code }: { code?: string }) {
-  const text = message(code);
-  if (!text) return null;
+  const t = useT();
+  const french = message(code);
+  if (!french) return null;
+  const text = t.text(french);
   const success = isSuccess(code);
   const Icon = success ? CheckIcon : AlertIcon;
   return (

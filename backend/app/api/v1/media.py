@@ -18,7 +18,7 @@ from app.application.dto.catalog import (
 )
 from app.application.services.media_service import VIDEO_LIMIT
 from app.core.security.extensions import limiter
-from app.infrastructure.storage.media_store import LocalMediaStore
+from app.infrastructure.storage.media_store import MEDIA_TYPES, LocalMediaStore
 
 media_blueprint = Blueprint("media", __name__)
 
@@ -35,7 +35,13 @@ def serve(name: str) -> ResponseReturnValue:
     if not isinstance(store, LocalMediaStore):
         raise NotFound
     # send_from_directory refuses paths outside the folder and answers Range requests.
-    response = send_from_directory(store.root.resolve(), name, max_age=31536000)
+    # The type is given: not every system knows .webp, and share images need it.
+    response = send_from_directory(
+        store.root.resolve(),
+        name,
+        mimetype=MEDIA_TYPES.get(name.rsplit(".", 1)[-1]),
+        max_age=31536000,
+    )
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 

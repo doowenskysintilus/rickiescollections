@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 
+import { useT } from "#i18n";
 import { CheckIcon } from "@/components/ui/icons";
 
 export function CopyButton({ value }: { value: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -17,7 +19,7 @@ export function CopyButton({ value }: { value: string }) {
       }}
     >
       {copied && <CheckIcon className="entree size-5" />}
-      <span aria-live="polite">{copied ? "Lien copié" : "Copier le lien"}</span>
+      <span aria-live="polite">{copied ? t("Lien copié") : t("Copier le lien")}</span>
     </button>
   );
 }

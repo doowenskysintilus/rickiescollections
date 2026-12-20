@@ -2,18 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useT } from "#i18n";
 import { CameraIcon, CloseIcon, ScanIcon } from "@/components/ui/icons";
+import type { Translate } from "@/lib/i18n/core";
 import { shrink } from "@/lib/picture";
 
-function cameraProblem(error: unknown): string {
+function cameraProblem(error: unknown, t: Translate): string {
   const name = error instanceof Error ? error.name : "";
   if (name === "NotAllowedError" || name === "SecurityError")
-    return "L’accès à la caméra est refusé. Autorisez la caméra pour ce site dans les réglages du navigateur, ou choisissez une image.";
+    return t("L’accès à la caméra est refusé. Autorisez la caméra pour ce site dans les réglages du navigateur, ou choisissez une image.");
   if (name === "NotFoundError" || name === "OverconstrainedError")
-    return "Aucune caméra n’a été trouvée sur cet appareil. Choisissez plutôt une image.";
+    return t("Aucune caméra n’a été trouvée sur cet appareil. Choisissez plutôt une image.");
   if (name === "Insecure")
-    return "La caméra demande une connexion sécurisée (https). Choisissez plutôt une image.";
-  return "La caméra n’a pas pu démarrer. Fermez les applications qui l’utilisent, puis réessayez.";
+    return t("La caméra demande une connexion sécurisée (https). Choisissez plutôt une image.");
+  return t("La caméra n’a pas pu démarrer. Fermez les applications qui l’utilisent, puis réessayez.");
 }
 
 /** A viewfinder: nothing is taken or analysed until the shopper presses Capturer. */
@@ -24,6 +26,7 @@ export function CameraScanner({
   onCapture: (photo: Blob) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
@@ -53,7 +56,7 @@ export function CameraScanner({
         await view.play();
         setReady(true);
       } catch (error) {
-        if (!stopped) setProblem(cameraProblem(error));
+        if (!stopped) setProblem(cameraProblem(error, t));
       }
     })();
     return () => {
@@ -70,7 +73,7 @@ export function CameraScanner({
       dialog.current?.close();
       onCapture(photo);
     } catch {
-      setProblem("L’image n’a pas pu être capturée. Réessayez.");
+      setProblem(t("L’image n’a pas pu être capturée. Réessayez."));
     }
   }
 
@@ -79,8 +82,8 @@ export function CameraScanner({
       <button
         type="button"
         className="btn btn-ghost size-11 !p-0"
-        aria-label="Scanner un article ou un code-barres avec la caméra"
-        title="Scanner avec la caméra"
+        aria-label={t("Scanner un article ou un code-barres avec la caméra")}
+        title={t("Scanner avec la caméra")}
         disabled={disabled}
         onClick={() => {
           setProblem("");
@@ -99,12 +102,12 @@ export function CameraScanner({
         >
           <div className="flex items-center justify-between gap-3 px-5 py-4">
             <h2 id="scan-title" className="font-display text-lg font-semibold">
-              Scanner un article ou un code-barres
+              {t("Scanner un article ou un code-barres")}
             </h2>
             <button
               type="button"
               className="btn btn-ghost -mr-2 size-11 shrink-0 p-0"
-              aria-label="Fermer le scanner"
+              aria-label={t("Fermer le scanner")}
               onClick={() => dialog.current?.close()}
             >
               <CloseIcon />
@@ -128,8 +131,8 @@ export function CameraScanner({
             ) : (
               <p aria-live="polite" className="text-sm text-muted">
                 {ready
-                  ? "Cadrez l’article entier ou son code-barres, de près et bien éclairé, puis capturez."
-                  : "Ouverture de la caméra…"}
+                  ? t("Cadrez l’article entier ou son code-barres, de près et bien éclairé, puis capturez.")
+                  : t("Ouverture de la caméra…")}
               </p>
             )}
             <button
@@ -139,7 +142,7 @@ export function CameraScanner({
               onClick={capture}
             >
               <CameraIcon />
-              Capturer
+              {t("Capturer")}
             </button>
           </div>
         </dialog>

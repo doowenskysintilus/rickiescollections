@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 
 import { Strand } from "@/components/catalog/strand";
 import { Tilt } from "@/components/motion/tilt";
@@ -6,6 +7,7 @@ import { Price } from "@/components/product/Price";
 import type { Currency, Product } from "@/types/catalog";
 
 export function ProductCard({ product, currency }: { product: Product; currency: Currency }) {
+  const t = useT();
   const variant = product.variants[0];
   const image = product.images[0];
   const onSale = product.variants.some((v) => v.compare_at_price);
@@ -30,8 +32,8 @@ export function ProductCard({ product, currency }: { product: Product; currency:
           />
         )}
         <div className="absolute left-3 top-3 flex gap-2">
-          {onSale && <span className="badge badge-promo">Promo</span>}
-          {soldOut && <span className="badge badge-neutre">Épuisé</span>}
+          {onSale && <span className="badge badge-promo">{t("Promo")}</span>}
+          {soldOut && <span className="badge badge-neutre">{t("Épuisé")}</span>}
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">

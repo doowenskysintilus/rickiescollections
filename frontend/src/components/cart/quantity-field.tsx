@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 
+import { useT } from "#i18n";
 import { MinusIcon, PlusIcon } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 /** Quantity stepper; the form is only sent with the update button. */
 export function QuantityField({ id, initial }: { id: string; initial: number }) {
+  const t = useT();
   const [value, setValue] = useState(String(initial));
   const step = (delta: number) =>
     setValue((current) => String(Math.min(20, Math.max(1, (Number(current) || 0) + delta))));
@@ -18,14 +20,14 @@ export function QuantityField({ id, initial }: { id: string; initial: number }) 
         <button
           type="button"
           className="grid size-11 place-items-center disabled:opacity-35"
-          aria-label="Diminuer la quantité"
+          aria-label={t("Diminuer la quantité")}
           disabled={Number(value) <= 1}
           onClick={() => step(-1)}
         >
           <MinusIcon className="size-4" />
         </button>
         <label htmlFor={id} className="sr-only">
-          Quantité
+          {t("Quantité")}
         </label>
         <input
           id={id}
@@ -42,7 +44,7 @@ export function QuantityField({ id, initial }: { id: string; initial: number }) 
         <button
           type="button"
           className="grid size-11 place-items-center disabled:opacity-35"
-          aria-label="Augmenter la quantité"
+          aria-label={t("Augmenter la quantité")}
           disabled={Number(value) >= 20}
           onClick={() => step(1)}
         >
@@ -50,7 +52,7 @@ export function QuantityField({ id, initial }: { id: string; initial: number }) 
         </button>
       </div>
       <SubmitButton className={`btn btn-sm ${changed ? "btn-primary" : "btn-ghost"}`}>
-        Mettre à jour
+        {t("Mettre à jour")}
       </SubmitButton>
     </div>
   );

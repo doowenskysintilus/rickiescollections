@@ -1,16 +1,15 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
-import { formatMoney } from "@/lib/format";
+import { getT, titled } from "@/lib/i18n/server";
 import { ORDER_STATUS } from "@/lib/order-status";
 import { toCurrency } from "@/lib/params";
 import { api } from "@/services/api";
 import { requireUser } from "@/services/session";
 
-export const metadata: Metadata = { title: "Mes commandes" };
+export const generateMetadata = titled("Mes commandes");
 
 interface Row {
   number: string;
@@ -21,17 +20,18 @@ interface Row {
 }
 
 export default async function OrdersPage() {
+  const t = await getT();
   await requireUser();
   const result = await api<{ items: Row[] }>("/account/orders");
   if (!result.ok) return <Notice code={result.code} />;
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Mes commandes" />
+      <PageHeader title={t("Mes commandes")} />
       {result.data.items.length === 0 ? (
-        <EmptyState title="Aucune commande" detail="Vos achats apparaîtront ici.">
+        <EmptyState title={t("Aucune commande")} detail={t("Vos achats apparaîtront ici.")}>
           <Link href="/produits" className="btn btn-primary">
-            Voir la boutique
+            {t("Voir la boutique")}
           </Link>
         </EmptyState>
       ) : (
@@ -45,12 +45,12 @@ export default async function OrdersPage() {
                 <span>
                   <span className="block font-semibold">{order.number}</span>
                   <span className="text-sm text-muted">
-                    {new Date(order.created_at).toLocaleDateString("fr-CA")} ·{" "}
-                    {ORDER_STATUS[order.status] ?? order.status}
+                    {new Date(order.created_at).toLocaleDateString(t.tag)} ·{" "}
+                    {t.text(ORDER_STATUS[order.status] ?? order.status)}
                   </span>
                 </span>
                 <span className="font-bold tabular-nums">
-                  {formatMoney(order.total, toCurrency(order.currency))}
+                  {t.money(order.total, toCurrency(order.currency))}
                 </span>
               </Link>
             </li>

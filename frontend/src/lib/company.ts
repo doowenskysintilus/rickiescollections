@@ -21,6 +21,21 @@ export const COMPANY = {
   retention: "7 ans pour les commandes (obligations fiscales) ; le compte, jusqu'à sa suppression",
 };
 
+/** The same facts for the English pages: only what is written differently. */
+export const COMPANY_EN: typeof COMPANY = {
+  ...COMPANY,
+  address: "123 Exemple Street, Montréal, Quebec H0H 0H0, Canada (test)",
+  hours: "Monday to Friday, 9 a.m. to 5 p.m. (Eastern Time)",
+  privacyOfficer: "Test officer",
+  shippingDelay: "5 to 10 business days",
+  taxes: "GST, QST or HST depending on the province in Canada, state sales tax in the United States",
+  law: "Laws of Quebec and Canada; courts of the district of Montreal (test)",
+  finalSale:
+    "wigs and extensions that were worn or whose hygiene packaging is open, opened makeup, unsealed perfumes",
+  returnShipping: "paid by the customer, except for a defective item or an error on our part",
+  retention: "7 years for orders (tax obligations); the account, until it is deleted",
+};
+
 export const INFO_PAGES = [
   ["/a-propos", "À propos"],
   ["/conditions", "Conditions générales"],

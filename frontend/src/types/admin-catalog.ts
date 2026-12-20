@@ -17,6 +17,8 @@ export interface AdminProduct {
   title: string;
   slug: string;
   description: string;
+  title_en: string | null;
+  description_en: string | null;
   product_type: string;
   status: string;
   publication_violations: string[];

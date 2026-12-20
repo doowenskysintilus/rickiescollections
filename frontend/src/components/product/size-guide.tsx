@@ -1,28 +1,29 @@
+import { useT } from "#i18n";
 import { GUIDE_COLUMNS, SIZE_SYSTEMS, type SizeGuide } from "@/types/fashion";
 
 /** The brand's own guide, only the columns it gives: never a universal conversion. */
 export function SizeGuideTable({ guide, brand }: { guide: SizeGuide; brand: string }) {
+  const t = useT();
   const columns = GUIDE_COLUMNS.filter(([key]) => guide.rows.some((row) => row[key]));
   const link = /^https?:\/\//.test(guide.source);
 
   return (
     <details className="mt-6 rounded-card border border-line bg-surface p-4">
-      <summary className="lien cursor-pointer py-1 font-semibold">Guide des tailles</summary>
+      <summary className="lien cursor-pointer py-1 font-semibold">{t("Guide des tailles")}</summary>
       <p className="mt-2 text-sm text-muted">
-        Tailles de {brand} pour la catégorie {guide.category}, système{" "}
-        {SIZE_SYSTEMS[guide.size_system]}. Une autre marque peut tailler autrement.
+        {t("Tailles de {0} pour la catégorie {1}, système {2}. Une autre marque peut tailler autrement.", brand, guide.category, t.text(SIZE_SYSTEMS[guide.size_system]))}
       </p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-max text-left text-sm">
-          <caption className="sr-only">Guide des tailles de {brand}</caption>
+          <caption className="sr-only">{t("Guide des tailles de {0}", brand)}</caption>
           <thead>
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-4 font-semibold">
-                Taille
+                {t("Taille")}
               </th>
               {columns.map(([key, label]) => (
                 <th key={key} scope="col" className="py-2 pr-4 font-semibold">
-                  {label}
+                  {t.text(label)}
                 </th>
               ))}
             </tr>
@@ -35,7 +36,7 @@ export function SizeGuideTable({ guide, brand }: { guide: SizeGuide; brand: stri
                 </th>
                 {columns.map(([key]) => (
                   <td key={key} className="py-2 pr-4 tabular-nums">
-                    {row[key]?.replace(".", ",") ?? "—"}
+                    {(t.locale === "fr" ? row[key]?.replace(".", ",") : row[key]) ?? "—"}
                   </td>
                 ))}
               </tr>
@@ -45,10 +46,10 @@ export function SizeGuideTable({ guide, brand }: { guide: SizeGuide; brand: stri
       </div>
       {guide.notes && <p className="mt-3 max-w-prose text-sm">{guide.notes}</p>}
       <p className="mt-3 text-xs text-muted">
-        Source :{" "}
+        {t("Source :")}{" "}
         {link ? (
           <a href={guide.source} className="lien break-all" rel="noopener noreferrer nofollow">
-            guide publié par la marque
+            {t("guide publié par la marque")}
           </a>
         ) : (
           guide.source

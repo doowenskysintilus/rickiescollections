@@ -1,7 +1,7 @@
 "use server";
 
-import { redirect } from "next/navigation";
 
+import { go } from "@/lib/i18n/server";
 import { api } from "@/services/api";
 
 const decimal = (form: FormData, name: string) =>
@@ -22,5 +22,5 @@ export async function saveSettings(form: FormData) {
     },
   });
   const code = result.code === "validation_error" ? "invalid_settings" : result.code;
-  redirect(`/admin/parametres?m=${result.ok ? "ok" : code}`);
+  return go(`/admin/parametres?m=${result.ok ? "ok" : code}`);
 }

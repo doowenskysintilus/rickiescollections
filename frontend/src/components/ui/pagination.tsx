@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 
 /** Previous / next links that keep the current filters in the URL. */
 export function Pagination({
@@ -14,6 +15,7 @@ export function Pagination({
   pageSize: number;
   anchor?: string;
 }) {
+  const t = useT();
   const pages = Math.ceil(total / pageSize);
   if (pages <= 1) return null;
   const page = Math.min(Math.max(Number(params.page) || 1, 1), pages);
@@ -21,18 +23,18 @@ export function Pagination({
     `${path}?${new URLSearchParams({ ...params, page: String(target) })}${anchor ? `#${anchor}` : ""}`;
 
   return (
-    <nav aria-label="Pagination" className="mt-10 flex items-center justify-center gap-4">
+    <nav aria-label={t("Pagination")} className="mt-10 flex items-center justify-center gap-4">
       {page > 1 && (
         <Link href={href(page - 1)} className="btn btn-secondary btn-sm">
-          Précédent
+          {t("Précédent")}
         </Link>
       )}
       <p className="text-sm text-muted tabular-nums">
-        Page {page} sur {pages}
+        {t("Page {0} sur {1}", page, pages)}
       </p>
       {page < pages && (
         <Link href={href(page + 1)} className="btn btn-secondary btn-sm">
-          Suivant
+          {t("Suivant")}
         </Link>
       )}
     </nav>

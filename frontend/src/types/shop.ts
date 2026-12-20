@@ -55,6 +55,18 @@ export interface Profile {
   preferred_currency: string;
 }
 
+export interface SavedAddress {
+  id: number;
+  name: string;
+  line1: string;
+  line2: string;
+  city: string;
+  region: string;
+  postal_code: string;
+  country: string;
+  phone: string;
+}
+
 export interface AdminUser {
   id: number;
   email: string;

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.37.0
+
+- Site en anglais : chaque page de la boutique existe sous `/en`, avec un lien *English / Français*
+  dans l'en-tête et le menu. Pages légales comprises, à faire relire par un juriste. Les titres et
+  descriptions anglais se saisissent dans l'administration (produits, ensembles, collections) ;
+  sans eux, la boutique montre le français. L'administration reste en français.
+- Référencement : `/sitemap.xml`, `/robots.txt`, adresse canonique et version de l'autre langue,
+  données produit (prix, stock, avis), fil d'Ariane et image de partage.
+- Adresses enregistrées : proposées au moment de commander, gérées dans *Mon compte*.
+- Suppression du compte par le client, avec son mot de passe. Les commandes sont conservées.
+- Mesure des visites sans témoin, dans *Administration › Statistiques*.
+- En-tête : ne déborde plus sur tablette ni sur un très petit téléphone.
+- Migration 0022. L'API et le site doivent être publiés ensemble.
+
 ## 0.36.4
 
 - Recherche par photo : un objet que la boutique ne vend pas (un téléphone, par exemple) ne propose

@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { ACCESS, CART } from "@/lib/cookies";
+import { go } from "@/lib/i18n/server";
 import { api } from "@/services/api";
 import type { Cart, Me } from "@/types/shop";
 
@@ -13,13 +13,13 @@ export const getMe = cache(async (): Promise<Me | null> => {
 });
 
 export async function requireUser(): Promise<Me> {
-  return (await getMe()) ?? redirect("/connexion");
+  return (await getMe()) ?? (await go("/connexion"));
 }
 
 export async function requirePermission(permission: string): Promise<Me> {
   const me = await requireUser();
-  if (!me.permissions.includes(permission)) redirect("/compte");
-  if (me.mfa_missing) redirect("/admin/compte?m=mfa_setup_required");
+  if (!me.permissions.includes(permission)) return go("/compte");
+  if (me.mfa_missing) return go("/admin/compte?m=mfa_setup_required");
   return me;
 }
 

@@ -102,3 +102,13 @@ calculateur et aux statistiques.
 - `MEDIA_ROOT` (défaut `data/media`) doit être un volume persistant, sauvegardé avec la base de données.
 - Un proxy placé devant le site doit accepter des requêtes de 55 Mo (`client_max_body_size 55m` avec Nginx).
 - Avec plusieurs serveurs API, ce dossier doit être partagé.
+
+## Anglais, référencement et visites
+
+Après la mise à jour : `alembic upgrade head` (0022). Publiez l'API et le site ensemble.
+
+- `STORE_DOMAIN` sert aussi aux adresses du plan du site, des données produit et des images de
+  partage : il doit être le vrai domaine public.
+- Sans la même `STOREFRONT_KEY` des deux côtés, tous les visiteurs semblent venir du serveur du
+  site : le nombre de visiteurs est alors faux.
+- Une fois en ligne, déclarez `https://VOTRE-DOMAINE/sitemap.xml` dans Google Search Console.

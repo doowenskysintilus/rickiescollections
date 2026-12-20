@@ -1,19 +1,17 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { MissingRates, PeriodForm, StatTiles, type Tile } from "@/components/stats/period";
 import { RevenueChart } from "@/components/stats/revenue-chart";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
-import { formatMoney } from "@/lib/format";
+import { getT, go, titled } from "@/lib/i18n/server";
 import { ORDER_STATUS } from "@/lib/order-status";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { api } from "@/services/api";
 import { requireUser } from "@/services/session";
 
-export const metadata: Metadata = { title: "Mes ventes" };
+export const generateMetadata = titled("Mes ventes");
 
 type Summary = Record<"sales" | "commission" | "average_commission", string> &
   Record<"orders" | "items_sold", number>;
@@ -37,13 +35,13 @@ interface Report {
   recent: { paid_at: string; status: string; items: number; sales: string; commission: string }[];
 }
 
-const back = (
-  <Link href="/vendeur" className="lien text-sm font-semibold">
-    Retour à mon espace vendeur
-  </Link>
-);
-
 export default async function SellerSalesPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
+  const back = (
+    <Link href="/vendeur" className="lien text-sm font-semibold">
+      {t("Retour à mon espace vendeur")}
+    </Link>
+  );
   await requireUser();
   const params = await readParams(searchParams);
   const currency = toCurrency(params.currency);
@@ -53,68 +51,68 @@ export default async function SellerSalesPage({ searchParams }: { searchParams: 
     ...(params.end ? { end: params.end } : {}),
   });
   const result = await api<Report>(`/account/seller/stats?${query}`);
-  if (!result.ok && result.status === 404) redirect("/vendeur"); // not a seller yet
+  if (!result.ok && result.status === 404) return go("/vendeur"); // not a seller yet
   if (!result.ok) {
     return (
       <div className="mx-auto max-w-5xl space-y-5">
-        <PageHeader title="Mes ventes" />
+        <PageHeader title={t("Mes ventes")} />
         <Notice code={result.status === 422 ? "invalid_period" : result.code} />
         <Link href="/vendeur/ventes" className="btn btn-secondary">
-          Revenir aux 30 derniers jours
+          {t("Revenir aux 30 derniers jours")}
         </Link>
       </div>
     );
   }
   const report = result.data;
   const { summary, previous, lifetime } = report;
-  const money = (value: string) => formatMoney(value, report.currency);
+  const money = (value: string) => t.money(value, report.currency);
   const total = report.products.reduce((sum, line) => sum + Number(line.sales), 0);
 
   const tiles: Tile[] = [
     {
-      label: "Mes gains",
+      label: t("Mes gains"),
       value: money(summary.commission),
       now: +summary.commission,
       before: +previous.commission,
-      hint: "Commissions sur les ventes payées",
+      hint: t("Commissions sur les ventes payées"),
     },
     {
-      label: "Ventes",
+      label: t("Ventes"),
       value: String(summary.orders),
       now: summary.orders,
       before: previous.orders,
     },
     {
-      label: "Montant vendu",
+      label: t("Montant vendu"),
       value: money(summary.sales),
       now: +summary.sales,
       before: +previous.sales,
-      hint: "Prix des articles, sans la livraison",
+      hint: t("Prix des articles, sans la livraison"),
     },
     {
-      label: "Articles vendus",
+      label: t("Articles vendus"),
       value: String(summary.items_sold),
       now: summary.items_sold,
       before: previous.items_sold,
     },
     {
-      label: "Gain moyen par vente",
+      label: t("Gain moyen par vente"),
       value: money(summary.average_commission),
       now: +summary.average_commission,
       before: +previous.average_commission,
     },
     {
-      label: "Gains depuis le début",
+      label: t("Gains depuis le début"),
       value: money(lifetime.commission),
       now: 0,
       before: 0,
-      hint: `${lifetime.orders} ${lifetime.orders > 1 ? "ventes" : "vente"} au total`,
+      hint: t("{0} vente{1} au total", lifetime.orders, lifetime.orders > 1 ? "s" : ""),
     },
   ];
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Mes ventes" />
+      <PageHeader title={t("Mes ventes")} />
       <p className="mb-5">{back}</p>
       <PeriodForm
         path="/vendeur/ventes"
@@ -127,37 +125,37 @@ export default async function SellerSalesPage({ searchParams }: { searchParams: 
       <StatTiles tiles={tiles} />
 
       <div className="mb-8">
-        <RevenueChart series={report.series} currency={report.currency} title="Mes gains" />
+        <RevenueChart series={report.series} currency={report.currency} title={t("Mes gains")} />
       </div>
 
-      <h2 className="titre-section mb-4">Ventes par produit</h2>
+      <h2 className="titre-section mb-4">{t("Ventes par produit")}</h2>
       {report.products.length === 0 ? (
         <EmptyState
-          title="Aucune vente payée sur cette période"
-          detail="Partagez votre lien, ou choisissez une période plus longue."
+          title={t("Aucune vente payée sur cette période")}
+          detail={t("Partagez votre lien, ou choisissez une période plus longue.")}
         />
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[34rem] text-sm">
             <caption className="sr-only">
-              Ventes par produit du {report.start} au {report.end}, en {report.currency}
+              {t("Ventes par produit du {0} au {1}, en {2}", report.start, report.end, report.currency)}
             </caption>
             <thead className="border-b border-line text-left text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">
-                  Produit
+                  {t("Produit")}
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Ventes
+                  {t("Ventes")}
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Quantité
+                  {t("Quantité")}
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Montant vendu
+                  {t("Montant vendu")}
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Mes gains
+                  {t("Mes gains")}
                 </th>
               </tr>
             </thead>
@@ -194,26 +192,26 @@ export default async function SellerSalesPage({ searchParams }: { searchParams: 
 
       {report.recent.length > 0 && (
         <>
-          <h2 className="titre-section mb-4 mt-10">Dernières ventes</h2>
+          <h2 className="titre-section mb-4 mt-10">{t("Dernières ventes")}</h2>
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[34rem] text-sm">
-              <caption className="sr-only">Les 10 dernières ventes de la période</caption>
+              <caption className="sr-only">{t("Les 10 dernières ventes de la période")}</caption>
               <thead className="border-b border-line text-left text-muted">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold">
-                    Date
+                    {t("Date")}
                   </th>
                   <th scope="col" className="px-4 py-3 font-semibold">
-                    Statut
+                    {t("Statut")}
                   </th>
                   <th scope="col" className="px-4 py-3 text-right font-semibold">
-                    Articles
+                    {t("Articles")}
                   </th>
                   <th scope="col" className="px-4 py-3 text-right font-semibold">
-                    Montant vendu
+                    {t("Montant vendu")}
                   </th>
                   <th scope="col" className="px-4 py-3 text-right font-semibold">
-                    Mon gain
+                    {t("Mon gain")}
                   </th>
                 </tr>
               </thead>
@@ -221,9 +219,9 @@ export default async function SellerSalesPage({ searchParams }: { searchParams: 
                 {report.recent.map((sale, i) => (
                   <tr key={`${sale.paid_at}-${i}`}>
                     <td className="px-4 py-3 tabular-nums">
-                      {new Date(sale.paid_at).toLocaleDateString("fr-CA", { timeZone: "UTC" })}
+                      {new Date(sale.paid_at).toLocaleDateString(t.tag, { timeZone: "UTC" })}
                     </td>
-                    <td className="px-4 py-3">{ORDER_STATUS[sale.status] ?? sale.status}</td>
+                    <td className="px-4 py-3">{t.text(ORDER_STATUS[sale.status] ?? sale.status)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{sale.items}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{money(sale.sales)}</td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">
@@ -237,9 +235,7 @@ export default async function SellerSalesPage({ searchParams }: { searchParams: 
         </>
       )}
       <p className="mt-4 text-xs text-muted">
-        Ventes payées entre le {report.start} et le {report.end} (heure UTC). Une commande annulée
-        ou remboursée ne compte plus. Le gain d’une commande est réparti entre ses articles selon
-        leur prix. Les gains sont versés par la boutique.
+        {t("Ventes payées entre le {0} et le {1} (heure UTC). Une commande annulée ou remboursée ne compte plus. Le gain d’une commande est réparti entre ses articles selon leur prix. Les gains sont versés par la boutique.", report.start, report.end)}
       </p>
     </div>
   );

@@ -1,7 +1,10 @@
+import { useT } from "#i18n";
+
 export default function Loading() {
+  const t = useT();
   return (
     <div role="status">
-      <span className="sr-only">Chargement…</span>
+      <span className="sr-only">{t("Chargement…")}</span>
       <div className="skeleton h-10 w-56" />
       <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {[0, 1, 2, 3].map((card) => (

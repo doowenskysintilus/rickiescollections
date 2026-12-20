@@ -1,6 +1,12 @@
 {
   "name": "haircare-storefront",
   "private": true,
+  "imports": {
+    "#i18n": {
+      "react-server": "./src/lib/i18n/server.ts",
+      "default": "./src/lib/i18n/client.tsx"
+    }
+  },
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3000",
     "build": "next build",

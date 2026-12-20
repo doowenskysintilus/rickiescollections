@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 
 import {
   ACCESS,
@@ -12,6 +11,7 @@ import {
   REFRESH,
   type Tokens,
 } from "@/lib/cookies";
+import { go } from "@/lib/i18n/server";
 import { visitorHeaders } from "@/lib/visitor";
 import { api } from "@/services/api";
 
@@ -53,7 +53,7 @@ export async function login(form: FormData): Promise<string> {
   });
   if (!result.ok) return result.code || "error";
   await openSession(result.data);
-  redirect("/compte");
+  return go("/compte");
 }
 
 export async function register(form: FormData) {
@@ -66,9 +66,9 @@ export async function register(form: FormData) {
       last_name: text(form, "last_name"),
     },
   });
-  if (!result.ok) redirect(`/inscription?m=${result.code}`);
+  if (!result.ok) return go(`/inscription?m=${result.code}`);
   await openSession(result.data);
-  redirect("/compte");
+  return go("/compte");
 }
 
 export async function logout() {
@@ -85,7 +85,7 @@ export async function logout() {
     jar.delete(name);
   }
   jar.delete(CART);
-  redirect("/");
+  return go("/");
 }
 
 export async function updateProfile(form: FormData) {
@@ -98,7 +98,7 @@ export async function updateProfile(form: FormData) {
       preferred_currency: text(form, "preferred_currency"),
     },
   });
-  redirect(`/compte?m=${result.ok ? "ok" : result.code}`);
+  return go(`/compte?m=${result.ok ? "ok" : result.code}`);
 }
 
 export async function changePassword(form: FormData) {
@@ -109,9 +109,9 @@ export async function changePassword(form: FormData) {
       new_password: text(form, "new_password"),
     },
   });
-  if (!result.ok) redirect(`${back(form, "/compte")}?m=${result.code}`);
+  if (!result.ok) return go(`${back(form, "/compte")}?m=${result.code}`);
   await closeSession(); // every session, including this one, is now invalid
-  redirect("/connexion?m=password_changed");
+  return go("/connexion?m=password_changed");
 }
 
 export async function forgotPassword(form: FormData) {
@@ -119,7 +119,7 @@ export async function forgotPassword(form: FormData) {
     method: "POST",
     body: { email: text(form, "email") },
   });
-  redirect(`/mot-de-passe/oublie?m=${result.ok ? "reset_sent" : result.code}`);
+  return go(`/mot-de-passe/oublie?m=${result.ok ? "reset_sent" : result.code}`);
 }
 
 export async function resetPassword(form: FormData) {
@@ -129,10 +129,10 @@ export async function resetPassword(form: FormData) {
     body: { token, new_password: text(form, "new_password") },
   });
   if (!result.ok) {
-    redirect(`/mot-de-passe/nouveau?jeton=${encodeURIComponent(token)}&m=${result.code}`);
+    return go(`/mot-de-passe/nouveau?jeton=${encodeURIComponent(token)}&m=${result.code}`);
   }
   await closeSession();
-  redirect("/connexion?m=password_changed");
+  return go("/connexion?m=password_changed");
 }
 
 export async function verifyEmail(form: FormData) {
@@ -140,12 +140,12 @@ export async function verifyEmail(form: FormData) {
     method: "POST",
     body: { token: text(form, "token") },
   });
-  redirect(`/compte/confirmer?m=${result.ok ? "email_verified" : result.code}`);
+  return go(`/compte/confirmer?m=${result.ok ? "email_verified" : result.code}`);
 }
 
 export async function resendVerification() {
   const result = await api("/auth/email/resend", { method: "POST" });
-  redirect(`/compte?m=${result.ok ? "email_sent" : result.code}`);
+  return go(`/compte?m=${result.ok ? "email_sent" : result.code}`);
 }
 
 export interface MfaSecret {
@@ -167,7 +167,7 @@ export async function enableMfa(form: FormData): Promise<string> {
   });
   if (!result.ok) return result.code || "error";
   await closeSession();
-  redirect("/connexion?m=mfa_on");
+  return go("/connexion?m=mfa_on");
 }
 
 export async function disableMfa(form: FormData) {
@@ -175,7 +175,7 @@ export async function disableMfa(form: FormData) {
     method: "POST",
     body: { password: text(form, "password"), code: text(form, "code") },
   });
-  if (!result.ok) redirect(`${back(form, "/compte/securite")}?m=${result.code}`);
+  if (!result.ok) return go(`${back(form, "/compte/securite")}?m=${result.code}`);
   await closeSession();
-  redirect("/connexion?m=mfa_off");
+  return go("/connexion?m=mfa_off");
 }

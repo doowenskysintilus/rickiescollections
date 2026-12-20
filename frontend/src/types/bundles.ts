@@ -66,6 +66,8 @@ export interface BundleDraft {
   title: string;
   slug: string;
   description: string;
+  title_en?: string | null;
+  description_en?: string | null;
   image_url: string | null;
   bundle_type: BundleType;
   assembly_supplier_id: number | null;

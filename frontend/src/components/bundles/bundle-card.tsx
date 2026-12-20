@@ -1,11 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 
 import { Price } from "@/components/product/Price";
 import type { PublicBundle } from "@/types/bundles";
 import type { Currency } from "@/types/catalog";
 
 export function BundleCard({ bundle, currency }: { bundle: PublicBundle; currency: Currency }) {
+  const t = useT();
   const photos = bundle.image_url
     ? [bundle.image_url]
     : bundle.items.flatMap((i) => i.choices[0]?.image_url ?? []).slice(0, 4);
@@ -41,7 +43,7 @@ export function BundleCard({ bundle, currency }: { bundle: PublicBundle; currenc
         <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
           {bundle.price && (
             <span className="text-lg">
-              {bundle.price_varies && <span className="text-sm">Dès </span>}
+              {bundle.price_varies && <span className="text-sm">{t("Dès")}{" "}</span>}
               <Price
                 price={bundle.price}
                 compareAt={cheaper ? bundle.separate_price : null}
@@ -51,12 +53,12 @@ export function BundleCard({ bundle, currency }: { bundle: PublicBundle; currenc
           )}
           <span className={`badge ${bundle.in_stock ? "badge-neutre" : "badge-danger"}`}>
             {!bundle.in_stock
-              ? "Épuisé"
+              ? t("Épuisé")
               : bundle.physical
-                ? "Un colis assemblé"
+                ? t("Un colis assemblé")
                 : bundle.max_parcels > 1
-                  ? `Jusqu’à ${bundle.max_parcels} colis`
-                  : "Non assemblé"}
+                  ? t("Jusqu’à {0} colis", bundle.max_parcels)
+                  : t("Non assemblé")}
           </span>
         </span>
       </span>

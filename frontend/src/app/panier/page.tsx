@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { QuantityField } from "@/components/cart/quantity-field";
@@ -8,27 +7,28 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { setBundleQuantity, setQuantity } from "@/features/cart/actions";
-import { formatMoney } from "@/lib/format";
+import { getT, titled } from "@/lib/i18n/server";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { getCart } from "@/services/session";
 
-export const metadata: Metadata = { title: "Mon panier" };
+export const generateMetadata = titled("Mon panier");
 
 export default async function CartPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const params = await readParams(searchParams);
   const cart = await getCart(toCurrency(params.currency));
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Mon panier" />
+      <PageHeader title={t("Mon panier")} />
       <Notice code={params.m} />
       {!cart || cart.items.length + cart.bundles.length === 0 ? (
         <EmptyState
-          title="Votre panier est vide"
-          detail="Ajoutez un produit pour le retrouver ici."
+          title={t("Votre panier est vide")}
+          detail={t("Ajoutez un produit pour le retrouver ici.")}
         >
           <Link href="/produits" className="btn btn-primary">
-            Voir la boutique
+            {t("Voir la boutique")}
           </Link>
         </EmptyState>
       ) : (
@@ -55,7 +55,7 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
                       >
                         {line.title}
                       </Link>
-                      <p className="text-sm text-muted">{line.name}</p>
+                      <p className="text-sm text-muted">{t.variant(line.name)}</p>
                       <p className="text-sm">
                         <Price
                           price={line.unit_price}
@@ -65,12 +65,12 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
                       </p>
                     </div>
                     <p className="font-bold tabular-nums">
-                      <span className="sr-only">Total de la ligne : </span>
-                      {formatMoney(line.line_total, cart.currency)}
+                      <span className="sr-only">{t("Total de la ligne :")}{" "}</span>
+                      {t.money(line.line_total, cart.currency)}
                     </p>
                   </div>
                   {!line.available && (
-                    <p className="badge badge-danger mt-2">Indisponible</p>
+                    <p className="badge badge-danger mt-2">{t("Indisponible")}</p>
                   )}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <form action={setQuantity}>
@@ -85,7 +85,7 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
                       <input type="hidden" name="variant_id" value={line.variant_id} />
                       <input type="hidden" name="quantity" value="0" />
                       <SubmitButton className="btn btn-ghost btn-sm !text-danger">
-                        Retirer
+                        {t("Retirer")}
                       </SubmitButton>
                     </form>
                   </div>
@@ -113,8 +113,8 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
                       {line.title}
                     </Link>
                     <p className="font-bold tabular-nums">
-                      <span className="sr-only">Total de la ligne : </span>
-                      {formatMoney(line.line_total, cart.currency)}
+                      <span className="sr-only">{t("Total de la ligne :")}{" "}</span>
+                      {t.money(line.line_total, cart.currency)}
                     </p>
                   </div>
                   <ul className="mt-1 text-sm text-muted">
@@ -123,17 +123,17 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
                     ))}
                   </ul>
                   {line.packaging.length > 0 && (
-                    <p className="mt-1 text-sm">Emballage : {line.packaging.join(", ")}</p>
+                    <p className="mt-1 text-sm">{t("Emballage : {0}", line.packaging.join(", "))}</p>
                   )}
                   {line.gift_message && (
-                    <p className="mt-1 break-words text-sm">Carte : « {line.gift_message} »</p>
+                    <p className="mt-1 break-words text-sm">{t("Carte : « {0} »", line.gift_message)}</p>
                   )}
                   <p className="mt-1 text-sm">
                     {line.physical
-                      ? "Un seul colis assemblé."
-                      : "Articles non assemblés : plusieurs colis et dates de livraison possibles."}
+                      ? t("Un seul colis assemblé.")
+                      : t("Articles non assemblés : plusieurs colis et dates de livraison possibles.")}
                   </p>
-                  {!line.available && <p className="badge badge-danger mt-2">Indisponible</p>}
+                  {!line.available && <p className="badge badge-danger mt-2">{t("Indisponible")}</p>}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <form action={setBundleQuantity}>
                       <input type="hidden" name="line_id" value={line.id} />
@@ -147,7 +147,7 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
                       <input type="hidden" name="line_id" value={line.id} />
                       <input type="hidden" name="quantity" value="0" />
                       <SubmitButton className="btn btn-ghost btn-sm !text-danger">
-                        Retirer
+                        {t("Retirer")}
                       </SubmitButton>
                     </form>
                   </div>
@@ -156,23 +156,23 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
             ))}
           </ul>
 
-          <section aria-label="Récapitulatif" className="card p-6 lg:sticky lg:top-24">
-            <h2 className="titre-section">Récapitulatif</h2>
+          <section aria-label={t("Récapitulatif")} className="card p-6 lg:sticky lg:top-24">
+            <h2 className="titre-section">{t("Récapitulatif")}</h2>
             <p className="mt-4 flex flex-wrap justify-between gap-2 text-lg" aria-live="polite">
-              <span>Sous-total :</span>
+              <span>{t("Sous-total :")}</span>
               <strong className="tabular-nums">
-                {formatMoney(cart.subtotal, cart.currency)}
+                {t.money(cart.subtotal, cart.currency)}
               </strong>
             </p>
-            <p className="mt-1 text-sm text-muted">Livraison indiquée à l’étape suivante.</p>
+            <p className="mt-1 text-sm text-muted">{t("Livraison indiquée à l’étape suivante.")}</p>
             <Link
               href={`/commande?currency=${cart.currency}`}
               className="btn btn-primary mt-5 w-full"
             >
-              Passer la commande
+              {t("Passer la commande")}
             </Link>
             <Link href="/produits" className="lien mt-4 block text-center text-sm">
-              Continuer mes achats
+              {t("Continuer mes achats")}
             </Link>
           </section>
         </div>

@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/format";
+import { useT } from "#i18n";
 
 export function Price({
   price,
@@ -9,15 +9,16 @@ export function Price({
   compareAt: string | null;
   currency: string;
 }) {
+  const t = useT();
   return (
     <span className="tabular-nums">
       <span className={compareAt ? "font-bold text-prune" : "font-bold"}>
-        {formatMoney(price, currency)}
+        {t.money(price, currency)}
       </span>
       {compareAt && (
         <s className="ml-2 text-[0.85em] font-normal text-muted">
-          <span className="sr-only">Prix courant : </span>
-          {formatMoney(compareAt, currency)}
+          <span className="sr-only">{t("Prix courant :")}{" "}</span>
+          {t.money(compareAt, currency)}
         </s>
       )}
     </span>

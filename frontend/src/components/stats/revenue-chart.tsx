@@ -1,28 +1,25 @@
-import { formatMoney } from "@/lib/format";
+import { useT } from "#i18n";
 
-const day = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", timeZone: "UTC" });
-const month = new Intl.DateTimeFormat("fr-CA", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function label(period: string): string {
-  return period.length === 7
-    ? month.format(new Date(`${period}-01`))
-    : day.format(new Date(period));
-}
 
 /** An amount per day or month: one series, so one color and no legend. */
 export function RevenueChart({
   series,
   currency,
-  title = "Chiffre d’affaires",
+  title,
 }: {
   series: { period: string; revenue: string }[];
   currency: string;
   title?: string;
 }) {
+  const t = useT();
+  const day = new Intl.DateTimeFormat(t.tag, { day: "numeric", month: "short", timeZone: "UTC" });
+  const month = new Intl.DateTimeFormat(t.tag, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const label = (period: string) =>
+    period.length === 7 ? month.format(new Date(`${period}-01`)) : day.format(new Date(period));
   const max = Math.max(...series.map((p) => Number(p.revenue)), 0);
   // A round top value for the scale: 1, 2 or 5 times a power of ten.
   const step = max > 0 ? 10 ** Math.floor(Math.log10(max)) : 1;
@@ -33,7 +30,9 @@ export function RevenueChart({
   return (
     <figure className="card p-5 sm:p-6">
       <figcaption className="mb-4 font-semibold">
-        {title} par {series[0]?.period.length === 7 ? "mois" : "jour"}
+        {series[0]?.period.length === 7
+          ? t("{0} par mois", title ?? t("Chiffre d’affaires"))
+          : t("{0} par jour", title ?? t("Chiffre d’affaires"))}
       </figcaption>
       <div className="grid grid-cols-[auto_1fr] gap-x-3">
         <div
@@ -46,7 +45,7 @@ export function RevenueChart({
               className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
               style={{ top: `${i * 50}%` }}
             >
-              {formatMoney(String(tick), currency).replace(/,00\s/, " ")}
+              {t.money(String(tick), currency).replace(/,00(?=\s)|\.00$/, "")}
             </span>
           ))}
         </div>
@@ -61,7 +60,7 @@ export function RevenueChart({
           ))}
           <ol
             className="absolute inset-0 flex items-end gap-[2px]"
-            aria-label="Montants par période"
+            aria-label={t("Montants par période")}
           >
             {series.map((point, i) => {
               // Tooltips near an edge align to it so they stay inside the card.
@@ -72,7 +71,7 @@ export function RevenueChart({
                     ? "right-0"
                     : "left-1/2 -translate-x-1/2";
               const height = (Number(point.revenue) / top) * 100;
-              const text = `${label(point.period)} : ${formatMoney(point.revenue, currency)}`;
+              const text = `${t("{0} :", label(point.period))} ${t.money(point.revenue, currency)}`;
               return (
                 <li
                   key={point.period}

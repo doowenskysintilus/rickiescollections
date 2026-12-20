@@ -124,6 +124,27 @@ export default async function NewProductPage({ searchParams }: { searchParams: S
             )}
           </div>
 
+          <Field
+            label="Nom en anglais (facultatif)"
+            name="title_en"
+            lang="en"
+            maxLength={200}
+            hint="Sans lui, le site anglais montre le nom français."
+          />
+          <div>
+            <label htmlFor="champ-description-en" className="label">
+              Description en anglais (facultatif)
+            </label>
+            <textarea
+              id="champ-description-en"
+              name="description_en"
+              lang="en"
+              rows={3}
+              maxLength={20000}
+              className="input"
+            />
+          </div>
+
           {found && found.images.length > 0 && (
             <fieldset>
               <legend className="label">Photos trouvées ({found.images.length})</legend>

@@ -1,7 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
-import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Price } from "@/components/product/Price";
@@ -9,6 +8,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { removeFromCompare } from "@/features/catalog/shopper-actions";
 import { COMPARE } from "@/lib/cookies";
+import type { Key, Translate } from "@/lib/i18n/core";
+import { getT, titled } from "@/lib/i18n/server";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
 import { getProduct } from "@/services/catalog";
 import type { Product } from "@/types/catalog";
@@ -22,22 +23,22 @@ import {
   type Fragrance,
 } from "@/types/fragrance";
 
-export const metadata: Metadata = { title: "Comparer des parfums" };
+export const generateMetadata = titled("Comparer des parfums");
 
-const UNKNOWN = "Non communiqué";
-const ROWS: [string, (f: Fragrance) => string][] = [
-  ["Concentration", (f) => (f.concentration ? CONCENTRATIONS[f.concentration] : "")],
-  ["Famille olfactive", (f) => (f.family ? FAMILIES[f.family] : "")],
-  ["Pour", (f) => (f.audience ? AUDIENCES[f.audience] : "")],
-  ["Intensité", (f) => (f.intensity ? INTENSITIES[f.intensity] : "")],
+const ROWS: [Key, (f: Fragrance, t: Translate) => string][] = [
+  ["Concentration", (f, t) => t.text(f.concentration ? CONCENTRATIONS[f.concentration] : "")],
+  ["Famille olfactive", (f, t) => t.text(f.family ? FAMILIES[f.family] : "")],
+  ["Pour", (f, t) => t.text(f.audience ? AUDIENCES[f.audience] : "")],
+  ["Intensité", (f, t) => t.text(f.intensity ? INTENSITIES[f.intensity] : "")],
   ["Notes de tête", (f) => f.top_notes.join(", ")],
   ["Notes de cœur", (f) => f.heart_notes.join(", ")],
   ["Notes de fond", (f) => f.base_notes.join(", ")],
-  ["Occasions", (f) => f.occasions.map((o) => OCCASIONS[o]).join(", ")],
-  ["Saisons", (f) => f.seasons.map((s) => SEASONS[s]).join(", ")],
+  ["Occasions", (f, t) => f.occasions.map((o) => t.text(OCCASIONS[o])).join(", ")],
+  ["Saisons", (f, t) => f.seasons.map((s) => t.text(SEASONS[s])).join(", ")],
 ];
 
 export default async function ComparePage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const currency = toCurrency((await readParams(searchParams)).currency);
   const slugs = ((await cookies()).get(COMPARE)?.value ?? "").split(",").filter(Boolean);
   // A perfume withdrawn since it was added simply drops out.
@@ -47,19 +48,19 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
 
   return (
     <>
-      <PageHeader title="Comparer des parfums">
+      <PageHeader title={t("Comparer des parfums")}>
         <p className="max-w-prose text-white/75">
-          Jusqu’à quatre parfums côte à côte. Ajoutez-en depuis leur fiche avec « Comparer ».
+          {t("Jusqu’à quatre parfums côte à côte. Ajoutez-en depuis leur fiche avec « Comparer ».")}
         </p>
       </PageHeader>
 
       {products.length === 0 ? (
         <EmptyState
-          title="Aucun parfum à comparer"
-          detail="Ouvrez la fiche d’un parfum et choisissez « Comparer »."
+          title={t("Aucun parfum à comparer")}
+          detail={t("Ouvrez la fiche d’un parfum et choisissez « Comparer ».")}
         >
           <Link href="/parfums" className="btn btn-primary">
-            Voir les parfums
+            {t("Voir les parfums")}
           </Link>
         </EmptyState>
       ) : (
@@ -68,7 +69,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
             className="w-full table-fixed border-collapse text-sm"
             style={{ minWidth: `${6 + 7 * products.length}rem` }}
           >
-            <caption className="sr-only">Comparaison des parfums choisis</caption>
+            <caption className="sr-only">{t("Comparaison des parfums choisis")}</caption>
             <thead>
               <tr>
                 <td className="sticky left-0 w-24 bg-surface sm:w-40" />
@@ -91,7 +92,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
                     <p className="mt-1 text-muted">{product.brand.name}</p>
                     <form action={removeFromCompare} className="mt-2">
                       <input type="hidden" name="slug" value={product.slug} />
-                      <SubmitButton className="btn btn-secondary btn-sm">Retirer</SubmitButton>
+                      <SubmitButton className="btn btn-secondary btn-sm">{t("Retirer")}</SubmitButton>
                     </form>
                   </th>
                 ))}
@@ -103,14 +104,14 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
                   scope="row"
                   className="sticky left-0 break-words bg-surface p-2 text-left align-top font-semibold sm:p-4"
                 >
-                  Formats et prix
+                  {t("Formats et prix")}
                 </th>
                 {products.map((product) => (
                   <td key={product.id} className="break-words p-2 align-top sm:p-4">
                     <ul className="space-y-1">
                       {product.variants.map((variant) => (
                         <li key={variant.id} className="flex flex-wrap justify-between gap-x-3">
-                          <span>{variant.name}</span>
+                          <span>{t.variant(variant.name)}</span>
                           <Price
                             price={variant.price}
                             compareAt={variant.compare_at_price}
@@ -128,16 +129,16 @@ export default async function ComparePage({ searchParams }: { searchParams: Sear
                     scope="row"
                     className="sticky left-0 break-words bg-surface p-2 text-left align-top font-semibold sm:p-4"
                   >
-                    {label}
+                    {t(label)}
                   </th>
                   {products.map((product) => {
-                    const value = product.fragrance ? read(product.fragrance) : "";
+                    const value = product.fragrance ? read(product.fragrance, t) : "";
                     return (
                       <td
                         key={product.id}
                         className={`break-words p-2 align-top sm:p-4 ${value ? "" : "text-muted"}`}
                       >
-                        {value || UNKNOWN}
+                        {value || t("Non communiqué")}
                       </td>
                     );
                   })}

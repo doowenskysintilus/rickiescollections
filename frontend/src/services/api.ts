@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 
 import { ACCESS, API_URL, CART } from "@/lib/cookies";
+import { localize } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
 import { visitorHeaders } from "@/lib/visitor";
 
 export interface ApiResult<T> {
@@ -36,6 +38,6 @@ export async function api<T = unknown>(
     ok: response.ok,
     status: response.status,
     code: (data as { code?: string } | null)?.code ?? "",
-    data: data as T,
+    data: localize(await getLocale(), data as T),
   };
 }

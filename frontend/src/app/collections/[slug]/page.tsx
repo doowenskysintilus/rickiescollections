@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
@@ -8,7 +8,9 @@ import { ProductCard } from "@/components/catalog/ProductCard";
 import { LookBuilder } from "@/components/collections/look-builder";
 import { PageHeader } from "@/components/layout/page-header";
 import { Notice } from "@/components/ui/form";
+import { getT } from "@/lib/i18n/server";
 import { readParams, toCurrency, type SearchParams } from "@/lib/params";
+import { sharing, summary } from "@/lib/seo";
 import { getCollection } from "@/services/catalog";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: SearchParams };
@@ -16,22 +18,30 @@ type Props = { params: Promise<{ slug: string }>; searchParams: SearchParams };
 const loadCollection = cache(getCollection);
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const t = await getT();
   const currency = toCurrency((await readParams(searchParams)).currency);
   const collection = await loadCollection((await params).slug, currency);
+  if (!collection) return { title: t("Collection introuvable") };
   return {
-    title: collection?.title ?? "Collection introuvable",
-    description: collection?.description.slice(0, 160) || undefined,
+    title: collection.title,
+    description: summary(collection.description),
+    openGraph: sharing(
+      t.locale,
+      `/collections/${collection.slug}`,
+      collection.image_url ?? undefined,
+    ),
   };
 }
 
 export default async function CollectionPage({ params, searchParams }: Props) {
+  const t = await getT();
   const { currency: wanted, m } = await readParams(searchParams);
   const currency = toCurrency(wanted);
   const collection = await loadCollection((await params).slug, currency);
   if (!collection) notFound();
   const back = (
     <Link href={`/collections?currency=${currency}`} className="lien inline-block py-1 text-sm">
-      Toutes les collections et les looks
+      {t("Toutes les collections et les looks")}
     </Link>
   );
 
@@ -64,7 +74,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
           {collection.image_url && (
             <img
               src={collection.image_url}
-              alt={`Le look ${collection.title}`}
+              alt={t("Le look {0}", collection.title)}
               width={600}
               height={750}
               className="card aspect-[4/5] w-full object-cover"
@@ -79,24 +89,22 @@ export default async function CollectionPage({ params, searchParams }: Props) {
         <div className="min-w-0">
           <div className="mb-6 rounded-control bg-prune-pale p-4 text-sm">
             <p>
-              <strong>Chaque pièce est vendue séparément.</strong> Elles peuvent venir de
-              fournisseurs différents et arriver en plusieurs colis, à des dates différentes.
-              Chaque colis a son propre suivi, visible dans votre commande.
+              <strong>{t("Chaque pièce est vendue séparément.")}</strong>{" "}{t("Elles peuvent venir de fournisseurs différents et arriver en plusieurs colis, à des dates différentes. Chaque colis a son propre suivi, visible dans votre commande.")}
             </p>
           </div>
           <LookBuilder key={currency} look={collection} />
           <p className="mt-4 text-sm text-muted">
-            Prix en {currency}.{" "}
+            {t("Prix en {0}.", currency)}{" "}
             <Link
               href={`?currency=${currency === "CAD" ? "USD" : "CAD"}`}
               scroll={false}
               className="lien"
             >
-              Voir en {currency === "CAD" ? "USD" : "CAD"}
+              {t("Voir en {0}", currency === "CAD" ? "USD" : "CAD")}
             </Link>
-            . Chaque pièce suit ses propres{" "}
+            {t(". Chaque pièce suit ses propres")}{" "}
             <Link href="/retours" className="lien">
-              conditions de retour
+              {t("conditions de retour")}
             </Link>
             .
           </p>

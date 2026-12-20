@@ -1,3 +1,5 @@
+import { useT } from "#i18n";
+
 /** Belongs to the filter form, so changing the order keeps every filter. */
 export function SortSelect({
   form,
@@ -8,10 +10,11 @@ export function SortSelect({
   value: string;
   searching: boolean;
 }) {
+  const t = useT();
   return (
     <div className="flex items-center gap-2">
       <label htmlFor="tri" className="shrink-0 text-sm font-semibold">
-        Trier par
+        {t("Trier par")}
       </label>
       <select
         id="tri"
@@ -20,11 +23,11 @@ export function SortSelect({
         defaultValue={value}
         className="input !w-auto"
       >
-        {searching && <option value="">Pertinence</option>}
-        <option value={searching ? "recent" : ""}>Nouveautés</option>
-        <option value="price_asc">Prix croissant</option>
-        <option value="price_desc">Prix décroissant</option>
-        <option value="popular">Les plus vendus</option>
+        {searching && <option value="">{t("Pertinence")}</option>}
+        <option value={searching ? "recent" : ""}>{t("Nouveautés")}</option>
+        <option value="price_asc">{t("Prix croissant")}</option>
+        <option value="price_desc">{t("Prix décroissant")}</option>
+        <option value="popular">{t("Les plus vendus")}</option>
       </select>
     </div>
   );

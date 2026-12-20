@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 
 import { INFO_PAGES } from "@/lib/company";
 
@@ -27,6 +28,7 @@ const COLUMNS = [
 ] as const;
 
 export function SiteFooter() {
+  const t = useT();
   return (
     <footer className="mt-20 bg-ebene text-white">
       <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
@@ -35,17 +37,17 @@ export function SiteFooter() {
             Rickie <span className="font-medium text-or">Collection</span>
           </p>
           <p className="mt-3 max-w-xs text-sm text-white/70">
-            Perruques, mèches, soins capillaires et bijoux pour le Canada et les États-Unis.
+            {t("Perruques, mèches, soins capillaires et bijoux pour le Canada et les États-Unis.")}
           </p>
         </div>
         {COLUMNS.map((column) => (
-          <nav key={column.title} aria-label={column.title}>
-            <p className="text-sm font-semibold text-or">{column.title}</p>
+          <nav key={column.title} aria-label={t(column.title)}>
+            <p className="text-sm font-semibold text-or">{t(column.title)}</p>
             <ul className="mt-2">
               {column.links.map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} className="inline-block py-2 text-sm text-white/80 hover:text-white">
-                    {label}
+                    {t(label)}
                   </Link>
                 </li>
               ))}
@@ -54,7 +56,7 @@ export function SiteFooter() {
         ))}
       </div>
       <p className="border-t border-white/10 px-5 py-5 text-center text-sm text-white/60">
-        Version de développement : produits fictifs, aucun article ne sera expédié.
+        {t("Version de développement : produits fictifs, aucun article ne sera expédié.")}
       </p>
     </footer>
   );

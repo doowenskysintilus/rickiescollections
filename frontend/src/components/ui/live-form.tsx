@@ -3,13 +3,17 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 
+import { useT } from "#i18n";
+import { localPath } from "@/lib/i18n/core";
+
 const TYPING_PAUSE_MS = 350;
 
 /**
  * A GET form that applies itself: at once for a choice, after a short pause for typing.
  * The URL holds the state. Fields must not be keyed by their value, or typing loses the focus.
  */
-export function LiveForm({ action, ...props }: React.ComponentProps<"form"> & { action: string }) {
+export function LiveForm({ action: path, ...props }: React.ComponentProps<"form"> & { action: string }) {
+  const action = localPath(useT().locale, path);
   const router = useRouter();
   const params = useSearchParams();
   const ref = useRef<HTMLFormElement>(null);

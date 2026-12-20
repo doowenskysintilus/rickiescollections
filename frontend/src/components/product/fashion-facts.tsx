@@ -1,3 +1,5 @@
+import { useT } from "#i18n";
+import type { Translate } from "@/lib/i18n/core";
 import {
   FASHION_AUDIENCES,
   FASHION_SEASONS,
@@ -7,48 +9,47 @@ import {
   type Fashion,
 } from "@/types/fashion";
 
-const COUNTRIES = new Intl.DisplayNames(["fr-CA"], { type: "region" });
-
-export function country(code: string): string {
+export function country(code: string, t: Translate): string {
   try {
-    return COUNTRIES.of(code) ?? code;
+    return new Intl.DisplayNames([t.tag], { type: "region" }).of(code) ?? code;
   } catch {
     return code;
   }
 }
 
 /** Materials grouped by part: "Tige : cuir véritable 100 %". */
-export function composition(fashion: Fashion): [string, string][] {
+export function composition(fashion: Fashion, t: Translate): [string, string][] {
   const parts = new Map<string, string[]>();
   for (const line of fashion.composition) {
-    const text = `${MATERIALS[line.material]}${line.percent ? ` ${line.percent} %` : ""}`;
+    const text = `${t.text(MATERIALS[line.material])}${line.percent ? ` ${line.percent} %` : ""}`;
     parts.set(line.part, [...(parts.get(line.part) ?? []), text]);
   }
-  return [...parts].map(([part, materials]) => [part || "Matière", materials.join(", ")]);
+  return [...parts].map(([part, materials]) => [part ? t.text(part) : t("Matière"), materials.join(", ")]);
 }
 
 /** Only the facts on record: an unknown one is left out, never guessed. */
 export function FashionFacts({ fashion }: { fashion: Fashion }) {
+  const t = useT();
   const facts = [
-    ...composition(fashion),
-    ["Pour", fashion.audience && FASHION_AUDIENCES[fashion.audience]],
-    ["Coupe", fashion.fit && FITS[fashion.fit]],
-    ["Tailles", fashion.size_system && SIZE_SYSTEMS[fashion.size_system]],
-    ["Fabriqué en", fashion.origin_country && country(fashion.origin_country)],
-    ["Fermeture", fashion.closure],
-    ["Compartiments", fashion.compartments?.toString()],
+    ...composition(fashion, t),
+    [t("Pour"), fashion.audience && t.text(FASHION_AUDIENCES[fashion.audience])],
+    [t("Coupe"), fashion.fit && t.text(FITS[fashion.fit])],
+    [t("Tailles"), fashion.size_system && t.text(SIZE_SYSTEMS[fashion.size_system])],
+    [t("Fabriqué en"), fashion.origin_country && country(fashion.origin_country, t)],
+    [t("Fermeture"), fashion.closure],
+    [t("Compartiments"), fashion.compartments?.toString()],
     [
-      "Bandoulière",
-      fashion.strap_drop_mm && `${(fashion.strap_drop_mm / 10).toLocaleString("fr-CA")} cm`,
+      t("Bandoulière"),
+      fashion.strap_drop_mm && `${(fashion.strap_drop_mm / 10).toLocaleString(t.tag)} cm`,
     ],
-    ["Saisons", fashion.seasons.map((s) => FASHION_SEASONS[s]).join(", ")],
+    [t("Saisons"), fashion.seasons.map((s) => t.text(FASHION_SEASONS[s])).join(", ")],
   ].filter((fact): fact is [string, string] => Boolean(fact[1]));
   if (facts.length === 0 && !fashion.care) return null;
 
   return (
     <section aria-labelledby="mode" className="mt-8">
       <h2 id="mode" className="titre-section">
-        Matières et entretien
+        {t("Matières et entretien")}
       </h2>
       {facts.length > 0 && (
         <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
@@ -62,7 +63,7 @@ export function FashionFacts({ fashion }: { fashion: Fashion }) {
       )}
       {fashion.care && (
         <p className="mt-4 max-w-prose text-sm">
-          <span className="text-muted">Entretien : </span>
+          <span className="text-muted">{t("Entretien :")}{" "}</span>
           {fashion.care}
         </p>
       )}

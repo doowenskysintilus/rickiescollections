@@ -133,6 +133,15 @@ const MESSAGES: Record<string, string> = {
   mfa_enabled: "La connexion en deux étapes est déjà activée.",
   mfa_disabled: "La connexion en deux étapes est déjà désactivée.",
   mfa_staff: "Un compte de l’équipe doit garder la connexion en deux étapes.",
+  invalid_address:
+    "Vérifiez l’adresse : nom, rue, ville, province ou État et code postal sont nécessaires.",
+  account_staff:
+    "Ce compte fait partie de l’équipe : un administrateur doit d’abord retirer son accès.",
+  account_in_use:
+    "Une commande ou un retour est encore en cours. Réessayez quand tout sera terminé.",
+  account_seller:
+    "Votre lien vendeur a rapporté des commissions : écrivez-nous pour les régler avant la suppression.",
+  account_deleted: "Votre compte est supprimé. Vos renseignements personnels ont été effacés.",
   ok: "Enregistré.",
   password_changed: "Mot de passe changé. Connectez-vous avec le nouveau.",
   reset_sent:
@@ -146,6 +155,7 @@ const MESSAGES: Record<string, string> = {
 
 const SUCCESS = new Set([
   "ok",
+  "account_deleted",
   "password_changed",
   "reset_sent",
   "email_sent",

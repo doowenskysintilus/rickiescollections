@@ -38,6 +38,8 @@ export interface CollectionDraft {
   title: string;
   slug: string;
   description: string;
+  title_en?: string | null;
+  description_en?: string | null;
   image_url: string | null;
   items: { product_id: number; label: string }[];
 }

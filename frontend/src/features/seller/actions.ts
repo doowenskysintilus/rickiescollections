@@ -1,7 +1,7 @@
 "use server";
 
-import { redirect } from "next/navigation";
 
+import { go } from "@/lib/i18n/server";
 import { api } from "@/services/api";
 
 // Authorization is enforced by the API on every call; these actions only forward the form.
@@ -13,8 +13,8 @@ export async function becomeSeller(form: FormData) {
       slug: String(form.get("slug") ?? "").trim().toLowerCase(),
     },
   });
-  if (result.ok) redirect("/vendeur?m=ok");
-  redirect(`/vendeur?m=${result.code === "validation_error" ? "invalid_seller" : result.code}`);
+  if (result.ok) return go("/vendeur?m=ok");
+  return go(`/vendeur?m=${result.code === "validation_error" ? "invalid_seller" : result.code}`);
 }
 
 export async function setCommission(form: FormData) {
@@ -23,7 +23,7 @@ export async function setCommission(form: FormData) {
     body: { percent: String(form.get("percent") ?? "").replace(",", ".") },
   });
   const code = result.code === "validation_error" ? "invalid_commission" : result.code;
-  redirect(`/admin/parametres?m=${result.ok ? "ok" : code}`);
+  return go(`/admin/parametres?m=${result.ok ? "ok" : code}`);
 }
 
 export async function setSellerActive(form: FormData) {
@@ -31,5 +31,5 @@ export async function setSellerActive(form: FormData) {
     method: "PATCH",
     body: { is_active: form.get("is_active") === "true" },
   });
-  redirect(`/admin/vendeurs?m=${result.ok ? "ok" : result.code}`);
+  return go(`/admin/vendeurs?m=${result.ok ? "ok" : result.code}`);
 }

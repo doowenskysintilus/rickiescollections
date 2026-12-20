@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
 
+import { go } from "@/lib/i18n/server";
 import { api } from "@/services/api";
 
 /**
@@ -8,8 +8,8 @@ import { api } from "@/services/api";
  */
 export async function GET(request: Request) {
   const order = new URL(request.url).searchParams.get("order") ?? "";
-  if (!/^[A-Z0-9-]{4,32}$/.test(order)) redirect("/compte/commandes");
+  if (!/^[A-Z0-9-]{4,32}$/.test(order)) return go("/compte/commandes");
   const result = await api(`/account/orders/${order}/confirm-payment`, { method: "POST" });
-  if (result.status === 401) redirect("/connexion");
-  redirect(`/commande/succes?order=${order}`);
+  if (result.status === 401) return go("/connexion");
+  return go(`/commande/succes?order=${order}`);
 }

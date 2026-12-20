@@ -1,12 +1,91 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 import { Fact, LegalPage } from "@/components/legal/legal-page";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, COMPANY_EN } from "@/lib/company";
+import { getT, titled } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Conditions générales" };
+export const generateMetadata = titled("Conditions générales");
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const t = await getT();
+  if (t.locale === "en") {
+    return (
+      <LegalPage
+        path="/conditions"
+        title="Terms and conditions of sale"
+        intro="The rules that apply when you create an account, order or sell with us."
+        draft
+        sections={[
+          [
+            "Who sells",
+            <p key="q">
+              The seller is <Fact value={COMPANY_EN.legalName} label="legal name" />,{" "}
+              <Fact value={COMPANY_EN.address} label="address" />. People who share a seller link
+              recommend the shop: they are not party to the sale.
+            </p>,
+          ],
+          [
+            "Account",
+            <p key="c">
+              An account is required to order. Keep your password secret and provide accurate
+              information.
+            </p>,
+          ],
+          [
+            "Prices and payment",
+            <>
+              <p>
+                Prices are shown in Canadian or US dollars. Shipping fees are added before payment.
+                Taxes: <Fact value={COMPANY_EN.taxes} label="taxes applied" />.
+              </p>
+              <p>
+                Payment takes place on Stripe’s secure page. The order is confirmed only when the
+                payment is accepted. Stock is reserved during payment, then released if it does not go
+                through.
+              </p>
+            </>,
+          ],
+          [
+            "Shipping and returns",
+            <p key="l">
+              See the{" "}
+              <Link href="/livraison" className="lien">
+                Shipping
+              </Link>{" "}
+              page and the{" "}
+              <Link href="/retours" className="lien">
+                returns and refunds
+              </Link>{" "}
+              policy.
+            </p>,
+          ],
+          [
+            "Seller commissions",
+            <ul key="co">
+              <li>Each order paid through a seller’s link earns them a commission.</li>
+              <li>The link is kept for 30 days; if you follow several links, the last one counts.</li>
+              <li>A seller earns nothing on their own orders.</li>
+              <li>
+                The commission applies to the items, without shipping. Its rate is the same for
+                everyone.
+              </li>
+              <li>
+                It does not change the price paid. The shop pays it to the seller; the payout is not
+                automatic.
+              </li>
+            </ul>,
+          ],
+          [
+            "Governing law",
+            <p key="d">
+              <Fact value={COMPANY_EN.law} label="governing law and competent court" />. Nothing in
+              these terms removes the rights that consumer protection law gives you.
+            </p>,
+          ],
+        ]}
+      />
+    );
+  }
   return (
     <LegalPage
       path="/conditions"

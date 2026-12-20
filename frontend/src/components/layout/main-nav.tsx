@@ -1,9 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { LanguageSwitch } from "@/components/layout/language-switch";
+import { withoutLocale } from "@/lib/i18n/core";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 
 export interface NavLink {
@@ -12,7 +15,7 @@ export interface NavLink {
 }
 
 function useIsCurrent() {
-  const path = usePathname();
+  const path = withoutLocale(usePathname());
   const onSale = useSearchParams().get("on_sale") === "true";
   return (href: string) => {
     const [target, query] = href.split("?");
@@ -23,6 +26,7 @@ function useIsCurrent() {
 }
 
 export function DesktopNav({ links }: { links: NavLink[] }) {
+  const t = useT();
   const isCurrent = useIsCurrent();
   const list = useRef<HTMLUListElement>(null);
   const current = links.find((link) => isCurrent(link.href))?.href;
@@ -35,7 +39,7 @@ export function DesktopNav({ links }: { links: NavLink[] }) {
   }, [current]);
 
   return (
-    <nav aria-label="Navigation principale" className="hidden md:block">
+    <nav aria-label={t("Navigation principale")} className="hidden lg:block">
       <ul ref={list} className="relative flex gap-1">
         <li
           aria-hidden="true"
@@ -51,9 +55,9 @@ export function DesktopNav({ links }: { links: NavLink[] }) {
             <Link
               href={link.href}
               aria-current={isCurrent(link.href) ? "page" : undefined}
-              className="block rounded-control px-2 py-2 text-[0.9375rem] lg:px-3 font-semibold text-muted transition-colors hover:text-ink aria-[current=page]:text-prune"
+              className="block rounded-control px-2 py-2 text-[0.9375rem] xl:px-3 font-semibold text-muted transition-colors hover:text-ink aria-[current=page]:text-prune"
             >
-              {link.label}
+              {t.text(link.label)}
             </Link>
           </li>
         ))}
@@ -63,16 +67,17 @@ export function DesktopNav({ links }: { links: NavLink[] }) {
 }
 
 export function MobileNav({ links }: { links: NavLink[] }) {
+  const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const isCurrent = useIsCurrent();
   const close = () => dialog.current?.close();
 
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button
         type="button"
         className="btn btn-ghost btn-sm size-11 !p-0"
-        aria-label="Ouvrir le menu"
+        aria-label={t("Ouvrir le menu")}
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
@@ -81,19 +86,19 @@ export function MobileNav({ links }: { links: NavLink[] }) {
       <dialog
         ref={dialog}
         className="tiroir"
-        aria-label="Menu"
+        aria-label={t("Menu")}
         onClick={(event) => event.target === dialog.current && close()}
       >
         <div className="flex h-full flex-col p-5">
           <button
             type="button"
             className="btn btn-ghost btn-sm size-11 self-end !p-0"
-            aria-label="Fermer le menu"
+            aria-label={t("Fermer le menu")}
             onClick={close}
           >
             <CloseIcon className="size-6" />
           </button>
-          <nav aria-label="Navigation mobile">
+          <nav aria-label={t("Navigation mobile")}>
             <ul className="cascade mt-4 space-y-1">
               {links.map((link) => (
                 <li key={link.href}>
@@ -103,10 +108,13 @@ export function MobileNav({ links }: { links: NavLink[] }) {
                     aria-current={isCurrent(link.href) ? "page" : undefined}
                     className="block rounded-control px-4 py-3 text-lg font-semibold aria-[current=page]:bg-prune-pale aria-[current=page]:text-prune"
                   >
-                    {link.label}
+                    {t.text(link.label)}
                   </Link>
                 </li>
               ))}
+              <li>
+                <LanguageSwitch className="block rounded-control px-4 py-3 text-lg font-semibold text-muted" />
+              </li>
             </ul>
           </nav>
         </div>

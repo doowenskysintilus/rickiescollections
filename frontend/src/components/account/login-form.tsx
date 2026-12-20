@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useT } from "#i18n";
+import Link from "@/components/ui/link";
 import { useActionState } from "react";
 
 import { CodeField } from "@/components/account/code-field";
@@ -36,6 +37,7 @@ async function signIn(last: State, form: FormData): Promise<State> {
 }
 
 export function LoginForm({ notice }: { notice?: string }) {
+  const t = useT();
   const [state, action] = useActionState(signIn, {
     code: notice ?? "",
     email: "",
@@ -48,11 +50,11 @@ export function LoginForm({ notice }: { notice?: string }) {
       <form action={action} className="space-y-4">
         <Notice code={state.code} />
         <p>
-          Ouvrez votre application d’authentification et saisissez le code de Rickie Collection pour{" "}
+          {t("Ouvrez votre application d’authentification et saisissez le code de Rickie Collection pour")}{" "}
           <strong className="break-words">{state.email}</strong>.
         </p>
         <CodeField autoFocus />
-        <SubmitButton className="btn btn-primary w-full">Valider le code</SubmitButton>
+        <SubmitButton className="btn btn-primary w-full">{t("Valider le code")}</SubmitButton>
       </form>
     );
   }
@@ -61,7 +63,7 @@ export function LoginForm({ notice }: { notice?: string }) {
       <Notice code={state.code} />
       <form action={action} className="space-y-4">
         <Field
-          label="Courriel"
+          label={t("Courriel")}
           name="email"
           type="email"
           autoComplete="email"
@@ -69,16 +71,16 @@ export function LoginForm({ notice }: { notice?: string }) {
           required
         />
         <PasswordField
-          label="Mot de passe"
+          label={t("Mot de passe")}
           name="password"
           autoComplete="current-password"
           required
         />
-        <SubmitButton className="btn btn-primary w-full">Se connecter</SubmitButton>
+        <SubmitButton className="btn btn-primary w-full">{t("Se connecter")}</SubmitButton>
       </form>
       <p className="mt-6 text-sm">
         <Link href="/mot-de-passe/oublie" className="lien">
-          Mot de passe oublié ?
+          {t("Mot de passe oublié ?")}
         </Link>
       </p>
     </>

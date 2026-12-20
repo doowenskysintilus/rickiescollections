@@ -171,3 +171,10 @@ supprimées chaque jour.
   `exchange_variant_id` (`SET NULL` si la variante est supprimée), `return_carrier`,
   `return_tracking_number`, `return_label_url` et `received_at` ; la résolution accepte
   `EXCHANGE`. Le retour en arrière est refusé tant qu'un échange est enregistré.
+
+## Anglais et visites (migration 0022)
+
+- `products`, `bundles` et `collections` gagnent `title_en` et `description_en`, facultatifs.
+- `visits` : une ligne par jour, visiteur et page (unique), avec `views`, le site d'origine et la
+  langue de la première vue. `visitor` est une empreinte à clé qui change chaque jour ; aucune
+  adresse IP n'est enregistrée.
