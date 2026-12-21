@@ -186,7 +186,9 @@ def test_seeded_profiles_claim_only_what_was_read(sets, app):
         seed_packaging(session)  # idempotent
         rows = session.query(SupplierPackagingOption).all()
         assert rows and {r.status for r in rows} == {PackagingStatus.ADVERTISED}
-        assert all(r.source_url and r.verified_on == date(2026, 12, 18) for r in rows)
+        assert all(
+            r.source_url and r.verified_on in {date(2026, 12, 18), date(2026, 12, 21)} for r in rows
+        )
         assembly = {PackagingCapability.KIT_ASSEMBLY, PackagingCapability.MULTI_PRODUCT_KITTING}
         assert not assembly & {r.capability for r in rows}
         supplier = rows[0].supplier_id

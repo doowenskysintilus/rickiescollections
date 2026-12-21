@@ -29,10 +29,12 @@ column names are in `backend/app/domain/services/price_file.py`. XML is not read
 
 ## Haircare suppliers
 
-None is integrated; offers are entered by hand and their orders are handled in manual mode.
+Wigs, lace and bundles: five suppliers are recorded, disabled and unverified, none with a public API
+(manual mode). Only JAZZWIGS states delivery to Canada. See [Cheveux](docs/suppliers/CHEVEUX.md).
 
 | Supplier | Official API documentation | Adapter |
 | --- | --- | --- |
+| JAZZWIGS, Dropship Beauty, Private Label Extensions, Helene Hair, Newtimes Hair | None published | Not needed: price file and manual orders ([Cheveux](docs/suppliers/CHEVEUX.md)) |
 | CJdropshipping | Adapter for orders (created unpaid) and tracking, tested with mocks; needs a key | [CJdropshipping](docs/suppliers/CJDROPSHIPPING.md) |
 | DropshipBeauty | Not yet reviewed | Not written |
 | Suvita Hair | Not yet reviewed | Not written |

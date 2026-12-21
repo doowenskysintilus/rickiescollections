@@ -1,6 +1,6 @@
 """Supplier records and verification, brand types and resale authorizations."""
 
-from app.cli import seed_fragrance, seed_jewelry, seed_makeup, seed_packaging
+from app.cli import seed_fragrance, seed_hair, seed_jewelry, seed_makeup, seed_packaging
 from app.infrastructure.persistence.models.catalog import Brand
 from app.infrastructure.persistence.models.suppliers import Supplier, SupplierProfile
 
@@ -184,3 +184,25 @@ def test_seeds_say_what_each_supplier_sells_whatever_their_order(app):
     assert {"capability": "BRANDED_GIFT_BOX", "status": "ADVERTISED"} in cards["mynsu"]["branding"]
     assert cards["cosmeticwholesale"]["branding"] == []
     assert cards["mynsu"]["website"] == "https://mynsujewelry.com/"
+
+
+def test_hair_suppliers_say_what_they_sell_and_what_they_make_to_our_brand(app):
+    database = app.extensions["container"].database
+    with database.session() as session:
+        seed_hair(session)
+        seed_hair(session)  # twice: nothing is added again
+    cards = {c["code"]: c for c in app.extensions["container"].supplier_sync_service.overview()}
+    hair = [c for c in cards.values() if "HUMAN_HAIR" in c["product_types"]]
+    assert len(hair) == 5 and not any(c["is_active"] for c in hair)
+    assert {c["verification"] for c in hair} == {"NOT_VERIFIED"}
+    assert cards["jazzwigs"]["website"] == "https://jazzwigs.com/"
+    assert (
+        cards["jazzwigs"]["delivery_countries"],
+        cards["dropshipbeauty"]["delivery_countries"],
+    ) == (
+        ["CA", "US"],
+        ["US"],
+    )
+    gifts = {b["capability"] for b in cards["helenehair"]["branding"]}
+    assert {"BRANDED_GIFT_BOX", "BLIND_DROPSHIPPING"} <= gifts
+    assert cards["newtimeshair"]["branding"] == []

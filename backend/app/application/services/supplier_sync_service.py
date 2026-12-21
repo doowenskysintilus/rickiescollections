@@ -605,6 +605,8 @@ class SupplierSyncService:
                 if o.status is not PackagingStatus.NOT_OFFERED
             ],
             "website": profile.website if profile else "",
+            # As the supplier states it: empty means not known, not "nowhere".
+            "delivery_countries": profile.delivery_countries if profile else [],
             "mode": "AUTOMATIC" if "create_order" in capabilities else "MANUAL_MODE",
             "capabilities": capabilities,
             "credentials": credentials,

@@ -38,6 +38,12 @@ const BRANDING: [string, string][] = [
   ["", "Avec ou sans personnalisation"],
   ["oui", "Personnalisables à ma marque"],
 ];
+const COUNTRIES: [string, string][] = [
+  ["", "Tous les pays"],
+  ["CA", "Livre au Canada"],
+  ["US", "Livre aux États-Unis"],
+];
+const COUNTRY_NAMES: Record<string, string> = { CA: "Canada", US: "États-Unis" };
 const families = (s: SupplierCard) =>
   Object.entries(FAMILIES).filter(([, [, types]]) => s.product_types.some((t) => types.includes(t)));
 
@@ -60,7 +66,8 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
     (s) =>
       (!params.etat || String(s.is_active) === params.etat) &&
       (!params.articles || families(s).some(([key]) => key === params.articles)) &&
-      (!params.perso || s.branding.length > 0),
+      (!params.perso || s.branding.length > 0) &&
+      (!params.pays || s.delivery_countries.includes(params.pays)),
   );
   const { rows, total } = pageOf(kept, params, (s) => `${s.name} ${s.code}`);
 
@@ -93,6 +100,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
               { name: "etat", label: "État", options: STATES },
               { name: "articles", label: "Articles vendus", options: ARTICLES },
               { name: "perso", label: "Personnalisation", options: BRANDING },
+              { name: "pays", label: "Pays livrés", options: COUNTRIES },
             ]}
           />
           <div className="card overflow-x-auto">
@@ -136,6 +144,14 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Se
                       <p className="mt-1.5 text-xs">
                         <span className="text-muted">Articles : </span>
                         {families(s).map(([, [label]]) => label).join(", ") || "non précisé"}
+                      </p>
+                      <p className="mt-0.5 text-xs">
+                        <span className="text-muted">Livre : </span>
+                        {s.delivery_countries.length > 0 ? (
+                          s.delivery_countries.map((c) => COUNTRY_NAMES[c] ?? c).join(", ")
+                        ) : (
+                          <span className="text-muted">non précisé, à demander</span>
+                        )}
                       </p>
                       {s.branding.length > 0 && (
                         <p className="mt-0.5 max-w-md text-xs">

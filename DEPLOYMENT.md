@@ -21,6 +21,11 @@ certificate, and keep the original `Host` header through the reverse proxy.
 On an existing installation run `alembic upgrade head`, then `flask seed-rbac` so that
 administrators get the `sellers.manage` permission.
 
+### Fournisseurs de cheveux (0.42.0)
+
+Aucune migration. Lancez `flask seed-hair`, puis `seed-jewelry`, `seed-makeup`, `seed-fragrance` et
+`seed-fashion` : ils complètent les fiches des fournisseurs sans remplacer ce qui a été saisi.
+
 ### Versements, achat sans compte, sauvegardes (0.41.0)
 
 Sauvegardez la base, lancez `alembic upgrade head` (0026), publiez l'API et le site ensemble et

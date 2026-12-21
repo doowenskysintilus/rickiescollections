@@ -35,6 +35,7 @@ export interface SupplierProfile {
 }
 
 export interface SupplierCard {
+  delivery_countries: string[];
   branding: { capability: Capability; status: "ADVERTISED" | "CONFIRMED" }[];
   id: number;
   name: string;

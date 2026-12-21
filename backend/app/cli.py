@@ -666,6 +666,101 @@ def seed_fashion(session: Session) -> None:
             session.add(Collection(kind=CollectionKind.COLLECTION, slug=slug, title=title))
 
 
+# Wigs, lace and bundles. What each supplier's own site says, read on HAIR_READ_ON: see
+# docs/suppliers/CHEVEUX.md. None has a public API: orders are placed by hand.
+HAIR_READ_ON = date(2026, 12, 21)
+HAIR_TYPES = ["HUMAN_HAIR"]
+HAIR_SUPPLIERS: dict[str, tuple[str, dict[str, object]]] = {
+    "dropshipbeauty": (
+        "Dropship Beauty",
+        {
+            "website": "https://www.dropshipbeauty.com/",
+            "product_types": HAIR_TYPES,
+            "warehouses": "Atlanta, Géorgie, États-Unis",
+            "delivery_countries": ["US"],
+            "handling_time": "Expédié le jour même pour une commande passée avant midi, du lundi "
+            "au vendredi (annoncé)",
+            "shipping_fees": "6,95 $ US en standard, 24 $ US en FedEx Express, par commande",
+            "dropshipping_policy": "Sans stock ni minimum ; le prix de gros et le port sont payés "
+            "après le paiement du client. Ni nom ni bordereau du fournisseur dans le colis.",
+            "access_fees": "Application Shopify : 19,99 $ US par mois ou 199,99 $ US par an, 30 "
+            "jours gratuits. Boutique toute faite : 499 $ US ou 899 $ US.",
+            "notes": "Société sœur de Private Label Extensions (même entrepôt d'Atlanta) : mèches, "
+            "perruques, closures et frontals en lace, extensions à clips, cheveux à tresser. Le "
+            "site dit livrer « aux États-Unis seulement » : pas de Canada. Aucune API publique, "
+            "seulement son application Shopify. Impressions à votre marque non remboursées.",
+        },
+    ),
+    "privatelabelextensions": (
+        "Private Label Extensions",
+        {
+            "website": "https://www.privatelabelextensions.com/",
+            "product_types": HAIR_TYPES,
+            "warehouses": "Atlanta, Géorgie, États-Unis",
+            "delivery_countries": ["US"],
+            "handling_time": "Commande avant 12 h (heure de l'Est) : expédiée le jour même en "
+            "général (annoncé)",
+            "shipping_fees": "Port offert aux États-Unis au-delà de 99 $ US",
+            "dropshipping_policy": "Sans stock ni minimum. Le colis porte votre marque : ni nom ni "
+            "coordonnées du fournisseur. Commandes par l'application Dropship Beauty.",
+            "notes": "Perruques lace 13x4 transparente (108 à 190 $ US), mèches à partir de 44 $ "
+            "US, closures 2x6 à 7x7, frontals 13x4 et 13x6 HD, perruques sans colle, U part, V "
+            "part. Retours sous 30 jours annoncés. Aucune livraison hors des États-Unis citée.",
+        },
+    ),
+    "jazzwigs": (
+        "JAZZWIGS",
+        {
+            "website": "https://jazzwigs.com/",
+            "product_types": HAIR_TYPES,
+            "warehouses": "Usine, lieu non précisé",
+            "delivery_countries": ["CA", "US"],
+            "handling_time": "En stock : sous 24 h, 48 h au plus ; hors stock : 2 à 3 jours ouvrés",
+            "shipping_time": "3 à 5 jours ouvrés vers le Canada et les États-Unis (annoncé)",
+            "shipping_fees": "Selon le poids. Droits, TVA et douane à la charge du destinataire.",
+            "dropshipping_policy": "Dropshipping pour les articles et acheteurs admissibles, "
+            "emballage neutre par défaut, adresse de l'usine masquable sur l'étiquette.",
+            "notes": "Mèches vietnamiennes brutes et cambodgiennes vierges, blond #613, closures "
+            "HD 2x6 à 7x7, frontals 13x4 et 13x6, perruques HD lace et sur mesure, extensions. "
+            "Dès un article. Aucune API. Droits de douane payés par le client : à vérifier.",
+        },
+    ),
+    "helenehair": (
+        "Helene Hair",
+        {
+            "website": "https://helenehair.com/",
+            "product_types": ["HUMAN_HAIR", "SYNTHETIC_HAIR"],
+            "dropshipping_policy": "Expédie les commandes admissibles à vos clients, selon le "
+            "modèle et la destination : confirmer avant de mettre en vente. Payé à la commande.",
+            "notes": "Perruques lace 13x6, 13x4x1 et 13x4, toppers, compléments pour hommes, "
+            "closures HD, extensions, perruques synthétiques. Gros : 30 perruques minimum. Pays "
+            "livrés, entrepôt, délais et retours non publiés. Aucune API.",
+        },
+    ),
+    "newtimeshair": (
+        "Newtimes Hair",
+        {
+            "website": "https://www.newtimeshair.com/",
+            "product_types": HAIR_TYPES,
+            "warehouses": "Bureaux à Fort Lauderdale (Floride) et Walnut (Californie)",
+            "notes": "Fabricant de compléments capillaires, toppers et perruques. Programme de "
+            "dropshipping annoncé ; 299 $ US d'acompte pour qui veut surtout des photos. Site "
+            "refusé à la lecture automatique : faits relevés par une recherche, à confirmer.",
+        },
+    ),
+}
+
+
+def seed_hair(session: Session) -> None:
+    """Idempotent. Suppliers only: they start disabled and unverified."""
+
+    names = {code: name for code, (name, _) in HAIR_SUPPLIERS.items()}
+    suppliers = _suppliers(session, names)
+    facts = {code: values for code, (_, values) in HAIR_SUPPLIERS.items()}
+    _profiles(session, suppliers, facts, HAIR_READ_ON)
+    seed_packaging(session)
+
+
 def seed_jewelry(session: Session) -> None:
     """Idempotent. Suppliers start disabled: none is connected until tested."""
 
@@ -705,7 +800,19 @@ _BRANVAS = "https://branvas.com/"
 _MYNSU = "https://mynsujewelry.com/pages/custom-packaging"
 _MYNSU_FACTS = "https://mynsujewelry.com/pages/partner-program-facts"
 _CJ = "https://cjdropshipping.com/customPackaging"
+_DSB = "https://www.dropshipbeauty.com/"
+_PLE = "https://www.privatelabelextensions.com/pages/dropshipping-hair-extensions"
+_JAZZ = "https://jazzwigs.com/pages/wholesale-hair-program"
+_HELENE = "https://helenehair.com/private-label/"
 PACKAGING_READ_ON = date(2026, 12, 18)
+
+
+def _same(capabilities: tuple[str, ...], **facts: object) -> dict[str, dict[str, object]]:
+    """Several capabilities a supplier announces in one sentence."""
+
+    return {capability: dict(facts) for capability in capabilities}
+
+
 # What each supplier's own site says, and nothing more: see docs/suppliers/PACKAGING.md.
 # No supplier mentions assembling several products, so no row says so.
 ADVERTISED_PACKAGING: dict[str, dict[str, dict[str, object]]] = {
@@ -754,6 +861,51 @@ ADVERTISED_PACKAGING: dict[str, dict[str, dict[str, object]]] = {
         }
         for capability in ("CUSTOM_LOGO_PACKAGING", "CUSTOM_OUTER_PACKAGING")
     },
+    "dropshipbeauty": {
+        "BLIND_DROPSHIPPING": {
+            "source_url": _DSB,
+            "evidence": "Ni nom ni bordereau du fournisseur ; retours à une adresse neutre.",
+        },
+        "CUSTOM_LABEL": {
+            "source_url": _DSB,
+            "evidence": "Étiquettes et bandes de mèches à votre logo, 175 $ US, maquette validée.",
+        },
+        "CUSTOM_POUCHES": {
+            "source_url": _DSB,
+            "evidence": "Sacs à partir de 175 $ US, bonnets en satin à partir de 195 $ US.",
+        },
+    },
+    "privatelabelextensions": {
+        "BLIND_DROPSHIPPING": {
+            "source_url": _PLE,
+            "evidence": "Ni nom ni coordonnées du fournisseur dans le colis.",
+        },
+        "CUSTOM_OUTER_PACKAGING": {
+            "source_url": _PLE,
+            "evidence": "Vous envoyez votre logo et votre emballage. Conditions non publiées.",
+        },
+    },
+    "jazzwigs": {
+        "BLIND_DROPSHIPPING": {
+            "source_url": _JAZZ,
+            "evidence": "Emballage neutre ; adresse de l'usine masquable sur l'étiquette.",
+        },
+        **_same(
+            ("CUSTOM_LOGO_PACKAGING", "CUSTOM_POUCHES", "CUSTOM_LABEL", "THANK_YOU_CARDS"),
+            source_url=_JAZZ,
+            evidence="Acheteurs de gros réguliers seulement ; minimum et prix sur devis.",
+        ),
+    },
+    "helenehair": {
+        "BLIND_DROPSHIPPING": {"source_url": _HELENE, "evidence": "Annoncé pour les dropshippers."},
+        **_same(
+            ("BRANDED_GIFT_BOX", "CUSTOM_POUCHES", "CUSTOM_LABEL", "THANK_YOU_CARDS"),
+            source_url=_HELENE,
+            production_days=15,
+            evidence="Boîtes en soie ou magnétiques, sacs, étiquettes, cartes ; 10 à 15 jours "
+            "ouvrés après accord ; minimum sur devis ; logo simple offert à la 1re commande.",
+        ),
+    },
 }
 
 
@@ -761,7 +913,8 @@ def seed_packaging(session: Session) -> None:
     """Idempotent. Never touches an existing row: the team may have confirmed or refused it."""
 
     names = {"branvas": "Branvas", "mynsu": "MYNSU", "cjdropshipping": "CJdropshipping"}
-    suppliers = _suppliers(session, names)
+    names |= {code: name for code, (name, _) in HAIR_SUPPLIERS.items()}
+    suppliers = _suppliers(session, {code: names[code] for code in ADVERTISED_PACKAGING})
     known = {
         (o.supplier_id, o.capability.value)
         for o in session.scalars(select(SupplierPackagingOption))
@@ -775,7 +928,7 @@ def seed_packaging(session: Session) -> None:
                         supplier_id=supplier_id,
                         capability=PackagingCapability(capability),
                         status=PackagingStatus.ADVERTISED,
-                        verified_on=PACKAGING_READ_ON,
+                        verified_on=HAIR_READ_ON if code in HAIR_SUPPLIERS else PACKAGING_READ_ON,
                         **facts,
                     )
                 )
@@ -835,6 +988,12 @@ def register_commands(app: Flask) -> None:
         with app.extensions["container"].database.session() as session:
             seed_fragrance(session)
         click.echo("Perfume categories and suppliers are up to date.")
+
+    @app.cli.command("seed-hair")
+    def seed_hair_command() -> None:
+        with app.extensions["container"].database.session() as session:
+            seed_hair(session)
+        click.echo("Hair suppliers are up to date: disabled and unverified.")
 
     @app.cli.command("seed-fashion")
     def seed_fashion_command() -> None:

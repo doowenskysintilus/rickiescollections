@@ -17,6 +17,10 @@ fonctionnent.
 | --- | --- | --- | --- | --- | --- |
 | Branvas | logo, boîte cadeau, colis extérieur au logo, carte de remerciement, encarts (VIP, 149 $ US/mois), expédition sans leur nom | aucun | compris dans l'abonnement ; aucun prix à l'unité publié | réglage du compte, pas d'API trouvée | <https://branvas.com/>, <https://branvas.com/pricing> |
 | MYNSU | boîtes au logo (7 modèles), nos cartes glissées dans le colis, expédition sans leur nom | 10 par couleur ; 1 000 pour un modèle sur mesure | 4,99 à 6,99 $ US la boîte, 49,99 $ US de mise en place par modèle et par série, 1,99 $ US d'emballage par commande ; frais des cartes non publiés | l'API publiée accepte un emballage personnalisé avec le SKU de la boîte ; notre connecteur ne l'envoie pas | <https://mynsujewelry.com/pages/custom-packaging>, <https://mynsujewelry.com/pages/partner-program-facts>, <https://api.mynsujewelry.com/trade/openapi.json> |
+| JAZZWIGS (lu le 2026-12-21) | emballage neutre, boîtes au logo, sacs en satin, étiquettes, cartes | sur devis, acheteurs de gros réguliers | non publiés | sur devis | <https://jazzwigs.com/pages/wholesale-hair-program> |
+| Dropship Beauty (lu le 2026-12-21) | sans leur nom, étiquettes et bandes de mèches, sacs, bonnets en satin | non publié | 175 $ US les étiquettes, sacs dès 175 $ US, bonnets dès 195 $ US | maquette validée avant impression | <https://www.dropshipbeauty.com/> |
+| Private Label Extensions (lu le 2026-12-21) | sans leur nom, votre emballage et votre logo | non publié | non publiés | vous fournissez l'emballage | <https://www.privatelabelextensions.com/pages/dropshipping-hair-extensions> |
+| Helene Hair (lu le 2026-12-21) | expédition neutre, boîtes en soie ou magnétiques, sacs, étiquettes, cartes | sur devis | non publiés ; logo simple offert à la 1re commande | 10 à 15 jours ouvrés après accord | <https://helenehair.com/private-label/> |
 | CJdropshipping | logo, colis extérieur personnalisé | 1 | non publiés | relié au produit dans leur portail ; aucun champ dans la création de commande | <https://cjdropshipping.com/customPackaging> |
 
 Autres délais publiés : Branvas, 3 à 5 jours de plus pour la première production ; MYNSU, 10 à 15 jours
@@ -31,7 +35,7 @@ marine, vert foncé, brun.
 | Beauty Dropshipping | site sans réponse |
 | Cosmetic Wholesale | son site ne parle d'aucun emballage |
 | Jubilee | aucune adresse officielle connue |
-| Fournisseurs de soins capillaires | aucun fournisseur réel n'est encore enregistré |
+| Newtimes Hair | site refusé à la lecture automatique |
 
 Pour tous les fournisseurs, y compris les trois du premier tableau, restent non vérifiés : assemblage
 de coffrets, regroupement de produits de plusieurs catégories et gravure.

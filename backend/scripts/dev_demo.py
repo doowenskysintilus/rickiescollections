@@ -56,6 +56,7 @@ from app.cli import (  # noqa: E402
     create_admin_user,
     seed_fashion,
     seed_fragrance,
+    seed_hair,
     seed_jewelry,
     seed_makeup,
     seed_packaging,
@@ -208,6 +209,7 @@ def seed(app) -> None:
         seed_makeup(session)  # categories and suppliers only: no fictitious cosmetic is sold
         seed_fragrance(session)
         seed_fashion(session)  # categories only: no fictitious garment or brand is sold
+        seed_hair(session)  # real suppliers, disabled: nothing is ordered from them
 
 
 def seed_jewelry_demo(services, actor: int) -> None:
@@ -315,6 +317,7 @@ def main() -> None:
         with app.extensions["container"].database.session() as session:
             seed_rbac(session)
             seed_fashion(session)
+            seed_hair(session)
     with app.extensions["container"].database.session() as session:
         translate(session)
     app.extensions["container"].photo_search_service.index_missing()

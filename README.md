@@ -29,6 +29,7 @@ docker compose exec backend flask --app app.main:create_app seed-jewelry   # cat
 docker compose exec backend flask --app app.main:create_app seed-makeup    # makeup categories, suppliers
 docker compose exec backend flask --app app.main:create_app seed-fragrance # perfume categories, suppliers
 docker compose exec backend flask --app app.main:create_app seed-fashion   # fashion categories
+docker compose exec backend flask --app app.main:create_app seed-hair      # wig and bundle suppliers
 docker compose exec backend flask --app app.main:create_app seed-packaging # advertised supplier packaging
 docker compose exec backend flask --app app.main:create_app index-photos   # search by photo
 ```

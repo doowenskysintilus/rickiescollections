@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.42.0
+
+- **Fournisseurs de cheveux** (perruques, lace, mèches) : JAZZWIGS, Dropship Beauty, Private Label
+  Extensions, Helene Hair et Newtimes Hair, désactivés et « Non vérifié », avec ce que leur site
+  publie et leurs options à votre marque. Commande `flask seed-hair`. Comparaison et questions à poser :
+  `docs/suppliers/CHEVEUX.md`.
+- *Fournisseurs* : pays livrés de chaque fournisseur, et filtres « Livre au Canada » et « Livre aux
+  États-Unis ». Vide veut dire « non précisé », pas « aucun ».
+
 ## 0.41.1
 
 - *Fournisseurs* : chaque fournisseur montre les articles qu'il vend (cheveux, bijoux, maquillage,
