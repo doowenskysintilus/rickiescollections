@@ -97,8 +97,10 @@ _PIECES = {
     "pendentifs": "Pendentifs",
 }
 JEWELRY_SUPPLIERS = ("branvas", "merryshine", "mynsu")
-# Official sites, from docs/suppliers/. Beauty Dropshipping and Jubilee: none known.
+# Official sites, from docs/suppliers/. Jubilee has no site of its own: its Shopify App Store page.
 WEBSITES = {
+    "beautydropshipping": "https://beauty-dropshipping.com/",
+    "jubilee": "https://apps.shopify.com/jubilee",
     "branvas": "https://branvas.com/",
     "merryshine": "https://www.merryshinewholesale.com/",
     "mynsu": "https://mynsujewelry.com/",

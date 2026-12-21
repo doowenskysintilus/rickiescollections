@@ -34,7 +34,7 @@ marine, vert foncé, brun.
 | Merryshine | site illisible (certificat invalide) |
 | Beauty Dropshipping | site sans réponse |
 | Cosmetic Wholesale | son site ne parle d'aucun emballage |
-| Jubilee | aucune adresse officielle connue |
+| Jubilee | pas de site à lui, seulement sa page de l'App Store Shopify |
 | Newtimes Hair | site refusé à la lecture automatique |
 
 Pour tous les fournisseurs, y compris les trois du premier tableau, restent non vérifiés : assemblage

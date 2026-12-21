@@ -8,6 +8,8 @@
   `docs/suppliers/CHEVEUX.md`.
 - *Fournisseurs* : pays livrés de chaque fournisseur, et filtres « Livre au Canada » et « Livre aux
   États-Unis ». Vide veut dire « non précisé », pas « aucun ».
+- Lien du site ajouté pour Beauty Dropshipping et Jubilee (sa page de l'App Store Shopify : il n'a
+  pas de site à lui). Relancez `seed-makeup` pour remplir les fiches existantes.
 
 ## 0.41.1
 
